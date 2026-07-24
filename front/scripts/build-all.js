@@ -1,0 +1,111 @@
+import { execSync } from 'child_process'
+import { readFileSync, writeFileSync, existsSync } from 'fs'
+import { join, dirname } from 'path'
+import { fileURLToPath } from 'url'
+import readline from 'readline'
+
+const __dirname = dirname(fileURLToPath(import.meta.url))
+const ROOT = join(__dirname, '..')
+
+function rl() {
+  return readline.createInterface({ input: process.stdin, output: process.stdout })
+}
+
+function ask(q) {
+  return new Promise((resolve) => {
+    const i = rl()
+    i.question(q, (a) => { i.close(); resolve(a.trim()) })
+  })
+}
+
+function run(cmd, opts = {}) {
+  console.log(`\n\x1b[36m> ${cmd}\x1b[0m`)
+  execSync(cmd, { cwd: ROOT, stdio: 'inherit', ...opts })
+}
+
+async function main() {
+  const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf-8'))
+  const tauriConf = JSON.parse(readFileSync(join(ROOT, 'src-tauri', 'tauri.conf.json'), 'utf-8'))
+  const currentVersion = pkg.version || tauriConf.version || '1.0.0'
+
+  console.log(`\n\x1b[35m═══════════════════════════════════════`)
+  console.log(`  AMH Build & Release Script`)
+  console.log(`  Version actuelle : v${currentVersion}`)
+  console.log(`═══════════════════════════════════════\x1b[0m`)
+
+  const newVersion = await ask(`Nouvelle version (laisser vide pour v${currentVersion}) : `) || currentVersion
+
+  if (newVersion !== currentVersion) {
+    pkg.version = newVersion
+    tauriConf.version = newVersion
+    writeFileSync(join(ROOT, 'package.json'), JSON.stringify(pkg, null, 2) + '\n')
+    writeFileSync(join(ROOT, 'src-tauri', 'tauri.conf.json'), JSON.stringify(tauriConf, null, 2) + '\n')
+    console.log(`\x1b[32m✓ Version mise à jour : v${currentVersion} → v${newVersion}\x1b[0m`)
+  }
+
+  const notes = await ask('Notes de version (pour latest.json) : ') || `Version ${newVersion}`
+
+  console.log(`\n\x1b[33mÉtape 1/4 : npm run build (Vite)\x1b[0m`)
+  run('npm run build')
+
+  console.log(`\n\x1b[33mÉtape 2/4 : Tauri build (.exe)\x1b[0m`)
+  run('npm run tauri build')
+
+  console.log(`\n\x1b[33mÉtape 3/4 : Capacitor sync + APK\x1b[0m`)
+  run('npx cap sync')
+
+  const apkPath = join(ROOT, 'android', 'app', 'build', 'outputs', 'apk', 'debug')
+  if (existsSync(apkPath)) {
+    console.log(`\x1b[32m  APK déjà présent : ${apkPath}\x1b[0m`)
+  } else {
+    console.log(`\x1b[33m  Lancement Android Studio pour build APK...\x1b[0m`)
+    run('npx cap open android')
+    console.log(`\x1b[33m  → Dans Android Studio, Build > Build Bundle(s) / APK > Build APK`)
+    console.log(`  → L'APK sera dans : android/app/build/outputs/apk/debug/\x1b[0m`)
+  }
+
+  console.log(`\n\x1b[33mÉtape 4/4 : Génération latest.json\x1b[0m`)
+  const nsisDir = join(ROOT, 'src-tauri', 'target', 'release', 'bundle', 'nsis')
+  const zipName = `AMH-Controle_${newVersion}_x64-setup.nsis.zip`
+
+  if (!existsSync(join(nsisDir, zipName))) {
+    console.log(`\x1b[31m  ⚠ Fichier .zip introuvable : ${nsisDir}\\${zipName}\x1b[0m`)
+    console.log(`  Recherche d'un .zip dans le dossier...`)
+    const fs = await import('fs')
+    const files = fs.readdirSync(nsisDir).filter(f => f.endsWith('.zip'))
+    if (files.length === 0) {
+      console.log(`\x1b[31m  Aucun .zip trouvé. latest.json généré sans signature.\x1b[0m`)
+    }
+  }
+
+  const latestJsonPath = join(ROOT, 'src-tauri', 'latest.json')
+  const updateJson = {
+    version: newVersion,
+    notes,
+    pub_date: new Date().toISOString(),
+    platforms: {
+      'windows-x86_64': {
+        signature: '',
+        url: `https://github.com/elhaddadtech/amh-project/releases/download/v${newVersion}/${zipName}`,
+      },
+    },
+  }
+  writeFileSync(latestJsonPath, JSON.stringify(updateJson, null, 2))
+  console.log(`\x1b[32m✓ latest.json généré : src-tauri/latest.json\x1b[0m`)
+
+  console.log(`\n\x1b[35m═══════════════════════════════════════`)
+  console.log(`  Build terminé !`)
+  console.log(`═══════════════════════════════════════\x1b[0m`)
+  console.log(`\n📦 Installateur .exe:`)
+  console.log(`   ${join(nsisDir, zipName)}`)
+  console.log(`\n📱 APK:`)
+  console.log(`   android/app/build/outputs/apk/debug/app-debug.apk`)
+  console.log(`\n📄 latest.json:`)
+  console.log(`   src-tauri/latest.json`)
+  console.log(`\n🚀 Pour publier :`)
+  console.log(`   1. Créez une Release GitHub avec le tag v${newVersion}`)
+  console.log(`   2. Attachez le .zip et latest.json`)
+  console.log(`   3. Éditez la signature dans latest.json (voir logs du build Tauri)\n`)
+}
+
+main().catch((e) => { console.error(e); process.exit(1) })
