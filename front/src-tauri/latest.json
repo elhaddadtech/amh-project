@@ -1,11 +1,14 @@
 {
   "version": "1.0.3",
   "notes": "Version 1.0.3",
-  "pub_date": "2026-07-24T20:41:34.548Z",
+  "pub_date": "2026-07-24T21:00:17.255Z",
   "platforms": {
     "windows-x86_64": {
       "signature": "",
       "url": "https://github.com/elhaddadtech/amh-project/releases/download/v1.0.3/AMH-Controle_1.0.3_x64-setup.nsis.zip"
+    },
+    "android": {
+      "url": "https://github.com/elhaddadtech/amh-project/releases/download/v1.0.3/AMH-Controle_1.0.3.apk"
     }
   }
 }

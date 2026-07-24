@@ -107,19 +107,23 @@ async function main() {
 
   console.log(`\n\x1b[33mÉtape 4/4 : Génération latest.json\x1b[0m`)
   const nsisDir = join(ROOT, 'src-tauri', 'target', 'release', 'bundle', 'nsis')
-  const zipName = `AMH-Controle_${newVersion}_x64-setup.nsis.zip`
-  const zipPath = join(nsisDir, zipName)
+  const fs = await import('fs')
+  let zipName = ''
+  let zipPath = ''
 
-  if (!existsSync(zipPath)) {
-    console.log(`\x1b[31m  ⚠ Fichier .zip introuvable : ${zipPath}\x1b[0m`)
-    const fs = await import('fs')
-    const files = existsSync(nsisDir) ? fs.readdirSync(nsisDir).filter(f => f.endsWith('.zip')) : []
-    if (files.length === 0) {
-      console.log(`\x1b[31m  Aucun .zip trouvé. latest.json généré sans signature.\x1b[0m`)
+  if (existsSync(nsisDir)) {
+    const zips = fs.readdirSync(nsisDir).filter(f => f.endsWith('.zip'))
+    if (zips.length > 0) {
+      zipName = zips[0]
+      zipPath = join(nsisDir, zipName)
+      console.log(`\x1b[32m  ✓ .zip trouvé : ${zipName}\x1b[0m`)
     }
   }
+  if (!zipPath) {
+    console.log(`\x1b[31m  ⚠ Aucun .zip trouvé dans ${nsisDir}\x1b[0m`)
+  }
 
-  if (!signature && existsSync(zipPath)) {
+  if (!signature && zipPath && existsSync(zipPath)) {
     const keyPath = join(ROOT, 'src-tauri', 'updater.key')
     if (existsSync(keyPath)) {
       try {
@@ -140,7 +144,7 @@ async function main() {
     platforms: {
       'windows-x86_64': {
         signature,
-        url: `https://github.com/elhaddadtech/amh-project/releases/download/v${newVersion}/${zipName}`,
+        url: `https://github.com/elhaddadtech/amh-project/releases/download/v${newVersion}/${zipName || 'AMH-Controle_' + newVersion + '_x64-setup.nsis.zip'}`,
       },
       'android': {
         url: `https://github.com/elhaddadtech/amh-project/releases/download/v${newVersion}/${apkName}`,
@@ -153,17 +157,11 @@ async function main() {
   console.log(`\n\x1b[35m═══════════════════════════════════════`)
   console.log(`  Build terminé !`)
   console.log(`═══════════════════════════════════════\x1b[0m`)
-  console.log(`\n📦 Installateur .exe:`)
-  console.log(`   ${zipPath}`)
-  console.log(`\n📱 APK:`)
-  console.log(`   android/app/build/outputs/apk/debug/${apkName}`)
-  console.log(`\n📄 latest.json:`)
-  console.log(`   src-tauri/latest.json`)
+  if (zipPath) console.log(`\n📦 Installateur .exe:\n   ${zipPath}`)
+  console.log(`\n📱 APK:\n   android/app/build/outputs/apk/debug/${apkName}`)
+  console.log(`\n📄 latest.json:\n   src-tauri/latest.json`)
   if (signature) console.log(`\x1b[32m✓ Signature incluse dans latest.json\x1b[0m`)
-  console.log(`\n🚀 Pour publier :`)
-  console.log(`   1. Créez une Release GitHub avec le tag v${newVersion}`)
-  console.log(`   2. Attachez le .zip, l'APK et latest.json`)
-  console.log(`   3. Publiez la Release\n`)
+  console.log(`\n🚀 Pour publier :\n   1. Créez une Release GitHub avec le tag v${newVersion}\n   2. Attachez le .zip, l'APK et latest.json\n   3. Publiez la Release\n`)
 }
 
 main().catch((e) => { console.error(e); process.exit(1) })
