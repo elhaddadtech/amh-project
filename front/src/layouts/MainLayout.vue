@@ -35,6 +35,7 @@
           <q-btn flat round dense icon="account_circle" class="action-btn" @click="$router.push('/profil')">
             <q-tooltip>Profil</q-tooltip>
           </q-btn>
+          <span class="version-badge">v{{ pkg.version }}</span>
           <q-btn
             v-if="isSignatureOnlyLayout"
             flat
@@ -85,6 +86,7 @@
         </q-list>
       </q-scroll-area>
 
+      <div class="sidebar-version">v{{ pkg.version }}</div>
       <q-separator />
 
       <q-list padding class="sidebar-footer-actions">
@@ -140,6 +142,7 @@ import { useDataRefreshStore } from '../stores/dataRefresh'
 import { runHttpInBackground } from '../api/http'
 import Breadcrumb from '../components/ui/Breadcrumb.vue'
 import { isSuperAdminOnlyUser as checkSuperAdminOnlyUser } from '../utils/hiddenUsers'
+import pkg from '../../package.json'
 
 /** Rafraîchissement périodique global (pages actives uniquement — voir useDataRefreshListener). */
 const REFRESH_INTERVAL_MS = Number(import.meta.env.VITE_GLOBAL_REFRESH_INTERVAL_MS) || 120000
@@ -444,6 +447,20 @@ body {
 .sidebar-footer-actions {
   border-top: 1px solid var(--border);
   margin-top: auto;
+}
+
+.sidebar-version {
+  padding: 8px 16px;
+  font-size: 11px;
+  color: var(--text-secondary);
+  opacity: 0.6;
+}
+
+.version-badge {
+  font-size: 11px;
+  color: var(--text-secondary);
+  opacity: 0.6;
+  margin-right: 10px;
 }
 
 .nav-header {
