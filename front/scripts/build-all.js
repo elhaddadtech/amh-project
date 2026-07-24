@@ -62,17 +62,23 @@ async function main() {
   console.log(`\n\x1b[33mÉtape 2/4 : Tauri build (.exe)\x1b[0m`)
   run('npm run tauri build')
 
-  console.log(`\n\x1b[33mÉtape 3/4 : Capacitor sync + APK\x1b[0m`)
+  console.log(`\n\x1b[33mÉtape 3/4 : Capacitor sync + build APK\x1b[0m`)
   run('npx cap sync')
+  run(join(ROOT, 'android', 'gradlew') + ' assembleDebug', { cwd: join(ROOT, 'android') })
 
-  const apkPath = join(ROOT, 'android', 'app', 'build', 'outputs', 'apk', 'debug')
-  if (existsSync(apkPath)) {
-    console.log(`\x1b[32m  APK déjà présent : ${apkPath}\x1b[0m`)
+  const apkDir = join(ROOT, 'android', 'app', 'build', 'outputs', 'apk', 'debug')
+  let apkName = `AMH-Controle_${newVersion}.apk`
+  if (existsSync(apkDir)) {
+    const { readdirSync, copyFileSync } = await import('fs')
+    const apkFiles = readdirSync(apkDir).filter(f => f.endsWith('.apk') && f !== apkName)
+    if (apkFiles.length > 0) {
+      const src = join(apkDir, apkFiles[0])
+      const dst = join(apkDir, apkName)
+      copyFileSync(src, dst)
+      console.log(`\x1b[32m  APK copié : ${apkFiles[0]} → ${apkName}\x1b[0m`)
+    }
   } else {
-    console.log(`\x1b[33m  Lancement Android Studio pour build APK...\x1b[0m`)
-    run('npx cap open android')
-    console.log(`\x1b[33m  → Dans Android Studio, Build > Build Bundle(s) / APK > Build APK`)
-    console.log(`  → L'APK sera dans : android/app/build/outputs/apk/debug/\x1b[0m`)
+    console.log(`\x1b[31m  ⚠ APK introuvable après build\x1b[0m`)
   }
 
   console.log(`\n\x1b[33mÉtape 4/4 : Génération latest.json\x1b[0m`)
@@ -90,7 +96,6 @@ async function main() {
   }
 
   const latestJsonPath = join(ROOT, 'src-tauri', 'latest.json')
-  const apkName = `app-debug.apk`
   const updateJson = {
     version: newVersion,
     notes,
@@ -114,7 +119,7 @@ async function main() {
   console.log(`\n📦 Installateur .exe:`)
   console.log(`   ${join(nsisDir, zipName)}`)
   console.log(`\n📱 APK:`)
-  console.log(`   android/app/build/outputs/apk/debug/app-debug.apk`)
+  console.log(`   android/app/build/outputs/apk/debug/${apkName}`)
   console.log(`\n📄 latest.json:`)
   console.log(`   src-tauri/latest.json`)
   console.log(`\n🚀 Pour publier :`)
