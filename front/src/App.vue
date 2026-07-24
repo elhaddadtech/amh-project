@@ -8,9 +8,11 @@
 import { ref, watch, provide, onMounted } from 'vue'
 import { useQuasar } from 'quasar'
 import { useAuthStore } from './stores/auth'
+import { useAppUpdate } from './composables/useAppUpdate'
 
 const $q = useQuasar()
 const authStore = useAuthStore()
+const { updateAvailable, latestVersion, releaseNotes, download, check, checking } = useAppUpdate()
 
 function syncBodyThemeClass(active) {
   if (typeof document === 'undefined') return
@@ -29,8 +31,23 @@ watch(
   { immediate: true },
 )
 
-onMounted(() => {
+onMounted(async () => {
   authStore.fetchUser().catch(() => {})
+
+  if (!import.meta.env.DEV) {
+    await check()
+    if (updateAvailable.value) {
+      $q.dialog({
+        title: 'Mise à jour disponible',
+        message: `Version ${latestVersion.value} disponible.${releaseNotes.value ? `\n\n${releaseNotes.value}` : ''}\n\nTélécharger et installer ?`,
+        cancel: 'Plus tard',
+        ok: { label: 'Télécharger', color: 'primary' },
+        persistent: false,
+      }).onOk(() => {
+        download()
+      })
+    }
+  }
 })
 
 provide('isDark', isDark)

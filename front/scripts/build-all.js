@@ -40,6 +40,17 @@ async function main() {
     tauriConf.version = newVersion
     writeFileSync(join(ROOT, 'package.json'), JSON.stringify(pkg, null, 2) + '\n')
     writeFileSync(join(ROOT, 'src-tauri', 'tauri.conf.json'), JSON.stringify(tauriConf, null, 2) + '\n')
+
+    const gradlePath = join(ROOT, 'android', 'app', 'build.gradle')
+    if (existsSync(gradlePath)) {
+      let gradle = readFileSync(gradlePath, 'utf-8')
+      const versionCode = newVersion.replace(/[^0-9]/g, '').slice(0, 8) || '1'
+      gradle = gradle.replace(/versionName\s+"[^"]+"/, `versionName "${newVersion}"`)
+      gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${versionCode}`)
+      writeFileSync(gradlePath, gradle)
+      console.log(`\x1b[32m✓ Version Android mise à jour : ${newVersion} (code ${versionCode})\x1b[0m`)
+    }
+
     console.log(`\x1b[32m✓ Version mise à jour : v${currentVersion} → v${newVersion}\x1b[0m`)
   }
 
@@ -79,6 +90,7 @@ async function main() {
   }
 
   const latestJsonPath = join(ROOT, 'src-tauri', 'latest.json')
+  const apkName = `app-debug.apk`
   const updateJson = {
     version: newVersion,
     notes,
@@ -87,6 +99,9 @@ async function main() {
       'windows-x86_64': {
         signature: '',
         url: `https://github.com/elhaddadtech/amh-project/releases/download/v${newVersion}/${zipName}`,
+      },
+      'android': {
+        url: `https://github.com/elhaddadtech/amh-project/releases/download/v${newVersion}/${apkName}`,
       },
     },
   }
