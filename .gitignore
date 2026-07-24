@@ -1,0 +1,46 @@
+# Frontend
+**/node_modules/
+**/dist/
+**/build/
+**/.next/
+
+# Tauri / Rust
+
+
+
+
+**/target/
+
+# Laravel dependencies and secrets
+backend/vendor/
+backend/.env
+.env
+.env.*
+!.env.example
+
+# Generated archives and executables
+*.zip
+*.exe
+*.pdb
+*.rlib
+*.rmeta
+
+# Laravel generated content
+backend/storage/logs/*
+backend/storage/framework/cache/*
+backend/storage/framework/sessions/*
+backend/storage/framework/views/*
+
+# Keep Laravel directory placeholders
+!backend/storage/logs/.gitignore
+!backend/storage/framework/cache/.gitignore
+!backend/storage/framework/cache/data/
+!backend/storage/framework/cache/data/.gitignore
+!backend/storage/framework/sessions/.gitignore
+!backend/storage/framework/views/.gitignore
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

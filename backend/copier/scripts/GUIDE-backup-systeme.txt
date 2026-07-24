@@ -1,0 +1,190 @@
+================================================================================
+  AMH — Guide : sauvegarde automatique du système (.zip)
+================================================================================
+
+Ce guide décrit la sauvegarde complète :
+  - Base de données (SQLite ou MySQL/MariaDB)
+  - Photos (véhicules, documents scannés, etc.)
+  - Signatures (utilisateurs, validations client)
+  - Fichiers uploads et cache privé (PDF générés)
+
+Le résultat est un fichier .zip dans le dossier que vous configurez.
+
+
+================================================================================
+  1. CONFIGURATION (une seule fois)
+================================================================================
+
+Éditez le fichier : backend\.env
+
+Ajoutez ou modifiez :
+
+  BACKUP_PATH=D:/AMH-Backups
+  BACKUP_PREFIX=amh-backup
+  BACKUP_RETENTION_DAYS=30
+  BACKUP_AUTO_ENABLED=false
+  BACKUP_AUTO_TIME=02:00
+
+Explications :
+
+  BACKUP_PATH
+    Dossier où seront enregistrés les fichiers .zip.
+    Exemples Windows :
+      D:/AMH-Backups
+      E:/Sauvegardes/AMH
+    Le dossier sera créé automatiquement s'il n'existe pas.
+
+  BACKUP_RETENTION_DAYS
+    Nombre de jours de conservation. Les .zip plus anciens sont supprimés
+    automatiquement après chaque sauvegarde (0 = jamais supprimer).
+
+  BACKUP_AUTO_ENABLED
+    true = planification Laravel (nécessite cron ou scheduler Windows).
+    false = sauvegarde manuelle ou via planificateur Windows (.bat).
+
+Créez le dossier de destination sur un autre disque si possible (sécurité).
+
+
+================================================================================
+  2. CONTENU DE L'ARCHIVE .ZIP
+================================================================================
+
+Nom du fichier :
+  amh-backup-AAAA-MM-JJ_HHMMSS.zip
+
+Structure interne :
+
+  manifest.json              → métadonnées (date, type BDD, dossiers inclus)
+  database/
+    database.sqlite          → si SQLite
+    OU dump.sql              → si MySQL/MariaDB
+  files/
+    photos/                  → storage/app/public/photos
+    signatures/              → storage/app/public/signatures
+    uploads/                 → storage/app/public/uploads (si présent)
+    private/                 → storage/app/private (cache PDF, etc.)
+
+Seuls les dossiers existants sont copiés.
+
+
+================================================================================
+  3. SCRIPTS .BAT (Windows)
+================================================================================
+
+A) lancer-backup.bat
+   ─────────────────
+   Lance une sauvegarde immédiate.
+
+   Commande exécutée :
+     php artisan backup:system
+
+   Avec chemin personnalisé (sans modifier .env) :
+     lancer-backup.bat --chemin=D:/Mes-Backups
+
+
+B) lister-backups.bat
+   ───────────────────
+   Affiche les archives .zip déjà créées.
+
+   Commande exécutée :
+     php artisan backup:system --liste
+
+
+C) planifier-backup-windows.bat
+   ─────────────────────────────
+   Crée une tâche Windows quotidienne (par défaut à 02:00).
+
+   Commande exécutée :
+     schtasks /Create /TN "AMH Sauvegarde quotidienne" ...
+
+   → Lancer en administrateur si Windows le demande.
+
+
+================================================================================
+  4. COMMANDES ARTISAN (référence)
+================================================================================
+
+Depuis le dossier backend :
+
+  # Sauvegarde maintenant
+  php artisan backup:system
+
+  # Chemin personnalisé
+  php artisan backup:system --chemin=D:/AMH-Backups
+
+  # Lister les sauvegardes
+  php artisan backup:system --liste
+
+  # Sans supprimer les anciennes archives
+  php artisan backup:system --sans-rotation
+
+
+================================================================================
+  5. SAUVEGARDE AUTOMATIQUE
+================================================================================
+
+Option A — Planificateur Windows (recommandé sur PC serveur)
+  1. Configurez BACKUP_PATH dans .env
+  2. Testez avec lancer-backup.bat
+  3. Exécutez planifier-backup-windows.bat
+
+Option B — Scheduler Laravel
+  1. BACKUP_AUTO_ENABLED=true dans .env
+  2. BACKUP_AUTO_TIME=02:00
+  3. Ajoutez au cron (Linux) ou tâche planifiée :
+       php artisan schedule:run
+     toutes les minutes (voir doc Laravel).
+
+  Log : backend/storage/logs/backup.log
+
+
+================================================================================
+  6. PRÉREQUIS
+================================================================================
+
+  - PHP avec extension zip (ZipArchive) — généralement inclus
+  - Base SQLite : fichier database accessible
+  - Base MySQL : mysqldump installé (XAMPP, Laragon, MySQL Server…)
+  - Droits d'écriture sur BACKUP_PATH
+  - Espace disque suffisant (taille ≈ BDD + photos + signatures)
+
+
+================================================================================
+  7. RESTAURATION (manuelle)
+================================================================================
+
+  1. Décompressez le .zip
+  2. Base SQLite : remplacez database/database.sqlite par votre fichier
+     (arrêtez l'application avant)
+  3. Base MySQL : importez database/dump.sql via phpMyAdmin ou :
+       mysql -u user -p nom_base < dump.sql
+  4. Copiez files/photos, files/signatures, etc. vers :
+       backend/storage/app/public/
+     et files/private/ vers :
+       backend/storage/app/private/
+
+
+================================================================================
+  8. DÉPANNAGE
+================================================================================
+
+« Extension PHP zip requise »
+  → Activez extension=zip dans php.ini
+
+« Chemin de sauvegarde vide »
+  → Définissez BACKUP_PATH dans .env ou --chemin=...
+
+« mysqldump introuvable »
+  → Installez le client MySQL ou ajoutez le dossier bin au PATH
+
+Archive vide ou très petite
+  → Vérifiez que des photos/signatures existent dans storage/app/public
+
+Tâche planifiée ne s'exécute pas
+  → Vérifiez le Planificateur de tâches Windows
+  → Testez lancer-backup.bat manuellement
+
+
+================================================================================
+  Fin du guide — AMH Projet
+================================================================================

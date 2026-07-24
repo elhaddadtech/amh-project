@@ -1,0 +1,214 @@
+<template>
+  <q-dialog
+    :model-value="modelValue"
+    persistent
+    maximized
+    transition-show="fade"
+    transition-hide="fade"
+    @update:model-value="onDialogUpdate"
+  >
+    <q-card class="column no-wrap rts-audit-demande-modal">
+      <q-toolbar class="rts-audit-demande-modal__toolbar">
+        <q-icon name="verified_user" size="26px" class="q-mr-sm text-primary" />
+        <q-toolbar-title class="ellipsis">
+          {{ demande?.numero_demande || 'Audit RTC / S-RTC' }}
+        </q-toolbar-title>
+        <q-btn flat round dense icon="close" aria-label="Fermer" @click="close" />
+      </q-toolbar>
+      <q-separator />
+
+      <div v-if="loading" class="col flex flex-center q-pa-xl">
+        <q-spinner color="primary" size="48px" />
+      </div>
+
+      <q-card-section v-else-if="demande" class="col scroll q-pa-md">
+        <q-banner
+          v-if="showRevalidationHint"
+          rounded
+          class="q-mb-md rts-audit-demande-modal__hint"
+        >
+          Revalidation autorisée après correction des données.
+        </q-banner>
+        <RtsReviewPanel
+          ref="panelRef"
+          :demande="demande"
+          :can-validate="canValidateRts"
+          @validations-patch="onValidationsPatch"
+          @demande-statut-patch="onDemandeStatutPatch"
+          @intervention-patch="onInterventionPatch"
+        />
+        <q-separator class="q-my-md" />
+        <DemandeChatPanel v-if="demande?.id && !isDemandeRefusClient(demande)" :demande-id="Number(demande.id)" />
+      </q-card-section>
+
+      <q-card-section v-else class="col flex flex-center text-caption text-grey-7">
+        Impossible de charger la demande.
+      </q-card-section>
+    </q-card>
+  </q-dialog>
+</template>
+
+<script setup>
+import { ref, computed, watch, nextTick, defineAsyncComponent } from 'vue'
+import { useDemandeStore } from '../../stores/demande'
+import { useAuthStore } from '../../stores/auth'
+import { useNotificationStore } from '../../stores/notification'
+import RtsReviewPanel from './RtsReviewPanel.vue'
+import { RTS_REVIEW_STEPS, getRtsStepValidationMap } from '../../utils/rtsStepReview'
+import { isDemandeRefusClient } from '../../utils/demandeListDisplay'
+import { invalidateDemandeReportDataCacheByDemandeId } from '../../utils/demandeReportDataCache'
+
+const DemandeChatPanel = defineAsyncComponent(() => import('./DemandeChatPanel.vue'))
+
+const props = defineProps({
+  modelValue: { type: Boolean, default: false },
+  demandeId: { type: [Number, String], default: null },
+})
+
+const emit = defineEmits(['update:modelValue', 'updated'])
+
+const demandeStore = useDemandeStore()
+const authStore = useAuthStore()
+const notify = useNotificationStore()
+
+const loading = ref(false)
+const demande = ref(null)
+const panelRef = ref(null)
+
+const canValidateRts = computed(
+  () => {
+    if (!demande.value || !authStore.hasRole(['admin', 'rts', 'sous_rts'])) return false
+    if (demande.value.statut === 'en_attente_validation_rts') return true
+    const validations = Array.isArray(demande.value.validations) ? demande.value.validations : []
+    // Autorise la revalidation d'un audit déjà engagé (ex: NOK -> OK après correction des données).
+    return validations.some((v) => String(v?.type_validation || '').startsWith('rts_step_'))
+  },
+)
+const showRevalidationHint = computed(() => {
+  if (!demande.value || !canValidateRts.value) return false
+  if (demande.value.statut === 'en_attente_validation_rts') return false
+  const byStep = getRtsStepValidationMap(demande.value.validations)
+  return RTS_REVIEW_STEPS.some((step) => byStep[step.id]?.decision === 'nok')
+})
+
+function close() {
+  emit('update:modelValue', false)
+}
+
+function onDialogUpdate(open) {
+  emit('update:modelValue', open)
+  if (!open) {
+    demande.value = null
+  }
+}
+
+async function loadDetail() {
+  const id = props.demandeId
+  if (id == null || id === '') {
+    demande.value = null
+    return
+  }
+  loading.value = true
+  demande.value = null
+  try {
+    demande.value = await demandeStore.fetchOne(id)
+  } catch (e) {
+    notify.error(e?.response?.data?.message || 'Impossible de charger la demande.')
+    close()
+  } finally {
+    loading.value = false
+  }
+}
+
+function onValidationsPatch(validation) {
+  if (!demande.value || !validation) return
+  if (!Array.isArray(demande.value.validations)) demande.value.validations = []
+  demande.value.validations.push(validation)
+  const cur = demandeStore.current
+  if (cur && String(cur.id) === String(demande.value.id)) {
+    if (!Array.isArray(cur.validations)) cur.validations = []
+    cur.validations.push(validation)
+  }
+  emit('updated')
+}
+
+function onDemandeStatutPatch({ statut }) {
+  if (!statut || !demande.value) return
+  if (statut === 'validee') {
+    invalidateDemandeReportDataCacheByDemandeId(demande.value.id)
+  }
+  demande.value.statut = statut
+  const cur = demandeStore.current
+  if (cur && String(cur.id) === String(demande.value.id)) {
+    cur.statut = statut
+  }
+  emit('updated')
+}
+
+function onInterventionPatch(payload) {
+  const iv = payload?.data ?? payload
+  if (!iv?.id || !demande.value) return
+  invalidateDemandeReportDataCacheByDemandeId(demande.value.id)
+  const interventions = demande.value.interventions
+  if (!Array.isArray(interventions)) return
+  const idx = interventions.findIndex((x) => String(x?.id) === String(iv.id))
+  if (idx < 0) return
+  const prev = interventions[idx]
+  interventions[idx] = {
+    ...prev,
+    ...iv,
+    reponses_questions:
+      iv.reponses_questions !== undefined && iv.reponses_questions !== null
+        ? iv.reponses_questions
+        : prev.reponses_questions,
+  }
+
+  const cur = demandeStore.current
+  if (cur?.interventions && String(cur.id) === String(demande.value.id)) {
+    const cIdx = cur.interventions.findIndex((x) => String(x?.id) === String(iv.id))
+    if (cIdx >= 0) {
+      const cPrev = cur.interventions[cIdx]
+      cur.interventions[cIdx] = {
+        ...cPrev,
+        ...iv,
+        reponses_questions:
+          iv.reponses_questions !== undefined && iv.reponses_questions !== null
+            ? iv.reponses_questions
+            : cPrev.reponses_questions,
+      }
+    }
+  }
+  emit('updated')
+}
+
+watch(
+  () => [props.modelValue, props.demandeId],
+  async ([open]) => {
+    if (!open) return
+    await loadDetail()
+    await nextTick()
+    panelRef.value?.openAuditAtStep?.(1)
+  },
+)
+
+defineExpose({ reload: loadDetail })
+</script>
+
+<style scoped lang="scss">
+.rts-audit-demande-modal {
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+}
+
+.rts-audit-demande-modal__toolbar {
+  background: var(--bg-hover);
+  border-bottom: 1px solid var(--border);
+}
+
+.rts-audit-demande-modal__hint {
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  color: var(--text-primary);
+}
+</style>

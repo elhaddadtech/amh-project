@@ -1,0 +1,511 @@
+<template>
+  <q-layout view="lHh Lpr lFf" :class="{ 'dark-mode': isDark, 'layout--signature-only': isSignatureOnlyLayout }">
+    <q-header class="header-bar">
+      <q-toolbar :class="{ 'toolbar--signature-only': isSignatureOnlyLayout }">
+        <q-btn
+          v-if="!isSignatureOnlyLayout"
+          flat
+          round
+          dense
+          icon="menu"
+          class="header-menu-btn"
+          @click="leftDrawerOpen = !leftDrawerOpen"
+        >
+          <q-tooltip>Ouvrir ou fermer le menu de navigation</q-tooltip>
+        </q-btn>
+
+        <div class="header-brand">
+          <img src="/logo.png" alt="AMH contrôle" class="app-brand-logo" />
+        </div>
+
+        <q-space />
+
+        <div class="header-actions">
+          <q-btn v-if="!isSignatureOnlyLayout" flat round dense icon="mail_outline" class="action-btn" @click="$router.push('/messages')">
+            <q-badge v-if="mailboxUnread > 0" floating color="negative" :label="mailboxUnread > 99 ? '99+' : String(mailboxUnread)" />
+            <q-tooltip>Messages et notifications</q-tooltip>
+          </q-btn>
+          <q-btn flat round dense icon="refresh" class="action-btn" @click="manualRefresh">
+            <q-tooltip>Actualiser les données</q-tooltip>
+          </q-btn>
+          <q-btn flat round dense icon="brightness_6" class="action-btn" @click="toggleTheme">
+            <q-tooltip>{{ isDark ? 'Mode clair' : 'Mode sombre' }}</q-tooltip>
+          </q-btn>
+          <q-separator vertical class="q-mx-md" />
+          <q-btn flat round dense icon="account_circle" class="action-btn" @click="$router.push('/profil')">
+            <q-tooltip>Profil</q-tooltip>
+          </q-btn>
+          <q-btn
+            v-if="isSignatureOnlyLayout"
+            flat
+            round
+            dense
+            icon="logout"
+            class="action-btn"
+            @click="handleLogout"
+          >
+            <q-tooltip>Déconnexion</q-tooltip>
+          </q-btn>
+          <q-avatar v-if="!isSignatureOnlyLayout" size="36px" class="user-avatar">
+            <div class="avatar-inner">{{ initials }}</div>
+          </q-avatar>
+        </div>
+      </q-toolbar>
+    </q-header>
+
+    <q-drawer
+      v-if="!isSignatureOnlyLayout"
+      v-model="leftDrawerOpen"
+      show-if-above
+      :width="260"
+      :breakpoint="1024"
+      bordered
+      class="sidebar"
+    >
+      <q-scroll-area class="sidebar-scroll">
+        <q-list padding>
+          <q-item-label header class="nav-header">Menu</q-item-label>
+
+          <q-item
+            v-for="item in navItems"
+            :key="item.path"
+            clickable
+            v-ripple
+            :active="navActive(item.path)"
+            :to="item.path"
+            class="nav-item"
+          >
+            <q-item-section avatar>
+              <div class="relative-position nav-icon-wrap">
+                <q-icon :name="item.icon" />
+              </div>
+            </q-item-section>
+            <q-item-section>{{ item.label }}</q-item-section>
+          </q-item>
+        </q-list>
+      </q-scroll-area>
+
+      <q-separator />
+
+      <q-list padding class="sidebar-footer-actions">
+        <q-item clickable v-ripple class="nav-item logout-item" @click="handleLogout">
+          <q-item-section avatar>
+            <q-icon name="logout" />
+          </q-item-section>
+          <q-item-section>Déconnexion</q-item-section>
+        </q-item>
+      </q-list>
+    </q-drawer>
+
+    <q-page-container class="page-container">
+      <q-linear-progress
+        v-if="navigating"
+        indeterminate
+        color="primary"
+        class="main-nav-progress"
+      />
+      <q-page :padding="!route.meta?.fullBleed">
+        <Breadcrumb v-if="crumbs.length && !route.meta?.fullBleed && !isSignatureOnlyLayout" :items="crumbs" />
+        <router-view v-slot="{ Component }">
+          <Suspense :key="suspenseUserKey">
+            <template #default>
+              <keep-alive v-if="routeKeepAlive" :max="20">
+                <component :is="Component" v-if="Component" :key="routeViewKey" />
+              </keep-alive>
+              <component v-else :is="Component" v-if="Component" :key="routeViewKey" />
+            </template>
+            <template #fallback>
+              <div class="q-pa-md">
+                <q-skeleton type="text" width="30%" class="q-mb-sm" />
+                <q-skeleton type="text" width="18%" class="q-mb-md" />
+                <q-skeleton type="rect" height="220px" class="q-mb-md" />
+                <q-skeleton type="rect" height="120px" />
+              </div>
+            </template>
+          </Suspense>
+        </router-view>
+      </q-page>
+    </q-page-container>
+  </q-layout>
+</template>
+
+<script setup>
+import { ref, computed, provide, onMounted, onUnmounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useQuasar } from 'quasar'
+import { useAuthStore } from '../stores/auth'
+import { useClientStore } from '../stores/client'
+import { useMailboxStore } from '../stores/mailbox'
+import { useDataRefreshStore } from '../stores/dataRefresh'
+import { runHttpInBackground } from '../api/http'
+import Breadcrumb from '../components/ui/Breadcrumb.vue'
+import { isSuperAdminOnlyUser as checkSuperAdminOnlyUser } from '../utils/hiddenUsers'
+
+/** Rafraîchissement périodique global (pages actives uniquement — voir useDataRefreshListener). */
+const REFRESH_INTERVAL_MS = Number(import.meta.env.VITE_GLOBAL_REFRESH_INTERVAL_MS) || 120000
+
+const $q = useQuasar()
+const route = useRoute()
+const router = useRouter()
+const authStore = useAuthStore()
+const clientStore = useClientStore()
+const mailboxStore = useMailboxStore()
+const dataRefreshStore = useDataRefreshStore()
+
+const mailboxUnread = computed(() => mailboxStore.unreadCount)
+
+/** Compte tablette dédié signature@amh.ma : pas de menu latéral ni messagerie. */
+const isSignatureOnlyLayout = computed(() => authStore.hasRole(['signature_client']))
+
+const isSuperAdminOnlyUser = computed(() => checkSuperAdminOnlyUser(authStore.user))
+const canViewDemandeHistorique = computed(() =>
+  String(authStore.user?.email || '').toLowerCase() === 'a.elhaddad@uca.ac.ma',
+)
+
+const leftDrawerOpen = ref(true)
+const navigating = ref(false)
+
+let refreshTimerId = null
+let removeBeforeEachHook = null
+let removeAfterEachHook = null
+let removeOnErrorHook = null
+
+/** Pool clients du wizard (recherche étape 1) : doit suivre les créations hors assistant. */
+function refreshWizardClientPool() {
+  runHttpInBackground(() => clientStore.ensureWizardPoolLoaded(true)).catch(() => {})
+}
+
+function manualRefresh() {
+  if (isSuperAdminOnlyUser.value) return
+  dataRefreshStore.bump()
+  if (!isSignatureOnlyLayout.value) {
+    refreshWizardClientPool()
+    runHttpInBackground(() => mailboxStore.fetchUnreadCount()).catch(() => {})
+  }
+}
+
+onMounted(() => {
+  if (isSuperAdminOnlyUser.value) {
+    if (route.path !== '/license/admin' && route.path !== '/ip-whitelist' && route.path !== '/demand_hystorique') {
+      router.replace('/license/admin')
+    }
+    return
+  }
+  /* Pool wizard : une fois au chargement + au clic Actualiser (évite /clients en boucle). */
+  if (!authStore.hasRole(['signature_client'])) {
+    refreshWizardClientPool()
+    runHttpInBackground(() => mailboxStore.fetchUnreadCount()).catch(() => {})
+  }
+  refreshTimerId = window.setInterval(() => {
+    dataRefreshStore.bump()
+    if (!authStore.hasRole(['signature_client'])) {
+      runHttpInBackground(() => mailboxStore.fetchUnreadCount()).catch(() => {})
+    }
+  }, REFRESH_INTERVAL_MS)
+
+  removeBeforeEachHook = router.beforeEach(() => {
+    navigating.value = true
+    return true
+  })
+  removeAfterEachHook = router.afterEach(() => {
+    navigating.value = false
+  })
+  removeOnErrorHook = router.onError(() => {
+    navigating.value = false
+  })
+})
+
+onUnmounted(() => {
+  if (refreshTimerId != null) {
+    window.clearInterval(refreshTimerId)
+    refreshTimerId = null
+  }
+  if (typeof removeBeforeEachHook === 'function') removeBeforeEachHook()
+  if (typeof removeAfterEachHook === 'function') removeAfterEachHook()
+  if (typeof removeOnErrorHook === 'function') removeOnErrorHook()
+  removeBeforeEachHook = null
+  removeAfterEachHook = null
+  removeOnErrorHook = null
+})
+
+const isDark = computed(() => $q.dark.isActive)
+provide('isDark', isDark)
+
+const toggleTheme = () => {
+  $q.dark.toggle()
+}
+
+const initials = computed(() => {
+  const n = authStore.user?.nom || 'U'
+  return n
+    .split(/\s+/)
+    .map((p) => p[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase()
+})
+
+const crumbs = computed(() => {
+  const m = route.matched.filter((r) => r.meta?.breadcrumb).pop()
+  return m?.meta?.breadcrumb || []
+})
+
+const routeKeepAlive = computed(() => {
+  const leaf = route.matched[route.matched.length - 1]
+  return leaf?.meta?.keepAlive === true
+})
+
+/** Évite que keep-alive réutilise la même instance après changement de compte ou d’état (liste Demandes incohérente / écran vide). */
+const routeViewKey = computed(() => `${route.fullPath}:u${authStore.user?.id ?? '0'}`)
+/** Remonte Suspense au changement de compte uniquement (pas à chaque route) pour éviter un sous-arbre vide avec Suspense + keep-alive. */
+const suspenseUserKey = computed(() => `u${authStore.user?.id ?? '0'}`)
+
+const navItems = computed(() => {
+  if (isSuperAdminOnlyUser.value) {
+    return [
+      { path: '/demand_hystorique', icon: 'manage_search', label: 'Historique demandes', roles: null },
+      { path: '/license/admin', icon: 'vpn_key', label: 'Licence MAC', roles: ['super_admin'] },
+      { path: '/ip-whitelist', icon: 'shield', label: 'IP autorisées', roles: ['super_admin'] },
+    ]
+  }
+  const all = [
+    { path: '/tableau-de-bord', icon: 'dashboard', label: 'Tableau de bord', roles: null },
+    { path: '/demandes', icon: 'assignment', label: 'Demandes', roles: null },
+    { path: '/demandes-traitees', icon: 'inventory_2', label: 'Demandes traitées', roles: ['installateur', 'verificateur'] },
+    {
+      path: '/clients',
+      icon: 'groups',
+      label: 'Clients & Véhicules',
+      roles: null,
+      forbiddenRoles: ['installateur', 'verificateur'],
+    },
+    { path: '/tachygraphes', icon: 'speed', label: 'Chronotachygraphes', roles: ['admin'] },
+    { path: '/utilisateurs', icon: 'people', label: 'Utilisateurs', roles: ['admin'] },
+    { path: '/admin/parametres', icon: 'tune', label: 'Paramètres admin', roles: ['admin'] },
+    {
+      path: '/demand_hystorique',
+      icon: 'manage_search',
+      label: 'Historique demandes',
+      roles: null,
+      emails: ['a.elhaddad@uca.ac.ma'],
+    },
+    { path: '/license/admin', icon: 'vpn_key', label: 'Licence MAC', roles: ['super_admin'] },
+    { path: '/ip-whitelist', icon: 'shield', label: 'IP autorisées', roles: ['super_admin'] },
+  ]
+  return all.filter((item) => {
+    if (item.emails?.length && !canViewDemandeHistorique.value) {
+      return false
+    }
+    if (item.forbiddenRoles?.length && authStore.hasRole(item.forbiddenRoles)) {
+      return false
+    }
+    if (!item.roles) return true
+    return authStore.hasRole(item.roles)
+  })
+})
+
+const handleLogout = async () => {
+  await authStore.logout()
+  router.push('/connexion')
+}
+
+function navActive(path) {
+  if (path === '/tableau-de-bord') return route.path === '/tableau-de-bord'
+  return route.path === path || route.path.startsWith(`${path}/`)
+}
+</script>
+
+<style>
+:root {
+  --bg-main: #0f172a;
+  --bg-secondary: #1e293b;
+  --bg-hover: #334155;
+  --text-primary: #e2e8f0;
+  --text-secondary: #94a3b8;
+  --accent: #6366f1;
+  --accent-hover: #818cf8;
+  --border: #334155;
+}
+
+.body--light {
+  --bg-main: #f9fafb;
+  --bg-secondary: #ffffff;
+  --bg-hover: #f1f5f9;
+  --text-primary: #1f2937;
+  --text-secondary: #4b5563;
+  --accent: #f97316;
+  --accent-hover: #ea580c;
+  --accent-soft: #ffedd5;
+  --border: #e5e7eb;
+  --q-primary: #f97316;
+  --q-secondary: #4b5563;
+  --q-accent: #f97316;
+  --q-positive: #10b981;
+  --q-negative: #ef4444;
+  --q-warning: #f59e0b;
+  --q-info: #0284c7;
+}
+
+.body--dark {
+  --bg-main: #0f172a;
+  --bg-secondary: #1e293b;
+  --bg-hover: #334155;
+  --text-primary: #e2e8f0;
+  --text-secondary: #94a3b8;
+  --accent: #6366f1;
+  --accent-hover: #818cf8;
+  --border: #334155;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100vh;
+}
+
+.body--dark {
+  background: var(--bg-main) !important;
+}
+
+.body--light {
+  background: var(--bg-main) !important;
+}
+
+.header-bar {
+  background: var(--bg-secondary) !important;
+  border-bottom: 1px solid var(--border) !important;
+}
+
+.header-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: 8px;
+}
+
+.app-brand-logo {
+  height: 36px;
+  width: auto;
+  max-width: 140px;
+  object-fit: contain;
+  display: block;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+}
+
+.action-btn {
+  color: var(--text-secondary) !important;
+}
+
+.action-btn:hover {
+  color: var(--text-primary) !important;
+}
+
+.header-menu-btn {
+  color: var(--text-secondary) !important;
+}
+
+.header-menu-btn:hover {
+  color: var(--accent) !important;
+  background: var(--accent-soft) !important;
+}
+
+.body--dark .header-menu-btn:hover {
+  background: rgba(99, 102, 241, 0.18) !important;
+}
+
+.user-avatar {
+  background: linear-gradient(135deg, #f97316, #ea580c);
+  cursor: pointer;
+}
+
+.avatar-inner {
+  font-size: 14px;
+  font-weight: 600;
+  color: white;
+}
+
+.sidebar {
+  background: var(--bg-secondary) !important;
+  border-right: 1px solid var(--border) !important;
+  display: flex;
+  flex-direction: column;
+}
+
+.sidebar-scroll {
+  flex: 1;
+  overflow: hidden;
+}
+
+.sidebar-footer-actions {
+  border-top: 1px solid var(--border);
+  margin-top: auto;
+}
+
+.nav-header {
+  color: var(--text-secondary) !important;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-weight: 600;
+  padding: 16px 16px 8px;
+}
+
+.nav-icon-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nav-item {
+  margin: 4px 8px;
+  border-radius: 10px;
+  color: var(--text-secondary) !important;
+  transition: all 0.2s;
+}
+
+.nav-item:hover {
+  background: var(--bg-hover) !important;
+  color: var(--text-primary) !important;
+}
+
+.nav-item.q-router-link--active,
+.nav-item.q-item--active {
+  background: var(--accent-soft) !important;
+  color: var(--accent) !important;
+}
+
+.nav-item.q-item--active .q-icon {
+  color: var(--accent) !important;
+}
+
+.logout-item:hover {
+  color: #ef4444 !important;
+}
+
+.q-drawer__content {
+  display: flex;
+  flex-direction: column;
+}
+
+.page-container {
+  background: var(--bg-main) !important;
+  min-height: calc(100vh - 50px);
+  min-height: calc(100dvh - 50px);
+}
+
+.main-nav-progress {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+/* Poste signature : pas de bouton menu — léger décalage pour le logo */
+.toolbar--signature-only {
+  padding-left: 8px;
+}
+</style>

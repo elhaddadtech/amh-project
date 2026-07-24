@@ -1,0 +1,276 @@
+================================================================================
+  AMH — Guide : configuration des numéros de documents (reprise centre existant)
+================================================================================
+
+Ce guide explique comment reprendre la numérotation d'un centre qui utilisait
+déjà des numéros sur papier ou un ancien système, afin que le nouveau logiciel
+continue avec les MÊMES numéros (sans recommencer à 1).
+
+Emplacement des scripts Windows :
+  backend\scripts\
+
+Prérequis :
+  - PHP installé et accessible en ligne de commande (php --version)
+  - Le dossier backend du projet (fichier artisan présent)
+  - Droits d'écriture sur la base de données Laravel (.env configuré)
+
+
+================================================================================
+  1. PRINCIPE IMPORTANT
+================================================================================
+
+Vous devez saisir le DERNIER numéro DÉJÀ UTILISÉ, pas le prochain.
+
+Exemple :
+  Si le dernier ordre de service du centre était : 0901/2026
+  → vous saisissez : 901
+  → le prochain ordre de service généré sera : 0902/2026
+
+Règle : prochain_numero = dernier_saisi + 1
+
+
+================================================================================
+  2. TYPES DE DOCUMENTS GÉRÉS
+================================================================================
+
+┌───────────────────────────┬──────────────────────────────────────────────────────┐
+│ Clé / option              │ Document dans le système                           │
+├───────────────────────────┼──────────────────────────────────────────────────────┤
+│ demande                   │ Numéro de demande (ex. 0001/2026)                  │
+│ ordre-service             │ Ordre de service EN-VER-02 (ex. 1145/2026)         │
+│ rapport-verification      │ Rapport EN-VER-01 (ex. RV- 1218 /2026)             │
+│                           │ Parcours Installation + VAI et VP seule            │
+│ fiche-intervention-vai    │ Fiche intervention VAI EN-VER-03                     │
+│                           │ Parcours Installation + VAI (ex. RV- 0895 /2026)   │
+│ fiche-intervention-vp     │ Fiche intervention VP EN-VER-12                        │
+│                           │ Parcours VP seule (ex. RV- 1218 /2026)              │
+│ certificat-vp             │ Certificat vérification périodique EN-VER-10         │
+│                           │ Parcours VP seule (ex. CERT- 0090 /2026)           │
+│ certificat-installation   │ Certificat installation EN-VER-04                    │
+│                           │ Parcours Installation + VAI (ex. CERT- 0870 /2026) │
+└───────────────────────────┴──────────────────────────────────────────────────────┘
+
+Parcours métier : Installation + VAI | VP seule uniquement.
+Le rapport EN-VER-01 et les fiches EN-VER-03 / EN-VER-12 ont chacun leur propre compteur RV.
+
+
+================================================================================
+  3. FICHIERS .BAT DISPONIBLES
+================================================================================
+
+A) configurer-numeros-liste.bat
+   ─────────────────────────────
+   Affiche l'état actuel SANS modifier quoi que ce soit.
+   Utile avant et après une configuration.
+
+   Commande exécutée :
+     php artisan numeros:configurer --liste --annee=2026
+
+   (L'année 2026 est l'exemple par défaut ; modifiez le .bat si besoin.)
+
+
+B) configurer-numeros-interactif.bat
+   ──────────────────────────────────
+   Lance le mode questions / réponses : le script demande chaque dernier numéro
+   un par un. Laissez vide une ligne pour ne pas modifier ce type.
+
+   Commande exécutée :
+     php artisan numeros:configurer --interactif --annee=2026
+
+
+C) configurer-numeros.bat
+   ───────────────────────
+   Script générique : transmet tous les arguments à la commande Artisan.
+   Utilisez-le pour une configuration précise en une seule ligne.
+
+   Exemples de commandes exécutées :
+
+     configurer-numeros.bat --liste --annee=2026
+
+     configurer-numeros.bat --annee=2026 ^
+       --demande=901 ^
+       --ordre-service=1144 ^
+       --fiche-intervention-vai=894 ^
+       --fiche-intervention-vp=1217 ^
+       --certificat-vp=89 ^
+       --certificat-installation=869 ^
+       --enregistrer-config
+
+   (Sur une seule ligne dans cmd, sans ^ :
+     configurer-numeros.bat --annee=2026 --ordre-service=1144 --fiche-intervention-vai=894 --fiche-intervention-vp=1217)
+
+
+D) configurer-numeros-exemple-centre.bat
+   ──────────────────────────────────────
+   Modèle à COPIER et ADAPTER avec les vrais numéros du centre.
+   Ouvrez ce fichier dans un éditeur, remplacez les valeurs d'exemple,
+   puis double-cliquez pour exécuter.
+
+
+================================================================================
+  4. OPTIONS DE LA COMMANDE (référence complète)
+================================================================================
+
+Commande de base (depuis le dossier backend) :
+  php artisan numeros:configurer [options]
+
+Options :
+
+  --annee=AAAA
+      Année civile concernée (défaut : année en cours).
+
+  --liste
+      Affiche uniquement l'état actuel (dernier n° → prochain n°).
+      Aucune modification.
+
+  --demande=N
+      Dernier numéro de demande déjà utilisé (partie avant /AAAA).
+
+  --ordre-service=N
+      Dernier numéro d'ordre de service déjà utilisé.
+
+  --rapport-verification=N
+      Dernier n° rapport EN-VER-01 déjà utilisé (Installation+VAI et VP seule).
+
+  --fiche-intervention-vai=N
+      Dernier n° fiche intervention VAI EN-VER-03 (parcours Installation + VAI).
+
+  --fiche-intervention-vp=N
+      Dernier n° fiche intervention VP EN-VER-12 (parcours VP seule).
+
+  --rapport-verification=N
+      (voir ci-dessus — rapport EN-VER-01)
+
+  --certificat-vp=N
+      Dernier numéro certificat VP déjà utilisé (parcours VP seule).
+
+  --certificat-installation=N
+      Dernier numéro certificat installation EN-VER-04 (parcours Installation + VAI).
+
+  --enregistrer-config
+      Écrit aussi les valeurs dans :
+        backend\config\document_sequences.php
+      Recommandé pour conserver la configuration sur un nouveau serveur.
+
+  --forcer
+      Applique la valeur saisie même si la base contient déjà un numéro plus
+      élevé. À utiliser avec précaution (risque de doublon).
+
+  --interactif
+      Mode questions une par une (activé automatiquement si aucune valeur
+      n'est passée en argument).
+
+
+================================================================================
+  5. PROCÉDURE RECOMMANDÉE (mise en service d'un centre existant)
+================================================================================
+
+Étape 1 — Rassembler les derniers numéros utilisés sur l'ancien système
+  Consultez les derniers documents papier ou l'ancien logiciel pour l'année
+  en cours (ex. 2026) :
+    - Dernière demande
+    - Dernier ordre de service
+    - Dernier ordre de service
+    - Dernière fiche intervention VAI et VP (numéros RV distincts)
+    - Derniers certificats VP et installation
+
+Étape 2 — Vérifier l'état actuel du nouveau système
+  Double-cliquez : configurer-numeros-liste.bat
+  Ou en ligne de commande :
+    cd backend
+    php artisan numeros:configurer --liste --annee=2026
+
+Étape 3 — Appliquer les numéros du centre
+  Méthode A (simple) : configurer-numeros-interactif.bat
+  Méthode B (précise) : éditez configurer-numeros-exemple-centre.bat puis
+                        exécutez-le
+  Méthode C (manuelle) : éditez backend\config\document_sequences.php
+                        AVANT la première utilisation, puis lancez --liste
+
+Étape 4 — Vérifier le résultat
+  Relancez configurer-numeros-liste.bat
+  La colonne « Prochain n° » doit correspondre à ce que vous attendez.
+
+Étape 5 — Test fonctionnel
+  Créez une demande test et vérifiez que le numéro généré est correct.
+  Supprimez ou annulez la demande test si nécessaire.
+
+
+================================================================================
+  6. COMPORTEMENT PAR DÉFAUT (sans --forcer)
+================================================================================
+
+Pour chaque type, le système calcule :
+  valeur_appliquée = max(valeur_saisie, maximum_déjà_en_base)
+
+Cela évite de « reculer » la numérotation si des demandes existent déjà
+dans le nouveau système.
+
+Exemple :
+  Vous saisissez ordre-service=901
+  Mais la base contient déjà un OS 0904/2026
+  → le compteur reste à 904 (prochain : 0905/2026)
+
+Pour imposer 901 malgré tout : ajoutez --forcer (déconseillé si des données
+existent déjà).
+
+
+================================================================================
+  7. CONFIGURATION MANUELLE (fichier PHP)
+================================================================================
+
+Fichier : backend\config\document_sequences.php
+
+Exemple pour 2026 :
+
+  'initial_last_num' => [
+      2026 => [
+          'demande' => 0,
+          'ordre_service' => 1144,
+          'rapport_verification' => 1217,
+          'fiche_intervention_vai' => 894,
+          'fiche_intervention_vp' => 0,
+          'certificat_vp' => 89,
+          'certificat_installation' => 869,
+      ],
+  ],
+
+Ces valeurs sont lues à la CRÉATION des compteurs en base.
+Pour mettre à jour des compteurs déjà existants, utilisez la commande
+numeros:configurer (ou --enregistrer-config).
+
+
+================================================================================
+  8. DÉPANNAGE
+================================================================================
+
+Erreur « php n'est pas reconnu »
+  → Installez PHP ou ajoutez-le au PATH Windows.
+
+Erreur base de données / .env
+  → Vérifiez backend\.env (DB_HOST, DB_DATABASE, etc.)
+
+Les numéros ne changent pas après configuration
+  → Relancez --liste pour confirmer
+  → Vérifiez que vous avez bien saisi le DERNIER numéro utilisé (pas le prochain)
+
+Prochain numéro plus élevé que prévu
+  → Normal si des demandes existent déjà en base (protection anti-doublon)
+  → Consultez la colonne « Max en base demandes » dans --liste
+
+
+================================================================================
+  9. RÉCAPITULATIF DES COMMANDES ARTISAN (équivalent Linux / Mac)
+================================================================================
+
+  cd backend
+
+  php artisan numeros:configurer --liste --annee=2026
+
+  php artisan numeros:configurer --interactif --annee=2026
+
+  php artisan numeros:configurer --annee=2026 --ordre-service=1144 --rapport-verification=1217 --fiche-intervention-vai=894 --fiche-intervention-vp=0 --certificat-installation=869 --enregistrer-config
+
+================================================================================
+  Fin du guide — AMH Projet
+================================================================================

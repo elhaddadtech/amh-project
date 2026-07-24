@@ -1,0 +1,19 @@
+{
+    "amiri": {
+        "normal": "amiri_normal_a36b87cf21a80e54788fa76cbed911b9"
+    },
+    "arial mt": {
+        "bold": "arial_mt_bold_9615738e539160d42b02dadc249c658b"
+    },
+    "calibri": {
+        "normal": "D:\\P_Projet\\AMH_Project\\backend\\storage\\fonts\/calibri_normal_cfd93a830dda53c6251840514eea5fe7",
+        "bold": "calibri_bold_dbb8e8babfef9c3a682ecffc0f4de72f"
+    },
+    "arabicpdf": {
+        "bold": "D:\\P_Projet\\AMH_Project\\backend\\storage\\fonts\/arabicpdf_bold_a36b87cf21a80e54788fa76cbed911b9",
+        "normal": "arabicpdf_normal_a36b87cf21a80e54788fa76cbed911b9"
+    },
+    "tahomalocal": {
+        "normal": "tahomalocal_normal_cc044862eb3553629f807a4c96d2e17f"
+    }
+}

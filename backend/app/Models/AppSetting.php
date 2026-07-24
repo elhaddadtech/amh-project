@@ -1,0 +1,64 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
+
+class AppSetting extends Model
+{
+    public const KEY_REVERIFICATION_FICHE_TERRAIN = 'reverification_fiche_terrain_required';
+
+    protected $fillable = [
+        'key',
+        'value',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'value' => 'array',
+        ];
+    }
+
+    public static function getValue(string $key, mixed $default = null): mixed
+    {
+        $cached = Cache::remember("app_setting:{$key}", 300, function () use ($key, $default) {
+            $row = static::query()->where('key', $key)->first();
+
+            return $row?->value ?? $default;
+        });
+
+        return $cached ?? $default;
+    }
+
+    public static function getBool(string $key, bool $default = true): bool
+    {
+        $value = self::getValue($key, $default);
+        if (is_bool($value)) {
+            return $value;
+        }
+        if ($value === 1 || $value === '1' || $value === 'true') {
+            return true;
+        }
+        if ($value === 0 || $value === '0' || $value === 'false') {
+            return false;
+        }
+
+        return $default;
+    }
+
+    public static function setValue(string $key, mixed $value): void
+    {
+        static::query()->updateOrCreate(
+            ['key' => $key],
+            ['value' => $value],
+        );
+        Cache::forget("app_setting:{$key}");
+    }
+
+    public static function reverificationFicheTerrainRequired(): bool
+    {
+        return self::getBool(self::KEY_REVERIFICATION_FICHE_TERRAIN, true);
+    }
+}

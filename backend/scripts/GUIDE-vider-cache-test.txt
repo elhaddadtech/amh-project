@@ -1,0 +1,86 @@
+================================================================================
+  AMH — Vider la cache pour tester (modal rejet, formulaires, PDF)
+================================================================================
+
+Si le modal de rejet ne se déclenche pas, c'est souvent le brouillon
+localStorage du navigateur qui recharge un état NOK déjà connu.
+
+
+================================================================================
+  1. CACHE SERVEUR (Windows)
+================================================================================
+
+Double-cliquez : vider-cache-test.bat
+
+Commandes exécutées :
+  php artisan cache:clear
+  php artisan config:clear
+  php artisan route:clear
+  php artisan view:clear
+  + suppression storage/app/private/intervention-reports (cache PDF)
+
+
+================================================================================
+  2. CACHE NAVIGATEUR — BROUILLONS INTERVENTION (important)
+================================================================================
+
+Les formulaires installateur / vérificateur sauvegardent un brouillon dans
+localStorage du navigateur :
+
+  vai_intervention_draft_{id}        → fiche vérificateur VAI/VP
+  installateur_intervention_draft_{id} → fiche installateur
+
+Étapes :
+
+  1. Ouvrez l'application AMH (même URL que d'habitude)
+  2. Appuyez sur F12 → onglet Console
+  3. Collez cette ligne puis Entrée :
+
+     Object.keys(localStorage).filter(k => k.includes('intervention_draft')).forEach(k => localStorage.removeItem(k)); console.log('OK brouillons supprimés');
+
+  4. Rechargez en forcé : Ctrl + F5 (ou Ctrl + Shift + R)
+
+Pour TOUT vider le localStorage AMH (déconnexion incluse) :
+
+     localStorage.clear(); location.reload();
+
+
+================================================================================
+  3. VÉRIFIER LE MODAL REJET (vérificateur VP/VAI)
+================================================================================
+
+  1. Vider cache (étapes 1 + 2)
+  2. Ouvrir une demande en traitement vérificateur
+  3. Cocher NOK sur une question ou provoquer une non-conformité mesure
+  4. Attendre 6 secondes → le modal « Rejet pour non-conformité » doit s'ouvrir
+  5. VP : photos véhicule (min. 2) + photo motif (min. 1) requises avant rejet
+
+
+================================================================================
+  4. CACHE ONGlets DEMANDES (facultatif)
+================================================================================
+
+Clés localStorage pour badges « nouveaux » onglets :
+
+  amh_demandes_lastseen_non_conformes_{userId}
+  amh_demandes_lastseen_refus_{userId}
+  amh_demandes_lastseen_attente_dv_{userId}
+
+Suppression :
+
+  Object.keys(localStorage).filter(k => k.startsWith('amh_demandes_')).forEach(k => localStorage.removeItem(k));
+
+
+================================================================================
+  5. LIGNE DE COMMANDE MANUELLE (backend)
+================================================================================
+
+  cd backend
+  php artisan cache:clear
+  php artisan config:clear
+  php artisan view:clear
+
+
+================================================================================
+  Fin du guide
+================================================================================

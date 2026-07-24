@@ -1,0 +1,424 @@
+/**
+ * @param {Blob} blob
+ */
+async function blobStartsWithPdfMagic(blob) {
+  if (!(blob instanceof Blob) || blob.size < 5) return false
+  const buf = await blob.slice(0, 5).arrayBuffer()
+  const u = new Uint8Array(buf)
+  return u[0] === 0x25 && u[1] === 0x50 && u[2] === 0x44 && u[3] === 0x46
+}
+
+/**
+ * @param {import('axios').AxiosInstance} http
+ * @param {string} url
+ * @param {string} defaultMessage
+ * @returns {Promise<Blob>}
+ */
+async function fetchDemandePdfBlob(http, url, defaultMessage, axiosExtra = {}) {
+  const { timeout = 180000, ...rest } = axiosExtra
+  const res = await http.get(url, {
+    ...rest,
+    responseType: 'blob',
+    skipLoadingBar: true,
+    validateStatus: () => true,
+    timeout,
+    headers: {
+      Accept: 'application/pdf,application/octet-stream;q=0.9,*/*;q=0.8',
+      ...rest.headers,
+    },
+  })
+
+  const data = res.data
+  const ctype = String(res.headers?.['content-type'] || res.headers?.['Content-Type'] || '').toLowerCase()
+
+  if (res.status < 200 || res.status >= 300) {
+    let msg = defaultMessage
+    if (data instanceof Blob) {
+      try {
+        const text = await data.text()
+        if (text) {
+          try {
+            const j = JSON.parse(text)
+            msg = j.message || j.error || msg
+          } catch {
+            if (text.length < 500) {
+              msg = text
+            }
+          }
+        }
+      } catch {
+        /* ignore */
+      }
+    }
+    throw new Error(msg || defaultMessage)
+  }
+
+  if (!(data instanceof Blob)) {
+    throw new Error(defaultMessage)
+  }
+
+  const explicitPdf = ctype.includes('application/pdf') || ctype.includes('application/x-pdf')
+  const pdfByMagic = await blobStartsWithPdfMagic(data)
+
+  if (explicitPdf || pdfByMagic) {
+    return data
+  }
+
+  let msg = defaultMessage
+  try {
+    const text = await data.text()
+    if (text) {
+      try {
+        const j = JSON.parse(text)
+        msg = j.message || j.error || msg
+      } catch {
+        if (text.length < 500) {
+          msg = text
+        }
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+  throw new Error(msg || defaultMessage)
+}
+
+const PDF_CACHE_TTL_MS = 10 * 60 * 1000
+const pdfBlobCache = new Map()
+const pdfPendingRequests = new Map()
+
+function getCachedPdfBlob(url) {
+  const hit = pdfBlobCache.get(url)
+  if (!hit) return null
+  if (Date.now() - hit.at > PDF_CACHE_TTL_MS) {
+    pdfBlobCache.delete(url)
+    return null
+  }
+  return hit.blob
+}
+
+/** Invalide le cache navigateur des PDF d'une demande (téléchargement / impression à jour). */
+export function invalidateDemandePdfBlobCacheByDemandeId(demandeId) {
+  if (demandeId == null || demandeId === '') return
+  const marker = `/demandes/${demandeId}/`
+  for (const key of [...pdfBlobCache.keys()]) {
+    if (key.includes(marker)) pdfBlobCache.delete(key)
+  }
+  for (const key of [...pdfPendingRequests.keys()]) {
+    if (key.includes(marker)) pdfPendingRequests.delete(key)
+  }
+}
+
+async function fetchDemandePdfBlobCached(http, url, defaultMessage, fetchOptions = {}) {
+  const cached = getCachedPdfBlob(url)
+  if (cached) return cached
+
+  const pending = pdfPendingRequests.get(url)
+  if (pending) return pending
+
+  const request = fetchDemandePdfBlob(http, url, defaultMessage, fetchOptions)
+    .then((blob) => {
+      pdfBlobCache.set(url, { blob, at: Date.now() })
+      return blob
+    })
+    .finally(() => {
+      pdfPendingRequests.delete(url)
+    })
+
+  pdfPendingRequests.set(url, request)
+  return request
+}
+
+/**
+ * Ordre de service — PDF régénéré par défaut (mise à jour gabarit / une page).
+ * @param {import('axios').AxiosInstance} http
+ * @param {string|number} demandeId
+ * @param {{ fresh?: boolean }} [options]
+ * @returns {Promise<Blob>}
+ */
+export function fetchOrdreServicePdfBlob(http, demandeId, options = {}) {
+  const { fresh = true } = options
+  const base = `/demandes/${demandeId}/ordre-service/pdf`
+  const msg = 'Impossible de générer le PDF'
+  if (fresh) {
+    invalidateDemandePdfBlobCacheByDemandeId(demandeId)
+    return fetchDemandePdfBlob(http, `${base}?_=${Date.now()}`, msg)
+  }
+  return fetchDemandePdfBlobCached(http, base, msg)
+}
+
+/**
+ * @param {import('axios').AxiosInstance} http
+ * @param {string|number} demandeId
+ * @param {{ fresh?: boolean }} [options]
+ * @returns {Promise<Blob>}
+ */
+export function fetchFicheInstallationPdfBlob(http, demandeId, options = {}) {
+  const { fresh = true } = options
+  const base = `/demandes/${demandeId}/fiche-installation/pdf`
+  const msg = 'Impossible de générer le PDF de la fiche d’installation'
+  if (fresh) {
+    invalidateDemandePdfBlobCacheByDemandeId(demandeId)
+    return fetchDemandePdfBlob(http, `${base}?_=${Date.now()}`, msg)
+  }
+  return fetchDemandePdfBlobCached(http, base, msg)
+}
+
+/**
+ * @param {import('axios').AxiosInstance} http
+ * @param {string|number} demandeId
+ * @param {{ fresh?: boolean }} [options]
+ * @returns {Promise<Blob>}
+ */
+export function fetchFicheInterventionVpPdfBlob(http, demandeId, options = {}) {
+  const { fresh = true } = options
+  const base = `/demandes/${demandeId}/fiche-intervention-vp/pdf`
+  const msg = 'Impossible de générer le PDF de la fiche d’intervention VP'
+  if (fresh) {
+    invalidateDemandePdfBlobCacheByDemandeId(demandeId)
+    return fetchDemandePdfBlob(http, `${base}?_=${Date.now()}`, msg)
+  }
+  return fetchDemandePdfBlobCached(http, base, msg)
+}
+
+/**
+ * @param {import('axios').AxiosInstance} http
+ * @param {string|number} demandeId
+ * @param {{ fresh?: boolean }} [options]
+ * @returns {Promise<Blob>}
+ */
+export function fetchFicheInterventionVaiPdfBlob(http, demandeId, options = {}) {
+  const { fresh = true } = options
+  const base = `/demandes/${demandeId}/fiche-intervention-vai/pdf`
+  const msg = 'Impossible de générer le PDF de la fiche d’intervention VAI'
+  if (fresh) {
+    invalidateDemandePdfBlobCacheByDemandeId(demandeId)
+    return fetchDemandePdfBlob(http, `${base}?_=${Date.now()}`, msg)
+  }
+  return fetchDemandePdfBlobCached(http, base, msg)
+}
+
+/**
+ * @param {import('axios').AxiosInstance} http
+ * @param {string|number} demandeId
+ * @returns {Promise<Blob>}
+ */
+export function fetchRapportVerificationPdfBlob(http, demandeId, { fresh = false } = {}) {
+  const base = `/demandes/${demandeId}/rapport-verification/pdf`
+  if (fresh) {
+    invalidateDemandePdfBlobCacheByDemandeId(demandeId)
+    return fetchDemandePdfBlob(
+      http,
+      `${base}?_=${Date.now()}`,
+      'Impossible de générer le PDF du rapport de vérification',
+    )
+  }
+  return fetchDemandePdfBlobCached(
+    http,
+    base,
+    'Impossible de générer le PDF du rapport de vérification',
+  )
+}
+
+/**
+ * @param {import('axios').AxiosInstance} http
+ * @param {string|number} demandeId
+ * @returns {Promise<Blob>}
+ */
+export function fetchCertificatInstallationProvisoirePdfBlob(http, demandeId) {
+  return fetchDemandePdfBlobCached(
+    http,
+    `/demandes/${demandeId}/certificat-installation-provisoire/pdf`,
+    'Impossible de générer le PDF du certificat provisoire d’installation',
+  )
+}
+
+/**
+ * PDF certificat d’installation — toujours régénéré côté serveur (évite cache navigateur
+ * d’un ancien modèle après mise à jour du gabarit Blade).
+ * @param {import('axios').AxiosInstance} http
+ * @param {string|number} demandeId
+ * @param {{ fresh?: boolean }} [options] fresh=false → réutilise le cache mémoire 10 min (défaut: true)
+ * @returns {Promise<Blob>}
+ */
+export function fetchCertificatInstallationPdfBlob(http, demandeId, options = {}) {
+  const { fresh = true } = options
+  const base = `/demandes/${demandeId}/certificat-installation/pdf`
+  const msg = 'Impossible de générer le PDF du certificat d’installation'
+  if (fresh) {
+    invalidateDemandePdfBlobCacheByDemandeId(demandeId)
+    return fetchDemandePdfBlob(http, `${base}?_=${Date.now()}`, msg)
+  }
+  return fetchDemandePdfBlobCached(http, base, msg)
+}
+
+/**
+ * @param {import('axios').AxiosInstance} http
+ * @param {string|number} demandeId
+ * @returns {Promise<Blob>}
+ */
+export function fetchCertificatVerificationPeriodiquePdfBlob(http, demandeId, options = {}) {
+  const { fresh = true } = options
+  const base = `/demandes/${demandeId}/certificat-verification-periodique/pdf`
+  const msg = 'Impossible de générer le PDF du certificat de vérification périodique'
+  if (fresh) {
+    invalidateDemandePdfBlobCacheByDemandeId(demandeId)
+    return fetchDemandePdfBlob(http, `${base}?_=${Date.now()}`, msg)
+  }
+  return fetchDemandePdfBlobCached(http, base, msg)
+}
+
+/**
+ * @param {import('axios').AxiosInstance} http
+ * @param {string|number} demandeId
+ * @param {{ fresh?: boolean }} [options]
+ * @returns {Promise<Blob>}
+ */
+export function fetchRapportDemandeRejeteePdfBlob(http, demandeId, options = {}) {
+  const { fresh = true } = options
+  const base = `/demandes/${demandeId}/rapport-demande-rejetee/pdf`
+  const msg = 'Impossible de générer le PDF du rapport de demande rejetée'
+  if (fresh) {
+    invalidateDemandePdfBlobCacheByDemandeId(demandeId)
+    return fetchDemandePdfBlob(http, `${base}?_=${Date.now()}`, msg, { timeout: 180000 })
+  }
+  return fetchDemandePdfBlobCached(http, base, msg, { timeout: 180000 })
+}
+
+export function prefetchRapportVerificationPdfBlob(http, demandeId) {
+  if (demandeId === null || demandeId === undefined || demandeId === '') return Promise.resolve(null)
+  return fetchRapportVerificationPdfBlob(http, demandeId).catch(() => null)
+}
+
+export function prefetchRapportDemandeRejeteePdfBlob(http, demandeId) {
+  if (demandeId === null || demandeId === undefined || demandeId === '') return Promise.resolve(null)
+  return fetchRapportDemandeRejeteePdfBlob(http, demandeId, { fresh: false }).catch(() => null)
+}
+
+/** @param {Blob} blob */
+export function savePdfBlobAsFile(blob, filename) {
+  const url = URL.createObjectURL(blob)
+  try {
+    const a = document.createElement('a')
+    a.href = url
+    a.download = filename.endsWith('.pdf') ? filename : `${filename}.pdf`
+    a.rel = 'noopener'
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 5000)
+  }
+}
+
+function isTauriRuntime() {
+  return typeof window !== 'undefined' && !!window.__TAURI_INTERNALS__
+}
+
+export async function listAvailablePrinters() {
+  if (!isTauriRuntime()) return []
+  const { invoke } = await import('@tauri-apps/api/core')
+  const list = await invoke('list_printers')
+  return Array.isArray(list) ? list : []
+}
+
+/**
+ * @param {Blob} blob
+ * @param {{ printerName?: string|null }} [options]
+ */
+async function tryPrintViaTauri(blob, options = {}) {
+  if (!isTauriRuntime()) return false
+
+  const { invoke } = await import('@tauri-apps/api/core')
+  const bytes = Array.from(new Uint8Array(await blob.arrayBuffer()))
+  await invoke('print_pdf_silent', {
+    bytes,
+    printerName: options.printerName ?? null,
+  })
+  return true
+}
+
+/**
+ * Ouvre la boîte d’impression du navigateur sur le PDF (aperçu = PDF uniquement, sans layout de l’app).
+ * @param {Blob} blob
+ * @param {{ printerName?: string|null }} [options]
+ */
+export async function printPdfBlobInHiddenFrame(blob, options = {}) {
+  try {
+    const printed = await tryPrintViaTauri(blob, options)
+    if (printed) return
+  } catch {
+    // Fallback navigateur ci-dessous (iframe + window.print()).
+  }
+
+  const url = URL.createObjectURL(blob)
+  const iframe = document.createElement('iframe')
+  iframe.setAttribute('title', 'Impression ordre de service')
+  iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden'
+  iframe.src = url
+  document.body.appendChild(iframe)
+
+  const dispose = () => {
+    setTimeout(() => {
+      iframe.remove()
+      URL.revokeObjectURL(url)
+    }, 120000)
+  }
+
+  iframe.onload = () => {
+    try {
+      iframe.contentWindow?.focus()
+      iframe.contentWindow?.print()
+    } catch {
+      window.open(url, '_blank', 'noopener')
+    }
+    dispose()
+  }
+}
+
+/**
+ * HTML imprimable de la plaquette VP (même gabarit serveur).
+ * @param {import('axios').AxiosInstance} http
+ * @param {string|number} demandeId
+ * @param {{ embed?: boolean }} [options] embed=true → masque le bouton intégré (affichage dans modal)
+ * @returns {Promise<string>}
+ */
+export async function fetchPlaquetteControleVpHtml(http, demandeId, options = {}) {
+  const params = new URLSearchParams()
+  if (options.embed !== false) {
+    params.set('embed', '1')
+  }
+  if (options.fresh !== false) {
+    params.set('_', String(Date.now()))
+  }
+  const qs = params.toString() ? `?${params.toString()}` : ''
+  const { data } = await http.get(`/demandes/${demandeId}/plaquette-controle-vp/html${qs}`, {
+    responseType: 'text',
+    skipLoadingBar: true,
+    headers: { Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8' },
+  })
+  return typeof data === 'string' ? data : String(data ?? '')
+}
+
+/**
+ * HTML plaquette d'installation (installation / VAI).
+ * @param {import('axios').AxiosInstance} http
+ * @param {string|number} demandeId
+ * @param {{ embed?: boolean }} [options]
+ */
+export async function fetchPlaquetteInstallationHtml(http, demandeId, options = {}) {
+  const params = new URLSearchParams()
+  if (options.embed !== false) {
+    params.set('embed', '1')
+  }
+  if (options.fresh !== false) {
+    params.set('_', String(Date.now()))
+  }
+  const qs = params.toString() ? `?${params.toString()}` : ''
+  const { data } = await http.get(`/demandes/${demandeId}/plaquette-installation/html${qs}`, {
+    responseType: 'text',
+    skipLoadingBar: true,
+    headers: { Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8' },
+  })
+  return typeof data === 'string' ? data : String(data ?? '')
+}

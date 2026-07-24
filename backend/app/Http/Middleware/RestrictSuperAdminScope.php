@@ -1,0 +1,38 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use Closure;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
+
+class RestrictSuperAdminScope
+{
+    private const SUPER_ADMIN_EMAIL = 'a.elhaddad@uca.ac.ma';
+
+    public function handle(Request $request, Closure $next): Response
+    {
+        $user = $request->user();
+        if (! $user || (string) $user->role !== 'super_admin' || strcasecmp((string) $user->email, self::SUPER_ADMIN_EMAIL) !== 0) {
+            return $next($request);
+        }
+
+        $path = trim((string) $request->path(), '/');
+        $allowed = [
+            'api/logout',
+            'api/user',
+            'api/demandes-historique',
+            'api/super-admin/license',
+            'api/super-admin/detected-ip',
+            'api/super-admin/app-settings/terrain',
+            'api/super-admin/ip-whitelist',
+            'api/super-admin/ip-whitelist/discover',
+            'api/super-admin/ip-whitelist/bulk-store',
+        ];
+        if (in_array($path, $allowed, true) || str_starts_with($path, 'api/super-admin/ip-whitelist/')) {
+            return $next($request);
+        }
+
+        return response()->json(['message' => 'Accès non autorisé.'], 403);
+    }
+}

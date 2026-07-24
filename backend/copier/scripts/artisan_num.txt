@@ -1,0 +1,2 @@
+cd backend
+php artisan numeros:configurer --annee=2026 --ordre-service=1144 --fiche-intervention-vai=894 --fiche-intervention-vp=1217 --certificat-installation=869 --certificat-vp=89 --enregistrer-config --forcer

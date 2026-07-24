@@ -1,0 +1,70 @@
+================================================================================
+  AMH — Reset données opérationnelles (demandes / clients / véhicules)
+================================================================================
+
+OBJECTIF
+  Remettre le système à zéro pour repartir sur des données propres, tout en
+  conservant la configuration métier et les comptes utilisateurs.
+
+CONSERVÉ (base de données)
+  • users
+  • questions_controle
+  • materiels_controle
+  • chrono_marques, chrono_marque_options, chrono_v_max_options
+  • demande_types, roles, workflow_configs, causes_rejet
+  • marques_pneu, app_settings, license_keys, ip_whitelist_entries
+  • Messagerie générale (broadcast_messages) — non liée aux demandes
+
+SUPPRIMÉ (base de données)
+  • demandes, clients, vehicules, chronotachygraphes
+  • interventions et tout le contrôle (réponses, essais, photos véhicule…)
+  • validations, rejets, historique, workflow_affectations
+  • photos_documents, messages / demande_messages, conversations liées aux demandes
+  • Compteurs demande_numero_sequences et document_numero_sequences
+    (réinitialisés depuis config/document_sequences.php)
+
+FICHIERS SUPPRIMÉS (storage)
+  • storage/app/public/photos/documents/
+  • storage/app/public/photos/vehicule/
+  • storage/app/public/signatures/validations/
+  • storage/app/private/intervention-reports/
+  (Les signatures utilisateurs signatures/users/ sont CONSERVÉES.)
+
+LANCER LE RESET
+  1. Sauvegarde recommandée :
+       scripts\lancer-backup.bat
+
+  2. Reset interactif (confirmation demandée) :
+       scripts\reset-operationnel.bat
+
+  3. Ou en ligne de commande :
+       cd backend
+       php artisan reset:operationnel
+
+  4. Sans confirmation (automatisation) :
+       php artisan reset:operationnel --force
+
+  Options :
+    --sans-fichiers   Ne touche pas aux fichiers storage
+    --sans-cache      Ne vide pas les caches Laravel
+
+APRÈS LE RESET
+  1. Vider le cache navigateur / brouillons intervention :
+     F12 → Console → coller :
+
+       Object.keys(localStorage)
+         .filter(k => k.includes('intervention_draft'))
+         .forEach(k => localStorage.removeItem(k));
+       console.log('Brouillons supprimés');
+
+  2. Recharger l'application (Ctrl+F5).
+
+  3. Vérifier la numérotation si besoin :
+       php artisan numeros:configurer --liste
+
+NUMÉROTATION
+  Les séquences sont remises aux valeurs de config/document_sequences.php
+  (section initial_last_num). Ajustez ce fichier ou utilisez
+  numeros:configurer si votre centre reprend à un numéro précis.
+
+================================================================================

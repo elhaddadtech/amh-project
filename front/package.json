@@ -1,0 +1,49 @@
+{
+  "name": "vue-login",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "postinstall": "node scripts/generate-network-config.js",
+    "dev": "vite",
+    "prebuild": "node scripts/generate-network-config.js",
+    "build": "vite build",
+    "preview": "vite preview",
+    "tauri": "tauri",
+    "cap:copy": "npm run build && npx cap copy",
+    "cap:sync": "npm run build && npx cap sync"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.3.2",
+    "@capacitor/camera": "^8.2.0",
+    "@capacitor/cli": "^8.3.2",
+    "@capacitor/core": "^8.3.2",
+    "@capacitor/splash-screen": "^8.0.1",
+    "@quasar/extras": "^1.18.0",
+    "@tanstack/vue-query": "^5.100.1",
+    "@tauri-apps/api": "2.11.0",
+    "@vee-validate/yup": "^4.15.1",
+    "axios": "^1.15.0",
+    "chart.js": "^4.5.1",
+    "pinia": "^3.0.4",
+    "quasar": "^2.19.3",
+    "update": "^0.7.4",
+    "vee-validate": "^4.15.1",
+    "vue": "^3.5.34",
+    "vue-router": "^5.0.4",
+    "vue-toastification": "^2.0.0-rc.5",
+    "yup": "^1.7.1"
+  },
+  "devDependencies": {
+    "@quasar/vite-plugin": "^1.11.0",
+    "@tauri-apps/cli": "2.11.1",
+    "@vitejs/plugin-vue": "^6.0.5",
+    "autoprefixer": "^10.4.27",
+    "dotenv": "^16.6.1",
+    "esbuild": "^0.28.0",
+    "postcss": "^8.5.9",
+    "sass": "^1.99.0",
+    "tailwindcss": "^3.4.19",
+    "vite": "^8.0.11"
+  }
+}

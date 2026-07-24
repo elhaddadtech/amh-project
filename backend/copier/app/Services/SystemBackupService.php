@@ -1,0 +1,395 @@
+<?php
+
+namespace App\Services;
+
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Str;
+use ZipArchive;
+
+class SystemBackupService
+{
+    /**
+     * @return array{zip_path: string, zip_size: int, manifest: array<string, mixed>}
+     */
+    public function run(?string $destinationOverride = null, bool $pruneOld = true): array
+    {
+        if (! class_exists(ZipArchive::class)) {
+            throw new \RuntimeException('Extension PHP zip (ZipArchive) requise pour la sauvegarde.');
+        }
+
+        $destination = $this->resolveDestination($destinationOverride);
+        File::ensureDirectoryExists($destination);
+
+        $timestamp = now()->format('Y-m-d_His');
+        $prefix = (string) config('backup.prefix', 'amh-backup');
+        $zipName = $prefix.'-'.$timestamp.'.zip';
+        $zipPath = $destination.DIRECTORY_SEPARATOR.$zipName;
+
+        $workRoot = storage_path('app/backup-temp/'.$timestamp);
+        File::ensureDirectoryExists($workRoot);
+
+        try {
+            $dbFile = $this->dumpDatabase($workRoot);
+            $copiedDirs = $this->copyMediaDirectories($workRoot);
+
+            $manifest = [
+                'app' => (string) config('app.name', 'AMH'),
+                'created_at' => now()->toIso8601String(),
+                'php_version' => PHP_VERSION,
+                'db_connection' => (string) config('database.default'),
+                'database_file' => basename($dbFile),
+                'included_directories' => $copiedDirs,
+                'zip_name' => $zipName,
+            ];
+
+            File::put(
+                $workRoot.DIRECTORY_SEPARATOR.'manifest.json',
+                json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)."\n",
+            );
+
+            $this->createZipFromDirectory($workRoot, $zipPath);
+        } finally {
+            File::deleteDirectory($workRoot);
+        }
+
+        if ($pruneOld) {
+            $this->pruneOldBackups($destination, $prefix);
+        }
+
+        return [
+            'zip_path' => $zipPath,
+            'zip_size' => (int) (@filesize($zipPath) ?: 0),
+            'manifest' => $manifest,
+        ];
+    }
+
+    /**
+     * @return list<array{path: string, size: int, modified_at: string}>
+     */
+    public function listBackups(?string $destinationOverride = null): array
+    {
+        $destination = $this->resolveDestination($destinationOverride);
+        if (! is_dir($destination)) {
+            return [];
+        }
+
+        $prefix = (string) config('backup.prefix', 'amh-backup');
+        $items = [];
+
+        foreach (glob($destination.DIRECTORY_SEPARATOR.$prefix.'-*.zip') ?: [] as $path) {
+            if (! is_file($path)) {
+                continue;
+            }
+            $items[] = [
+                'path' => $path,
+                'size' => (int) filesize($path),
+                'modified_at' => date('c', (int) filemtime($path)),
+            ];
+        }
+
+        usort($items, fn (array $a, array $b) => strcmp($b['modified_at'], $a['modified_at']));
+
+        return $items;
+    }
+
+    private function resolveDestination(?string $override): string
+    {
+        $path = trim((string) ($override ?: config('backup.destination_path')));
+        if ($path === '') {
+            throw new \RuntimeException('Chemin de sauvegarde vide. Définissez BACKUP_PATH dans .env ou --chemin=...');
+        }
+
+        return rtrim(str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $path), DIRECTORY_SEPARATOR);
+    }
+
+    private function dumpDatabase(string $workRoot): string
+    {
+        $dbDir = $workRoot.DIRECTORY_SEPARATOR.'database';
+        File::ensureDirectoryExists($dbDir);
+
+        $connection = (string) config('database.default');
+        $config = config('database.connections.'.$connection);
+        if (! is_array($config)) {
+            throw new \RuntimeException("Configuration base introuvable : {$connection}");
+        }
+
+        $driver = (string) ($config['driver'] ?? '');
+
+        if ($driver === 'sqlite') {
+            $source = (string) ($config['database'] ?? '');
+            if ($source === '' || ! is_file($source)) {
+                throw new \RuntimeException("Fichier SQLite introuvable : {$source}");
+            }
+            $target = $dbDir.DIRECTORY_SEPARATOR.'database.sqlite';
+            if (! @copy($source, $target)) {
+                throw new \RuntimeException('Impossible de copier la base SQLite.');
+            }
+
+            return $target;
+        }
+
+        if (in_array($driver, ['mysql', 'mariadb'], true)) {
+            $target = $dbDir.DIRECTORY_SEPARATOR.'dump.sql';
+            try {
+                $this->runMysqlDump($config, $target);
+            } catch (\Throwable $e) {
+                $this->runMysqlDumpViaPdo($config, $target, $e->getMessage());
+            }
+
+            return $target;
+        }
+
+        throw new \RuntimeException("Type de base non supporté pour la sauvegarde : {$driver}");
+    }
+
+    /**
+     * @param  array<string, mixed>  $config
+     */
+    private function runMysqlDump(array $config, string $targetFile): void
+    {
+        $mysqldump = $this->findMysqlDumpBinary();
+        if ($mysqldump === null) {
+            throw new \RuntimeException(
+                'mysqldump introuvable. Installez MySQL/MariaDB client ou ajoutez mysqldump au PATH.',
+            );
+        }
+
+        $host = (string) ($config['host'] ?? '127.0.0.1');
+        $port = (string) ($config['port'] ?? '3306');
+        $database = (string) ($config['database'] ?? '');
+        $username = (string) ($config['username'] ?? '');
+        $password = (string) ($config['password'] ?? '');
+
+        if ($database === '') {
+            throw new \RuntimeException('DB_DATABASE non défini.');
+        }
+
+        $args = [
+            escapeshellarg($mysqldump),
+            '--host='.escapeshellarg($host),
+            '--port='.escapeshellarg($port),
+            '--user='.escapeshellarg($username),
+            '--default-character-set=utf8mb4',
+            '--single-transaction',
+            '--routines',
+            '--triggers',
+            '--result-file='.escapeshellarg($targetFile),
+            escapeshellarg($database),
+        ];
+
+        $command = implode(' ', $args);
+        if ($password !== '') {
+            $command = $this->wrapCommandWithMysqlPassword($command, $password);
+        }
+
+        $output = [];
+        $exitCode = 1;
+        exec($command.' 2>&1', $output, $exitCode);
+
+        if ($exitCode !== 0 || ! is_file($targetFile) || filesize($targetFile) === 0) {
+            throw new \RuntimeException(
+                'Échec mysqldump : '.implode("\n", $output),
+            );
+        }
+    }
+
+    private function wrapCommandWithMysqlPassword(string $command, string $password): string
+    {
+        if (DIRECTORY_SEPARATOR === '\\') {
+            return 'set MYSQL_PWD='.escapeshellarg($password).' && '.$command;
+        }
+
+        return 'MYSQL_PWD='.escapeshellarg($password).' '.$command;
+    }
+
+    private function findMysqlDumpBinary(): ?string
+    {
+        $candidates = ['mysqldump'];
+        if (DIRECTORY_SEPARATOR === '\\') {
+            $candidates = array_merge($candidates, [
+                'C:\\xampp\\mysql\\bin\\mysqldump.exe',
+                'C:\\laragon\\bin\\mysql\\mysql-8.0.30-winx64\\bin\\mysqldump.exe',
+                'C:\\Program Files\\MySQL\\MySQL Server 8.0\\bin\\mysqldump.exe',
+                'C:\\Program Files\\MariaDB 10.11\\bin\\mysqldump.exe',
+            ]);
+        }
+
+        foreach ($candidates as $bin) {
+            if ($bin === 'mysqldump') {
+                $out = [];
+                $code = 1;
+                exec('where mysqldump 2>nul', $out, $code);
+                if ($code === 0 && isset($out[0]) && is_file(trim($out[0]))) {
+                    return trim($out[0]);
+                }
+                exec('which mysqldump 2>/dev/null', $out, $code);
+                if ($code === 0 && isset($out[0]) && is_file(trim($out[0]))) {
+                    return trim($out[0]);
+                }
+                continue;
+            }
+            if (is_file($bin)) {
+                return $bin;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $config
+     */
+    private function runMysqlDumpViaPdo(array $config, string $targetFile, string $previousError): void
+    {
+        $connection = (string) config('database.default');
+        $handle = fopen($targetFile, 'wb');
+        if ($handle === false) {
+            throw new \RuntimeException('Impossible de créer dump.sql : '.$previousError);
+        }
+
+        try {
+            fwrite($handle, "-- AMH backup PDO fallback\n");
+            fwrite($handle, '-- '.now()->toIso8601String()."\n\n");
+            fwrite($handle, "SET FOREIGN_KEY_CHECKS=0;\n\n");
+
+            $tables = DB::connection($connection)->select('SHOW TABLES');
+            $tableKey = 'Tables_in_'.($config['database'] ?? '');
+
+            foreach ($tables as $row) {
+                $table = (string) ($row->{$tableKey} ?? array_values((array) $row)[0] ?? '');
+                if ($table === '') {
+                    continue;
+                }
+
+                $create = DB::connection($connection)->select('SHOW CREATE TABLE `'.$table.'`');
+                $createSql = (string) ($create[0]->{'Create Table'} ?? '');
+                if ($createSql !== '') {
+                    fwrite($handle, "DROP TABLE IF EXISTS `{$table}`;\n{$createSql};\n\n");
+                }
+
+                DB::connection($connection)->table($table)->orderByRaw('1')->chunk(500, function ($rows) use ($handle, $table, $connection) {
+                    foreach ($rows as $row) {
+                        $data = (array) $row;
+                        $columns = array_map(fn ($c) => '`'.$c.'`', array_keys($data));
+                        $values = array_map(function ($v) use ($connection) {
+                            if ($v === null) {
+                                return 'NULL';
+                            }
+
+                            return DB::connection($connection)->getPdo()->quote((string) $v);
+                        }, array_values($data));
+
+                        fwrite(
+                            $handle,
+                            'INSERT INTO `'.$table.'` ('.implode(', ', $columns).') VALUES ('.implode(', ', $values).");\n",
+                        );
+                    }
+                });
+
+                fwrite($handle, "\n");
+            }
+
+            fwrite($handle, "SET FOREIGN_KEY_CHECKS=1;\n");
+        } catch (\Throwable $e) {
+            fclose($handle);
+            @unlink($targetFile);
+            throw new \RuntimeException(
+                'Échec sauvegarde MySQL (mysqldump et repli PDO) : '.$previousError.' | '.$e->getMessage(),
+            );
+        }
+
+        fclose($handle);
+
+        if (! is_file($targetFile) || filesize($targetFile) === 0) {
+            throw new \RuntimeException('Dump SQL vide : '.$previousError);
+        }
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function copyMediaDirectories(string $workRoot): array
+    {
+        $filesRoot = $workRoot.DIRECTORY_SEPARATOR.'files';
+        File::ensureDirectoryExists($filesRoot);
+
+        $copied = [];
+        $paths = config('backup.include_paths', []);
+        if (! is_array($paths)) {
+            return $copied;
+        }
+
+        foreach ($paths as $label => $source) {
+            $source = (string) $source;
+            if ($source === '' || ! is_dir($source)) {
+                continue;
+            }
+            $target = $filesRoot.DIRECTORY_SEPARATOR.$label;
+            File::copyDirectory($source, $target);
+            $copied[] = $label;
+        }
+
+        return $copied;
+    }
+
+    private function createZipFromDirectory(string $sourceDir, string $zipPath): void
+    {
+        $zip = new ZipArchive();
+        if ($zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+            throw new \RuntimeException("Impossible de créer l'archive : {$zipPath}");
+        }
+
+        $sourceDir = rtrim($sourceDir, DIRECTORY_SEPARATOR);
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($sourceDir, \FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::SELF_FIRST,
+        );
+
+        foreach ($iterator as $item) {
+            /** @var \SplFileInfo $item */
+            $fullPath = $item->getPathname();
+            $relative = Str::after($fullPath, $sourceDir.DIRECTORY_SEPARATOR);
+            if ($item->isDir()) {
+                $zip->addEmptyDir(str_replace('\\', '/', $relative));
+            } else {
+                $zip->addFile($fullPath, str_replace('\\', '/', $relative));
+            }
+        }
+
+        $zip->close();
+    }
+
+    private function pruneOldBackups(string $destination, string $prefix): void
+    {
+        $days = (int) config('backup.retention_days', 0);
+        if ($days <= 0) {
+            return;
+        }
+
+        $threshold = now()->subDays($days)->getTimestamp();
+        foreach (glob($destination.DIRECTORY_SEPARATOR.$prefix.'-*.zip') ?: [] as $path) {
+            if (! is_file($path)) {
+                continue;
+            }
+            if ((int) filemtime($path) < $threshold) {
+                @unlink($path);
+            }
+        }
+    }
+
+    public static function formatBytes(int $bytes): string
+    {
+        if ($bytes < 1024) {
+            return $bytes.' o';
+        }
+        if ($bytes < 1024 * 1024) {
+            return round($bytes / 1024, 1).' Ko';
+        }
+        if ($bytes < 1024 * 1024 * 1024) {
+            return round($bytes / (1024 * 1024), 1).' Mo';
+        }
+
+        return round($bytes / (1024 * 1024 * 1024), 2).' Go';
+    }
+}
