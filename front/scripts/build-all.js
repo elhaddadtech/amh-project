@@ -33,7 +33,12 @@ async function main() {
   console.log(`  Version actuelle : v${currentVersion}`)
   console.log(`═══════════════════════════════════════\x1b[0m`)
 
-  const newVersion = await ask(`Nouvelle version (laisser vide pour v${currentVersion}) : `) || currentVersion
+  let newVersion = (await ask(`Nouvelle version (laisser vide pour v${currentVersion}) : `)) || currentVersion
+  newVersion = newVersion.replace(/^v/i, '')
+  if (!/^\d+\.\d+\.\d+/.test(newVersion)) {
+    console.log(`\x1b[31mFormat invalide. Utilisez semver (ex: 1.0.1).\x1b[0m`)
+    process.exit(1)
+  }
 
   if (newVersion !== currentVersion) {
     pkg.version = newVersion
