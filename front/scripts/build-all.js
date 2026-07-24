@@ -30,6 +30,7 @@ function runCapture(cmd, opts = {}) {
 }
 
 async function main() {
+  const args = process.argv.slice(2)
   const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf-8'))
   const tauriConf = JSON.parse(readFileSync(join(ROOT, 'src-tauri', 'tauri.conf.json'), 'utf-8'))
   const currentVersion = pkg.version || tauriConf.version || '1.0.0'
@@ -39,7 +40,7 @@ async function main() {
   console.log(`  Version actuelle : v${currentVersion}`)
   console.log(`═══════════════════════════════════════\x1b[0m`)
 
-  let newVersion = (await ask(`Nouvelle version (laisser vide pour v${currentVersion}) : `)) || currentVersion
+  let newVersion = args[0] ? args[0].replace(/^v/i, '') : (await ask(`Nouvelle version (laisser vide pour v${currentVersion}) : `)) || currentVersion
   newVersion = newVersion.replace(/^v/i, '')
   if (!/^\d+\.\d+\.\d+/.test(newVersion)) {
     console.log(`\x1b[31mFormat invalide. Utilisez semver (ex: 1.0.1).\x1b[0m`)
@@ -65,15 +66,21 @@ async function main() {
     console.log(`\x1b[32m✓ Version mise à jour : v${currentVersion} → v${newVersion}\x1b[0m`)
   }
 
-  const notes = await ask('Notes de version (pour latest.json) : ') || `Version ${newVersion}`
+  const notes = args[1] || (await ask('Notes de version (pour latest.json) : ')) || `Version ${newVersion}`
 
   console.log(`\n\x1b[33mÉtape 1/4 : npm run build (Vite)\x1b[0m`)
   run('npm run build')
 
   console.log(`\n\x1b[33mÉtape 2/4 : Tauri build (.exe)\x1b[0m`)
   let signature = ''
+  const keyPath = join(ROOT, 'src-tauri', 'updater.key')
   try {
-    run('npm run tauri build')
+    const env = {
+      ...process.env,
+      TAURI_SIGNING_PRIVATE_KEY: keyPath,
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: UPDATER_KEY_PW,
+    }
+    run('npm run tauri build', { env })
   } catch {
     console.log(`\x1b[31m  ⚠ Tauri build échoué\x1b[0m`)
   }
@@ -112,9 +119,10 @@ async function main() {
   let zipPath = ''
 
   if (existsSync(nsisDir)) {
+    const expected = `AMH-Contrôle_${newVersion}_x64-setup.nsis.zip`
     const zips = fs.readdirSync(nsisDir).filter(f => f.endsWith('.zip'))
-    if (zips.length > 0) {
-      zipName = zips[0]
+    zipName = zips.find(f => f === expected) || zips.find(f => f.includes(newVersion)) || zips[0]
+    if (zipName) {
       zipPath = join(nsisDir, zipName)
       console.log(`\x1b[32m  ✓ .zip trouvé : ${zipName}\x1b[0m`)
     }

@@ -1,14 +1,14 @@
 {
-  "version": "1.0.3",
-  "notes": "Version 1.0.3",
-  "pub_date": "2026-07-24T21:42:17.833Z",
+  "version": "1.0.4",
+  "notes": "test auto-update",
+  "pub_date": "2026-07-24T22:04:27.288Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRSjZJVFN5K1FpSmFiTmFZbEVRQzluYUlmOFRLNkUzTlE3UjFWbURJMFF5M0lLMDRGeVdvNVloVUJoL0wxMk5Bc2xPVFdBT09sSEtDaFdFblp1NHFYbjRTN3pvZ2Y0OXdBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzg0OTI5MzM3CWZpbGU6QU1ILUNvbnRyw7RsZV8xLjAuM194NjQtc2V0dXAubnNpcy56aXAKSVNsUkZIVk9keEVJTGQwTnJnR0t5OWV6dEZnUXZ6L3l0WUpDejdxUXNJc3hNSHhldjNJT3UyMlBzSUUvTnVDc3FhTjJQOG9mdUxLL3pUbS8zM2FXQ3c9PQo=",
-      "url": "https://github.com/elhaddadtech/amh-project/releases/download/v1.0.3/AMH-Contrôle_1.0.3_x64-setup.nsis.zip"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRSjZJVFN5K1FpSlR4ck1sVHhRc2V1dER0bVJ1SU51azhoNlJrT2dFTnFwekRpSFdjcEZnM2FuQk1BUC9KUGp0ZVVrcFIyckdMNCtYWWw2OEZKUkRvbnhnUlRFWkt6V1FBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzg0OTMwNjY3CWZpbGU6QU1ILUNvbnRyw7RsZV8xLjAuM194NjQtc2V0dXAubnNpcy56aXAKYVdYMGhTbzBFbXBCS0JlbzU5ZGgrNXg5UnY3RDZGMS85M2w1MDdMcXUvamRQQkRYbDdjOGtYelBLSWxxdktxZ2svMW5HNHpMS1hWL1lEUE1pLzVUQ2c9PQo=",
+      "url": "https://github.com/elhaddadtech/amh-project/releases/download/v1.0.4/AMH-Contrôle_1.0.3_x64-setup.nsis.zip"
     },
     "android": {
-      "url": "https://github.com/elhaddadtech/amh-project/releases/download/v1.0.3/AMH-Controle_1.0.3.apk"
+      "url": "https://github.com/elhaddadtech/amh-project/releases/download/v1.0.4/AMH-Controle_1.0.4.apk"
     }
   }
 }
