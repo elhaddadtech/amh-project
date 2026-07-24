@@ -93,3 +93,39 @@ php artisan test                 # runs tests/Unit + tests/Feature
 - Do NOT refactor or "clean up" code outside the explicit scope of the request — see `docs/AMH_LOGIC_REFERENCE.md` rule #1.
 - No frontend tests exist; do not add them unless asked.
 - Backend tests are minimal (only ExampleTest exists by default).
+
+## Tauri auto-updater (GitHub Releases)
+
+### How it works
+- App checks `https://github.com/elhaddadtech/amh-project/releases/latest/download/latest.json`
+- If version differs, proposes download & install (passive mode, no UAC prompt on Windows)
+
+### Release workflow
+```bash
+# 1. Bump version in front/package.json and front/src-tauri/tauri.conf.json
+# 2. Build the Tauri app
+cd front
+npm run tauri build
+
+# 3. Generate the update JSON (edit latest.json to add the .zip signature)
+node scripts/generate-update-json.js "Release notes here"
+
+# 4. The .zip is at:
+#    front/src-tauri/target/release/bundle/nsis/AMH-Controle_{version}_x64-setup.nsis.zip
+# 5. Upload to a new GitHub Release:
+#    - Tag: v{version}
+#    - Attach: the .zip installer
+#    - Upload: front/src-tauri/latest.json
+
+# 6. Sign the update (get signature from build output or compute manually)
+```
+
+### Signing keys
+- **Public**: `front/src-tauri/updater.key.pub` (committed)
+- **Private**: `front/src-tauri/updater.key` (gitignored, keep secret)
+- Password: `amh-updater-key`
+- For CI build, set env: `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`
+
+### Config files
+- Updater plugin: `front/src-tauri/tauri.conf.json` → `plugins.updater`
+- Capability: `front/src-tauri/capabilities/updater.json`

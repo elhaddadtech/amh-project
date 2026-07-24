@@ -29,6 +29,17 @@
       "csp": null
     }
   },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDI1MjJFNENCRDI4NEU4MDkKUldRSjZJVFN5K1FpSlhhV0ladW9iUkxyNEhDU0dOakk5MHU4N0txUkRnUUZhM3djNVJPNG50TFkK",
+      "endpoints": [
+        "https://github.com/elhaddadtech/amh-project/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  },
   "bundle": {
     "active": true,
     "targets": "all",
