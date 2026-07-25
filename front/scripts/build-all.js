@@ -1,5 +1,5 @@
 import { execSync } from 'child_process'
-import { readFileSync, writeFileSync, existsSync } from 'fs'
+import { readFileSync, writeFileSync, existsSync, mkdirSync, copyFileSync, readdirSync } from 'fs'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
 import readline from 'readline'
@@ -145,6 +145,7 @@ async function main() {
   }
 
   const latestJsonPath = join(ROOT, 'src-tauri', 'latest.json')
+  const PUBLIC_REPO_DIR = join(ROOT, '..', 'amh-controle-releases')
   const updateJson = {
     version: newVersion,
     notes,
@@ -152,15 +153,35 @@ async function main() {
     platforms: {
       'windows-x86_64': {
         signature,
-        url: `https://github.com/elhaddadtech/amh-project/releases/download/v${newVersion}/${zipName || 'AMH-Controle_' + newVersion + '_x64-setup.nsis.zip'}`,
+        url: `https://raw.githubusercontent.com/elhaddadtech/amh-controle-releases/main/v${newVersion}/${encodeURIComponent(zipName)}`,
       },
       'android': {
-        url: `https://github.com/elhaddadtech/amh-project/releases/download/v${newVersion}/${apkName}`,
+        url: `https://raw.githubusercontent.com/elhaddadtech/amh-controle-releases/main/v${newVersion}/${apkName}`,
       },
     },
   }
   writeFileSync(latestJsonPath, JSON.stringify(updateJson, null, 2))
   console.log(`\x1b[32m✓ latest.json généré : src-tauri/latest.json\x1b[0m`)
+
+  if (existsSync(PUBLIC_REPO_DIR)) {
+    console.log(`\n\x1b[33mPublication vers le repo public...\x1b[0m`)
+    const versionDir = join(PUBLIC_REPO_DIR, `v${newVersion}`)
+    if (!existsSync(versionDir)) mkdirSync(versionDir, { recursive: true })
+    if (zipPath) copyFileSync(zipPath, join(versionDir, zipName))
+    if (apkDir) {
+      const apkFiles = readdirSync(apkDir).filter(f => f === apkName)
+      if (apkFiles.length) copyFileSync(join(apkDir, apkName), join(versionDir, apkName))
+    }
+    fs.writeFileSync(join(PUBLIC_REPO_DIR, 'latest.json'), JSON.stringify(updateJson, null, 2) + '\n')
+    try {
+      runCapture('git add -A && git commit -m "release v' + newVersion + '" && git push', { cwd: PUBLIC_REPO_DIR })
+      console.log(`\x1b[32m✓ Publié sur le repo public (tag v${newVersion})\x1b[0m`)
+    } catch {
+      console.log(`\x1b[33m  ⚠ Publication manuelle nécessaire :\x1b[0m`)
+      console.log(`  cd ../amh-controle-releases`)
+      console.log(`  git add -A && git commit -m "release v${newVersion}" && git push`)
+    }
+  }
 
   console.log(`\n\x1b[35m═══════════════════════════════════════`)
   console.log(`  Build terminé !`)
@@ -169,7 +190,7 @@ async function main() {
   console.log(`\n📱 APK:\n   android/app/build/outputs/apk/debug/${apkName}`)
   console.log(`\n📄 latest.json:\n   src-tauri/latest.json`)
   if (signature) console.log(`\x1b[32m✓ Signature incluse dans latest.json\x1b[0m`)
-  console.log(`\n🚀 Pour publier :\n   1. Créez une Release GitHub avec le tag v${newVersion}\n   2. Attachez le .zip, l'APK et latest.json\n   3. Publiez la Release\n`)
+  console.log(`\n🚀 Prochaine release : npm run release -- 1.0.x "notes"\n`)
 }
 
 main().catch((e) => { console.error(e); process.exit(1) })

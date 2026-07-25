@@ -17,17 +17,18 @@ cd ..
 git add -A
 git commit -m "release v1.0.x"
 
-# 4. Créer et pusher le tag
+# 4. Créer et pusher le tag sur le repo principal
 git tag v1.0.x
 git push origin v1.0.x
 
-# 5. Aller sur GitHub → Releases → New release
-#    - Sélectionner le tag v1.0.x
-#    - Attacher les 3 fichiers générés :
-#       * front/src-tauri/target/release/bundle/nsis/AMH-Contrôle_*.nsis.zip
-#       * front/android/app/build/outputs/apk/debug/AMH-Controle_*.apk
-#       * front/src-tauri/latest.json
-#    - Publier
+# 5. Le script build-all.js publie automatiquement sur
+#    https://github.com/elhaddadtech/amh-controle-releases
+#    Vérifier que le push a bien fonctionné :
+cd ../amh-controle-releases
+git pull
 ```
+
+L'URL de `latest.json` utilisée par l'app :
+`https://raw.githubusercontent.com/elhaddadtech/amh-controle-releases/main/latest.json`
 
 Les utilisateurs recevront la mise à jour automatiquement au prochain démarrage de l'application.

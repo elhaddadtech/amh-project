@@ -4,7 +4,7 @@ import { App as CapacitorApp } from '@capacitor/app'
 import { Browser } from '@capacitor/browser'
 import pkg from '../../package.json'
 
-const UPDATE_URL = 'https://github.com/elhaddadtech/amh-project/releases/latest/download/latest.json'
+const UPDATE_URL = 'https://raw.githubusercontent.com/elhaddadtech/amh-controle-releases/main/latest.json'
 
 function isTauri() {
   return typeof window !== 'undefined' && window.__TAURI_INTERNALS__
