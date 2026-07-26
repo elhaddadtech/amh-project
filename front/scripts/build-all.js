@@ -145,7 +145,7 @@ async function main() {
   }
 
   const latestJsonPath = join(ROOT, 'src-tauri', 'latest.json')
-  const PUBLIC_REPO_DIR = join(ROOT, '..', 'amh-controle-releases')
+  const PUBLIC_REPO_DIR = 'D:\\P_Projet\\amh-controle-releases'
   const updateJson = {
     version: newVersion,
     notes,
