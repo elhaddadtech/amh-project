@@ -259,9 +259,10 @@
     $hasInstallation = in_array('installation', $pcs, true);
     $hasVai = in_array('vai', $pcs, true);
     $hasVp = in_array('vp', $pcs, true);
-    $osLogoPath = public_path('images/amh-logo.png');
+    $osLogo = is_array($o['logo_centre'] ?? null) ? $o['logo_centre'] : [];
+    $osLogoPath = $osLogo['path'] ?? public_path('images/amh-logo.png');
     $osLogoSrc = str_replace('\\', '/', $osLogoPath);
-    $osLogoOk = is_readable($osLogoPath);
+    $osLogoOk = is_string($osLogoPath) && is_readable($osLogoPath);
     $dateFr = '—';
     if (!empty($o['date'])) {
         try { $dateFr = \Carbon\Carbon::parse($o['date'])->format('d/m/Y'); } catch (\Throwable $e) { $dateFr = $o['date']; }

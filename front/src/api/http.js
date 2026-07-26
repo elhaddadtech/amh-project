@@ -51,6 +51,9 @@ http.interceptors.request.use((config) => {
   }
   // Évite Content-Type: application/json sans corps (ex. DELETE) : certains serveurs / PHP mal interprètent.
   const m = String(config.method || 'get').toLowerCase()
+  if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
+    delete config.headers['Content-Type']
+  }
   if ((m === 'get' || m === 'delete' || m === 'head') && config.data === undefined) {
     delete config.headers['Content-Type']
   }

@@ -199,6 +199,8 @@
     $instr = is_array($cert['chronotachygraphe'] ?? null) ? $cert['chronotachygraphe'] : [];
     $sig = $cert['signatures'] ?? [];
     $logo = $cert['logo_centre'] ?? [];
+    $logoPath = is_array($logo) ? ($logo['path'] ?? null) : null;
+    $logoPath = is_string($logoPath) && is_readable($logoPath) ? $logoPath : public_path('images/amh-logo-installation.png');
     $fmt = function ($v) {
         if ($v === null || $v === '' || $v === '—') {
             return '';
@@ -247,7 +249,7 @@
     <table class="ci-header-table">
         <tr>
             <td class="ci-logo-cell">
-                <img src="{{ public_path('images/amh-logo-installation.png') }}" alt="" class="logo">
+                <img src="{{ $logoPath }}" alt="" class="logo">
             </td>
             <td class="ci-meta-cell">
                 <div>Agrément d'installation N° {{ $agrementNumero }} du {{ $agrementDate }}</div>

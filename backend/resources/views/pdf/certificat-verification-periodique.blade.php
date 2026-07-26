@@ -278,6 +278,10 @@
     $ch = is_array($cvp['chronotachygraphe'] ?? null) ? $cvp['chronotachygraphe'] : [];
     $ctrl = $cvp['controles'] ?? [];
     $sig = $cvp['signatures'] ?? [];
+    $logo = is_array($cvp['logo_centre'] ?? null) ? $cvp['logo_centre'] : [];
+    $logoPath = isset($logo['path']) && is_string($logo['path']) && is_readable($logo['path'])
+        ? $logo['path']
+        : public_path('images/en-ver-10-logo.png');
     $fmt = fn ($v) => ($v === null || $v === '' || $v === '—') ? '' : (string) $v;
     $ref = trim((string) ($doc['reference'] ?? 'EN-VER-10')) ?: 'EN-VER-10';
     $verCompact = strtoupper(preg_replace('/\s+/', '', (string) ($doc['version'] ?? 'V01')) ?: 'V01');
@@ -304,7 +308,7 @@
 @endphp
 
 <div class="cvp-sheet">
-    <img src="{{ public_path('images/en-ver-10-logo.png') }}" alt="" class="cvp-logo">
+    <img src="{{ $logoPath }}" alt="" class="cvp-logo">
 
     <div class="cvp-ref-vertical">{{ $refVerticalText }}</div>
 

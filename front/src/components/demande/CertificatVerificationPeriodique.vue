@@ -5,7 +5,7 @@
     </div>
 
     <div v-else-if="c" class="cvp-sheet">
-      <img src="/en-ver-10-logo.png" alt="AMH contrôle" class="cvp-logo" />
+      <img :src="centreAssetUrl(CENTRE_ASSET_KEYS.certificateVpLogo)" alt="AMH contrôle" class="cvp-logo" />
       <div class="cvp-ref-vertical">{{ docRef }}</div>
 
       <header class="cvp-head">
@@ -97,6 +97,7 @@ import http from '../../api/http'
 import { fetchDemandeReportDataCached } from '../../utils/demandeReportDataCache'
 import { formatCertificatNumeroAffichage } from '../../utils/certificatNumeroDisplay'
 import { formatCertificatMetrologieEntier } from '../../utils/certificatMetrologieDisplay'
+import { CENTRE_ASSET_KEYS, centreAssetUrl } from '../../utils/centreAssets'
 
 const props = defineProps({
   demandeId: { type: [Number, String], required: true },

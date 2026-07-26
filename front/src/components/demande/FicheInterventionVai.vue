@@ -10,7 +10,7 @@
           <tbody>
             <tr>
               <td class="fiai-header-logo">
-                <img src="/logo.png" alt="AMH contrôle" class="fiai-header-logo-img" />
+                <img :src="centreAssetUrl(CENTRE_ASSET_KEYS.appLogo)" alt="AMH contrôle" class="fiai-header-logo-img" />
               </td>
               <td class="fiai-header-title-col">
                 <div class="fiai-header-title-stack">
@@ -192,7 +192,7 @@
           <tbody>
             <tr>
               <td class="fiai-header-logo">
-                <img src="/logo.png" alt="AMH contrôle" class="fiai-header-logo-img" />
+                <img :src="centreAssetUrl(CENTRE_ASSET_KEYS.appLogo)" alt="AMH contrôle" class="fiai-header-logo-img" />
               </td>
               <td class="fiai-header-title-col">
                 <div class="fiai-header-title-stack">
@@ -450,6 +450,7 @@ import { formatDateFr } from '../../utils/demandeListDisplay'
 import { formatDecimalField } from '../../utils/decimalInput'
 import { pneuUsureFicheRow } from '../../utils/usurePneus'
 import { normalizeChronoVoltageLabel } from '../../utils/chronoVoltage'
+import { CENTRE_ASSET_KEYS, centreAssetUrl } from '../../utils/centreAssets'
 import SignatureImg from '../ui/SignatureImg.vue'
 
 const props = defineProps({

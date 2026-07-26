@@ -9,7 +9,7 @@
         <tbody>
           <tr>
             <td class="rdr-header-logo">
-              <img src="/logo.png" alt="AMH contrôle" class="rdr-header-logo-img" />
+              <img :src="centreAssetUrl(CENTRE_ASSET_KEYS.appLogo)" alt="AMH contrôle" class="rdr-header-logo-img" />
             </td>
             <td class="rdr-header-center">
               <div class="rdr-header-smq">SYSTÈME DE MANAGEMENT DE LA QUALITÉ</div>
@@ -217,6 +217,7 @@ import { ref, watch, computed } from 'vue'
 import http from '../../api/http'
 import { fetchDemandeReportDataCached, invalidateDemandeReportDataCache } from '../../utils/demandeReportDataCache'
 import { useNotificationStore } from '../../stores/notification'
+import { CENTRE_ASSET_KEYS, centreAssetUrl } from '../../utils/centreAssets'
 import SignatureImg from '../ui/SignatureImg.vue'
 
 const props = defineProps({

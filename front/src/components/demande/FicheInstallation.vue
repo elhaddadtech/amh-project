@@ -9,7 +9,7 @@
         <tbody>
           <tr>
             <td class="fi-header-logo">
-              <img src="/logo.png" alt="AMH contrôle" class="fi-header-logo-img" />
+              <img :src="centreAssetUrl(CENTRE_ASSET_KEYS.appLogo)" alt="AMH contrôle" class="fi-header-logo-img" />
             </td>
             <td class="fi-header-center">
               <div class="fi-header-smq">SYSTÈME DE MANAGEMENT DE LA QUALITÉ</div>
@@ -280,6 +280,7 @@ import { fetchDemandeReportDataCached, invalidateDemandeReportDataCache } from '
 import { useNotificationStore } from '../../stores/notification'
 import { formatDateFr } from '../../utils/demandeListDisplay'
 import { formatDecimalField } from '../../utils/decimalInput'
+import { CENTRE_ASSET_KEYS, centreAssetUrl } from '../../utils/centreAssets'
 import SignatureImg from '../ui/SignatureImg.vue'
 
 const props = defineProps({

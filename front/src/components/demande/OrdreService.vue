@@ -29,7 +29,7 @@
           <tr>
             <td class="os-header-logo" rowspan="3">
               <div class="os-header-logo-wrap">
-                <img src="/logo.png" alt="AMH contrôle" class="os-header-logo-img" />
+                <img :src="centreAssetUrl(CENTRE_ASSET_KEYS.appLogo)" alt="AMH contrôle" class="os-header-logo-img" />
               </div>
             </td>
             <td class="os-header-smq-cell">SYSTEME DE MANAGEMENT DE LA QUALITE</td>
@@ -325,6 +325,7 @@ import {
   printPdfBlobInHiddenFrame,
   savePdfBlobAsFile,
 } from '../../utils/ordreServicePdfActions'
+import { CENTRE_ASSET_KEYS, centreAssetUrl } from '../../utils/centreAssets'
 import SignatureImg from '../ui/SignatureImg.vue'
 import ReportPdfActionsBar from './ReportPdfActionsBar.vue'
 

@@ -235,9 +235,10 @@
     $__ref = trim((string) ($doc['reference'] ?? 'EN-VER -03')) ?: 'EN-VER -03';
     $__ver = trim((string) ($doc['version'] ?? '05')) ?: '05';
     $pageHtml = fn (int $n, int $total = 2) => preg_replace('/(\d+)/', '<strong>$1</strong>', "Page {$n} sur {$total}");
-    $logoPath = public_path('images/amh-logo.png');
+    $logo = is_array($p['logo_centre'] ?? null) ? $p['logo_centre'] : [];
+    $logoPath = $logo['path'] ?? public_path('images/amh-logo.png');
     $logoSrc = str_replace('\\', '/', $logoPath);
-    $logoOk = is_readable($logoPath);
+    $logoOk = is_string($logoPath) && is_readable($logoPath);
     $h = $cd['horloge'] ?? [];
     $dist = $cd['distance'] ?? [];
     $v12 = ($ch['voltage'] ?? '') === '12V';

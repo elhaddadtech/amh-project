@@ -8,6 +8,7 @@ use App\Http\Requests\Demande\StoreDemandeTransactionnelleRequest;
 use App\Http\Requests\Demande\UpdateDemandeRequest;
 use App\Http\Resources\DemandeResource;
 use App\Models\AppSetting;
+use App\Models\CentreAsset;
 use App\Models\CentreConfiguration;
 use App\Models\Chronotachygraphe;
 use App\Models\Client;
@@ -47,6 +48,27 @@ class DemandeController extends Controller
     private function centreConfiguration(): CentreConfiguration
     {
         return CentreConfiguration::current();
+    }
+
+    private function centreAssetLocalPath(string $assetKey): ?string
+    {
+        return CentreAsset::currentForKey($assetKey)->resolvedLocalPath();
+    }
+
+    /**
+     * @return array{path: string|null, ok: bool, url: string, key: string}
+     */
+    private function centreAssetPayload(string $assetKey): array
+    {
+        $asset = CentreAsset::currentForKey($assetKey);
+        $path = $asset->resolvedLocalPath();
+
+        return [
+            'path' => $path !== null ? str_replace('\\', '/', $path) : null,
+            'ok' => $path !== null && is_readable($path),
+            'url' => $asset->publicUrl(),
+            'key' => $assetKey,
+        ];
     }
 
     /**
@@ -2392,6 +2414,7 @@ class DemandeController extends Controller
                 'client' => $clientSigUrl,
                 'client_date' => $clientVal?->date_validation?->format('Y-m-d'),
             ],
+            'logo_centre' => $this->centreAssetPayload(CentreAsset::KEY_APP_LOGO),
         ];
     }
 
@@ -2824,6 +2847,7 @@ class DemandeController extends Controller
                 'visa_rtc_date' => $rtsDate,
                 'visa_rtc_nom' => $rtsSigner?->nom,
             ],
+            'logo_centre' => $this->centreAssetPayload(CentreAsset::KEY_APP_LOGO),
             'pied_page' => $this->centreFooterPayload(),
         ];
     }
@@ -3027,22 +3051,15 @@ class DemandeController extends Controller
      */
     private function logoCentrePayloadForCertificat(string $variant): array
     {
-        $file = match ($variant) {
-            'vp' => 'logo_AMH_vp.png',
-            'installation' => 'amh-logo-installation.png',
-            default => 'logo_AMH_vai.png',
+        $assetKey = match ($variant) {
+            'vp' => CentreAsset::KEY_CERTIFICATE_VP_LOGO,
+            'installation' => CentreAsset::KEY_CERTIFICATE_INSTALLATION_LOGO,
+            default => CentreAsset::KEY_APP_LOGO,
         };
-        $logoPath = public_path('images/'.$file);
-        if (! is_readable($logoPath)) {
-            $fallback = public_path('images/amh-logo.png');
-            $logoPath = is_readable($fallback) ? $fallback : $logoPath;
-        }
+        $payload = $this->centreAssetPayload($assetKey);
+        $payload['variant'] = in_array($variant, ['vp', 'installation'], true) ? $variant : 'vai';
 
-        return [
-            'path' => str_replace('\\', '/', $logoPath),
-            'ok' => is_readable($logoPath),
-            'variant' => in_array($variant, ['vp', 'installation'], true) ? $variant : 'vai',
-        ];
+        return $payload;
     }
 
     /**
@@ -3613,9 +3630,6 @@ class DemandeController extends Controller
         $ch = $demande->chronotachygraphe;
         $mc = is_array($meta['chronotachygraphe'] ?? null) ? $meta['chronotachygraphe'] : [];
 
-        $logoPath = public_path('images/amh-logo.png');
-        $logoSrc = str_replace('\\', '/', $logoPath);
-
         $refusClient = $demande->isRejetRefusClient();
         $elementsNc = $refusClient
             ? []
@@ -3733,10 +3747,7 @@ class DemandeController extends Controller
                 'client' => $sigClient,
                 'client_nom' => $nomClientSignature,
             ],
-            'logo_centre' => [
-                'path' => $logoSrc,
-                'ok' => is_readable($logoPath),
-            ],
+            'logo_centre' => $this->centreAssetPayload(CentreAsset::KEY_APP_LOGO),
             'pied_page' => $this->centreFooterPayload(),
         ];
     }
@@ -3775,9 +3786,11 @@ class DemandeController extends Controller
             $p['signatures']['responsable'] = $this->toPdfSignatureSrc($p['signatures']['responsable'] ?? null);
             $p['signatures']['client'] = $this->toPdfSignatureSrc($p['signatures']['client'] ?? null);
         }
-        $logoPath = public_path('images/amh-logo.png');
+        $logoPath = $p['logo_centre']['path'] ?? $this->centreAssetLocalPath(CentreAsset::KEY_APP_LOGO);
         $p['logo_centre'] = is_array($p['logo_centre'] ?? null) ? $p['logo_centre'] : [];
-        if (is_readable($logoPath)) {
+        if (is_string($logoPath) && is_readable($logoPath)) {
+            $p['logo_centre']['path'] = str_replace('\\', '/', $logoPath);
+            $p['logo_centre']['ok'] = true;
             $bin = @file_get_contents($logoPath);
             if ($bin !== false && $bin !== '') {
                 $mime = $this->detectMimeFromBinary($bin) ?: 'image/png';
@@ -4246,6 +4259,7 @@ class DemandeController extends Controller
                 'visa_installateur_date' => $intervention?->date_intervention?->format('Y-m-d'),
                 'visa_installateur_nom' => $tech?->nom,
             ],
+            'logo_centre' => $this->centreAssetPayload(CentreAsset::KEY_APP_LOGO),
         ];
     }
 
@@ -4426,6 +4440,7 @@ class DemandeController extends Controller
                 'visa_verificateur_date' => $intervention?->date_intervention?->format('Y-m-d'),
                 'visa_verificateur_nom' => $tech?->nom,
             ],
+            'logo_centre' => $this->centreAssetPayload(CentreAsset::KEY_APP_LOGO),
         ];
     }
 
@@ -5177,6 +5192,7 @@ class DemandeController extends Controller
                 'visa_verificateur_date' => $intervention?->date_intervention?->format('Y-m-d'),
                 'visa_verificateur_nom' => $tech?->nom,
             ],
+            'logo_centre' => $this->centreAssetPayload(CentreAsset::KEY_APP_LOGO),
         ];
     }
 

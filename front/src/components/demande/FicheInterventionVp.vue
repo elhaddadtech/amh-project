@@ -10,7 +10,7 @@
           <tbody>
             <tr>
               <td class="fiv-header-logo">
-                <img src="/logo.png" alt="AMH contrôle" class="fiv-header-logo-img" />
+                <img :src="centreAssetUrl(CENTRE_ASSET_KEYS.appLogo)" alt="AMH contrôle" class="fiv-header-logo-img" />
               </td>
               <td class="fiv-header-title-col">
                 <div class="fiv-header-title-stack">
@@ -216,7 +216,7 @@
           <tbody>
             <tr>
               <td class="fiv-header-logo">
-                <img src="/logo.png" alt="AMH contrôle" class="fiv-header-logo-img" />
+                <img :src="centreAssetUrl(CENTRE_ASSET_KEYS.appLogo)" alt="AMH contrôle" class="fiv-header-logo-img" />
               </td>
               <td class="fiv-header-title-col">
                 <div class="fiv-header-title-stack">
@@ -441,6 +441,7 @@ import { formatDateFr } from '../../utils/demandeListDisplay'
 import { formatDecimalField, formatSignedDecimalField } from '../../utils/decimalInput'
 import { pneuUsureFicheRow } from '../../utils/usurePneus'
 import { normalizeChronoVoltageLabel } from '../../utils/chronoVoltage'
+import { CENTRE_ASSET_KEYS, centreAssetUrl } from '../../utils/centreAssets'
 import SignatureImg from '../ui/SignatureImg.vue'
 
 const props = defineProps({

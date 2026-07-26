@@ -3,7 +3,7 @@
     <div class="login-left">
       <div class="brand">
         <div class="logo">
-          <img src="/logo.png" alt="AMH contrôle" />
+          <img :src="centreAssetUrl(CENTRE_ASSET_KEYS.appLogo)" alt="AMH contrôle" />
         </div>
         <h1>AMH Contrôle</h1>
       </div>
@@ -30,7 +30,7 @@
       <div class="login-card">
         <div class="card-header">
           <div class="card-header-logo">
-            <img src="/logo.png" alt="AMH contrôle" width="200" height="56" />
+            <img :src="centreAssetUrl(CENTRE_ASSET_KEYS.appLogo)" alt="AMH contrôle" width="200" height="56" />
           </div>
           <h2>Connexion AMH</h2>
           <p>Accédez à la plateforme de contrôle technique</p>
@@ -103,6 +103,7 @@
 import { ref, reactive } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
+import { CENTRE_ASSET_KEYS, centreAssetUrl } from '../utils/centreAssets'
 
 const router = useRouter()
 const route = useRoute()

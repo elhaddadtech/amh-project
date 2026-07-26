@@ -89,7 +89,7 @@
           <img v-if="sigService" :src="sigService" alt="" class="cip-sig-img" />
           <img
             v-else-if="logoCentre"
-            src="/logo.png"
+            :src="centreAssetUrl(CENTRE_ASSET_KEYS.appLogo)"
             alt="AMH"
             class="cip-sig-img cip-logo-fallback"
           />
@@ -104,6 +104,7 @@
 import { ref, watch, computed } from 'vue'
 import http from '../../api/http'
 import { fetchDemandeReportDataCached } from '../../utils/demandeReportDataCache'
+import { CENTRE_ASSET_KEYS, centreAssetUrl } from '../../utils/centreAssets'
 
 const props = defineProps({
   demandeId: { type: [Number, String], required: true },

@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\AppTerrainSettingController;
 use App\Http\Controllers\Api\AdminInterventionReportCacheController;
 use App\Http\Controllers\Api\ChronoReferenceController;
 use App\Http\Controllers\Api\BroadcastMessageController;
+use App\Http\Controllers\Api\CentreAssetController;
 use App\Http\Controllers\Api\CentreConfigurationController;
 use App\Http\Controllers\Api\ChronotachygrapheController;
 use App\Http\Controllers\Api\ClientController;
@@ -37,6 +38,7 @@ use Illuminate\Support\Facades\Route;
 Route::post('/login', [AuthController::class, 'login']);
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth:sanctum');
 Route::get('/user', [AuthController::class, 'user'])->middleware(['auth:sanctum', 'active.user', 'session.fresh', 'system.guard', 'super.scope']);
+Route::get('centre-assets/{assetKey}/file', [CentreAssetController::class, 'file']);
 Route::get('photos-vehicule/{photoVehicule}/fichier', [PhotoVehiculeController::class, 'show']);
 
 Route::middleware(['auth:sanctum', 'active.user', 'session.fresh', 'system.guard', 'super.scope', 'signature.scope'])->group(function () {
@@ -160,6 +162,9 @@ Route::middleware(['auth:sanctum', 'active.user', 'session.fresh', 'system.guard
         Route::put('app-settings/terrain', [AppTerrainSettingController::class, 'update']);
         Route::get('centre-configuration', [CentreConfigurationController::class, 'show']);
         Route::put('centre-configuration', [CentreConfigurationController::class, 'update']);
+        Route::get('centre-assets', [CentreAssetController::class, 'index']);
+        Route::post('centre-assets/{assetKey}', [CentreAssetController::class, 'update']);
+        Route::get('centre-assets/{assetKey}/download', [CentreAssetController::class, 'download']);
 
         Route::get('ip-whitelist', [IpWhitelistController::class, 'index']);
         Route::get('ip-whitelist/discover', [IpWhitelistController::class, 'discover']);

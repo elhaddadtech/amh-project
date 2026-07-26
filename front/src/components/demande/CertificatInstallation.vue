@@ -12,7 +12,7 @@
 
         <div class="ci-header">
           <div class="ci-header-logo">
-            <img src="/amh-logo-installation.png" alt="AMH contrôle" class="ci-logo" />
+            <img :src="centreAssetUrl(CENTRE_ASSET_KEYS.certificateInstallationLogo)" alt="AMH contrôle" class="ci-logo" />
           </div>
           <div class="ci-header-meta">
             <div>{{ agrementLine }}</div>
@@ -86,6 +86,7 @@ import { computed, defineComponent, h, ref, watch } from 'vue'
 import http from '../../api/http'
 import { fetchDemandeReportDataCached } from '../../utils/demandeReportDataCache'
 import { formatCertificatNumeroAffichage } from '../../utils/certificatNumeroDisplay'
+import { CENTRE_ASSET_KEYS, centreAssetUrl } from '../../utils/centreAssets'
 
 const props = defineProps({
   demandeId: { type: [Number, String], required: true },

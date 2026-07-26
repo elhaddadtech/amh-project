@@ -15,7 +15,7 @@
         </q-btn>
 
         <div class="header-brand">
-          <img src="/logo.png" alt="AMH contrôle" class="app-brand-logo" />
+          <img :src="centreAssetUrl(CENTRE_ASSET_KEYS.appLogo)" alt="AMH contrôle" class="app-brand-logo" />
         </div>
 
         <q-space />
@@ -141,6 +141,7 @@ import { useMailboxStore } from '../stores/mailbox'
 import { useDataRefreshStore } from '../stores/dataRefresh'
 import { runHttpInBackground } from '../api/http'
 import Breadcrumb from '../components/ui/Breadcrumb.vue'
+import { CENTRE_ASSET_KEYS, centreAssetUrl } from '../utils/centreAssets'
 import { isSuperAdminOnlyUser as checkSuperAdminOnlyUser } from '../utils/hiddenUsers'
 import pkg from '../../package.json'
 

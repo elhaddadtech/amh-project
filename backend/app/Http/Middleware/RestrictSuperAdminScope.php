@@ -26,11 +26,16 @@ class RestrictSuperAdminScope
             'api/super-admin/detected-ip',
             'api/super-admin/app-settings/terrain',
             'api/super-admin/centre-configuration',
+            'api/super-admin/centre-assets',
             'api/super-admin/ip-whitelist',
             'api/super-admin/ip-whitelist/discover',
             'api/super-admin/ip-whitelist/bulk-store',
         ];
-        if (in_array($path, $allowed, true) || str_starts_with($path, 'api/super-admin/ip-whitelist/')) {
+        if (
+            in_array($path, $allowed, true)
+            || str_starts_with($path, 'api/super-admin/centre-assets/')
+            || str_starts_with($path, 'api/super-admin/ip-whitelist/')
+        ) {
             return $next($request);
         }
 

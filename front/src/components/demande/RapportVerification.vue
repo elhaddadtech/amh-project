@@ -9,7 +9,7 @@
         <tbody>
           <tr>
             <td class="rv-header-logo">
-              <img src="/logo.png" alt="AMH contrôle" class="rv-header-logo-img" />
+              <img :src="centreAssetUrl(CENTRE_ASSET_KEYS.appLogo)" alt="AMH contrôle" class="rv-header-logo-img" />
             </td>
             <td class="rv-header-title-col">
               <div class="rv-header-title-stack">
@@ -258,6 +258,7 @@ import {
   rapportPisteBancColumnLabelFromPayload,
 } from '../../utils/rapportPisteBancLabel'
 import { formatDecimalField, formatSignedDecimalField } from '../../utils/decimalInput'
+import { CENTRE_ASSET_KEYS, centreAssetUrl } from '../../utils/centreAssets'
 import SignatureImg from '../ui/SignatureImg.vue'
 
 const props = defineProps({

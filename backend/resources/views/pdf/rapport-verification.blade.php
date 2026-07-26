@@ -179,9 +179,10 @@
         ];
     }
     $val = $p['validation'] ?? [];
-    $logoPath = public_path('images/amh-logo.png');
+    $logo = is_array($p['logo_centre'] ?? null) ? $p['logo_centre'] : [];
+    $logoPath = $logo['path'] ?? public_path('images/amh-logo.png');
     $logoSrc = str_replace('\\', '/', $logoPath);
-    $logoOk = is_readable($logoPath);
+    $logoOk = is_string($logoPath) && is_readable($logoPath);
     $fmtDate = function ($v) {
         if (! $v) return '—';
         try { return \Carbon\Carbon::parse($v)->format('d/m/Y'); } catch (\Throwable $e) { return (string) $v; }
