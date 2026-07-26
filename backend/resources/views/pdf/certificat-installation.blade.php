@@ -32,9 +32,13 @@
             position: absolute;
             top: 14pt;
             left: 580pt;
-            width: 13pt;
-            height: 85pt;
-            display: block;
+            transform: rotate(-90deg);
+            transform-origin: right top;
+            font-family: "Trebuchet MS", Arial, Helvetica, sans-serif;
+            font-size: 10pt;
+            font-weight: normal;
+            line-height: 1;
+            white-space: nowrap;
         }
         .ci-watermark {
             width: 530pt;
@@ -203,16 +207,20 @@
         return preg_replace('/^(-?\d+)[.,]00$/', '$1', $text);
     };
     $agrementRaw = (string) ($doc['agrement'] ?? '');
-    preg_match('/N[°ºo]?\s*([A-Z0-9.]+)/i', $agrementRaw, $agNumMatch);
+    preg_match('/(?:^|\s)N[^A-Z0-9]*([A-Z0-9.]+)/i', $agrementRaw, $agNumMatch);
     preg_match('/\bdu\s+(.+)$/i', $agrementRaw, $agDateMatch);
     $agrementNumero = $agNumMatch[1] ?? 'M.01.36.34.22';
     $agrementDate = isset($agDateMatch[1]) ? trim($agDateMatch[1]) : '24/11/2025';
     $marque = trim((string) ($doc['marque_installateur'] ?? ''));
     $marque = trim(preg_replace('/^Marque d.identification de l.installateur[.:]?\s*/iu', '', $marque)) ?: 'A.M.H.C';
     $lieu = trim((string) ($cert['lieu_emission'] ?? 'Tanger')) ?: 'Tanger';
-    $agrementNumero = 'M.01.36.34.22';
-    $agrementDate = '24/11/2025';
-    $marque = 'A.M.H.C';
+    $ref = trim((string) ($doc['reference'] ?? 'EN-VER-04')) ?: 'EN-VER-04';
+    $verCompact = strtoupper(preg_replace('/\s+/', '', (string) ($doc['version'] ?? 'V01')) ?: 'V01');
+    $ver = ctype_digit($verCompact)
+        ? 'V '.str_pad($verCompact, 2, '0', STR_PAD_LEFT)
+        : (preg_match('/^V(\d+)$/', $verCompact, $vm) ? 'V '.str_pad($vm[1], 2, '0', STR_PAD_LEFT) : preg_replace('/^V/', 'V ', $verCompact));
+    $refVerticalText = trim($ref.' '.$ver);
+    $title = trim((string) ($doc['titre'] ?? "CERTIFICAT D'INSTALLATION DU CHRONOTACHYGRAPHE")) ?: "CERTIFICAT D'INSTALLATION DU CHRONOTACHYGRAPHE";
     $vmaxRaw = $fmt($instr['v_max_kmh'] ?? null);
     $vmaxDisplay = $vmaxRaw === '' ? '' : (preg_match('/km\/h/i', $vmaxRaw) ? $vmaxRaw : $vmaxRaw.' km/h');
     $row = function (string $label, mixed $value, string $class = '') use ($fmt) {
@@ -232,9 +240,9 @@
 @endphp
 
 <div class="ci-sheet">
-    <img class="ci-doc-ref-vertical" src="{{ public_path('images/en-ver-04-v01-vertical.png') }}" alt="EN-VER-04 V01">
+    <div class="ci-doc-ref-vertical">{{ $refVerticalText }}</div>
 
-    <div class="ci-watermark">CERTIFICAT D'INSTALLATION DU CHRONOTACHYGRAPHE</div>
+    <div class="ci-watermark">{{ $title }}</div>
 
     <table class="ci-header-table">
         <tr>
@@ -248,7 +256,7 @@
         </tr>
     </table>
 
-    <div class="ci-main-title">CERTIFICAT D'INSTALLATION DU CHRONOTACHYGRAPHE</div>
+    <div class="ci-main-title">{{ $title }}</div>
     <div class="ci-cert-num">N° {{ $fmt($ent['numero_certificat'] ?? null) }}</div>
 
     <div class="ci-section">

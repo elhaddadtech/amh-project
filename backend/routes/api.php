@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\AppTerrainSettingController;
 use App\Http\Controllers\Api\AdminInterventionReportCacheController;
 use App\Http\Controllers\Api\ChronoReferenceController;
 use App\Http\Controllers\Api\BroadcastMessageController;
+use App\Http\Controllers\Api\CentreConfigurationController;
 use App\Http\Controllers\Api\ChronotachygrapheController;
 use App\Http\Controllers\Api\ClientController;
 use App\Http\Controllers\Api\ConversationController;
@@ -157,6 +158,8 @@ Route::middleware(['auth:sanctum', 'active.user', 'session.fresh', 'system.guard
 
         Route::get('app-settings/terrain', [AppTerrainSettingController::class, 'show']);
         Route::put('app-settings/terrain', [AppTerrainSettingController::class, 'update']);
+        Route::get('centre-configuration', [CentreConfigurationController::class, 'show']);
+        Route::put('centre-configuration', [CentreConfigurationController::class, 'update']);
 
         Route::get('ip-whitelist', [IpWhitelistController::class, 'index']);
         Route::get('ip-whitelist/discover', [IpWhitelistController::class, 'discover']);

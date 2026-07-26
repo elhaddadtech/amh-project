@@ -33,11 +33,11 @@
               </div>
             </td>
             <td class="os-header-smq-cell">SYSTEME DE MANAGEMENT DE LA QUALITE</td>
-            <td class="os-header-meta-cell">EN-VER -02</td>
+            <td class="os-header-meta-cell">{{ docReference }}</td>
           </tr>
           <tr>
             <td class="os-header-title-cell" rowspan="2">Ordre de service</td>
-            <td class="os-header-meta-cell">Version : 06</td>
+            <td class="os-header-meta-cell">Version : {{ docVersion }}</td>
           </tr>
           <tr>
             <td class="os-header-meta-cell">Page&nbsp;<strong>1</strong>&nbsp;sur&nbsp;<strong>1</strong></td>
@@ -342,6 +342,8 @@ const payload = ref(null)
 
 const ef = computed(() => payload.value?.etude_faisabilite ?? {})
 const cc = computed(() => payload.value?.conditions_contractuelles ?? {})
+const docReference = computed(() => String(payload.value?.document?.reference || 'EN-VER -02').trim() || 'EN-VER -02')
+const docVersion = computed(() => String(payload.value?.document?.version || '06').trim() || '06')
 
 const prestationMark = computed(() => {
   const p = payload.value

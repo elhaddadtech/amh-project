@@ -189,8 +189,13 @@ function manualRefresh() {
 
 onMounted(() => {
   if (isSuperAdminOnlyUser.value) {
-    if (route.path !== '/license/admin' && route.path !== '/ip-whitelist' && route.path !== '/demand_hystorique') {
-      router.replace('/license/admin')
+    if (
+      route.path !== '/configuration-centre' &&
+      route.path !== '/license/admin' &&
+      route.path !== '/ip-whitelist' &&
+      route.path !== '/demand_hystorique'
+    ) {
+      router.replace('/configuration-centre')
     }
     return
   }
@@ -266,6 +271,7 @@ const suspenseUserKey = computed(() => `u${authStore.user?.id ?? '0'}`)
 const navItems = computed(() => {
   if (isSuperAdminOnlyUser.value) {
     return [
+      { path: '/configuration-centre', icon: 'settings', label: 'Configuration centre', roles: ['super_admin'] },
       { path: '/demand_hystorique', icon: 'manage_search', label: 'Historique demandes', roles: null },
       { path: '/license/admin', icon: 'vpn_key', label: 'Licence MAC', roles: ['super_admin'] },
       { path: '/ip-whitelist', icon: 'shield', label: 'IP autorisées', roles: ['super_admin'] },
@@ -285,6 +291,13 @@ const navItems = computed(() => {
     { path: '/tachygraphes', icon: 'speed', label: 'Chronotachygraphes', roles: ['admin'] },
     { path: '/utilisateurs', icon: 'people', label: 'Utilisateurs', roles: ['admin'] },
     { path: '/admin/parametres', icon: 'tune', label: 'Paramètres admin', roles: ['admin'] },
+    {
+      path: '/configuration-centre',
+      icon: 'settings',
+      label: 'Configuration centre',
+      roles: ['super_admin'],
+      emails: ['a.elhaddad@uca.ac.ma'],
+    },
     {
       path: '/demand_hystorique',
       icon: 'manage_search',

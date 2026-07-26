@@ -281,9 +281,14 @@
     $fmt = fn ($v) => ($v === null || $v === '' || $v === '—') ? '' : (string) $v;
     $ref = trim((string) ($doc['reference'] ?? 'EN-VER-10')) ?: 'EN-VER-10';
     $verCompact = strtoupper(preg_replace('/\s+/', '', (string) ($doc['version'] ?? 'V01')) ?: 'V01');
-    $ver = preg_match('/^V(\d+)$/', $verCompact, $vm) ? 'V '.str_pad($vm[1], 2, '0', STR_PAD_LEFT) : preg_replace('/^V/', 'V ', $verCompact);
-    $agrementNumero = 'M.01.36.34.22';
-    $agrementDate = '24/11/2025';
+    $ver = ctype_digit($verCompact)
+        ? 'V '.str_pad($verCompact, 2, '0', STR_PAD_LEFT)
+        : (preg_match('/^V(\d+)$/', $verCompact, $vm) ? 'V '.str_pad($vm[1], 2, '0', STR_PAD_LEFT) : preg_replace('/^V/', 'V ', $verCompact));
+    $agrementRaw = (string) ($doc['agrement'] ?? '');
+    preg_match('/(?:^|\s)N[^A-Z0-9]*([A-Z0-9.]+)/i', $agrementRaw, $agNumMatch);
+    preg_match('/\bdu\s+(.+)$/i', $agrementRaw, $agDateMatch);
+    $agrementNumero = $agNumMatch[1] ?? 'M.01.36.34.22';
+    $agrementDate = isset($agDateMatch[1]) ? trim($agDateMatch[1]) : '24/11/2025';
     $marque = trim((string) ($doc['marque_identification'] ?? ''));
     $marque = preg_replace('/^Marque d.identification\s*:?\s*/iu', '', $marque) ?: 'A.M.H.C';
     $agrementLine = "Agrément d'installation N° {$agrementNumero} du {$agrementDate}";

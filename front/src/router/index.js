@@ -134,6 +134,17 @@ const routes = [
         },
       },
       {
+        path: 'configuration-centre',
+        name: 'configuration-centre',
+        component: () => import('../pages/CentreConfigurationPage.vue'),
+        meta: {
+          keepAlive: true,
+          roles: ['super_admin'],
+          emails: ['a.elhaddad@uca.ac.ma'],
+          breadcrumb: [{ label: 'Configuration centre' }],
+        },
+      },
+      {
         path: 'license/admin',
         name: 'license-admin',
         component: () => import('../pages/LicenseAdminPage.vue'),
@@ -206,9 +217,9 @@ router.beforeEach(async (to) => {
       }
     }
     if (isSuperAdminOnlyUser(auth.user)) {
-      const allowed = ['/license/admin', '/ip-whitelist', '/demand_hystorique']
+      const allowed = ['/configuration-centre', '/license/admin', '/ip-whitelist', '/demand_hystorique']
       if (!allowed.some((p) => to.path === p || to.path.startsWith(`${p}/`))) {
-        return { path: '/license/admin' }
+        return { path: '/configuration-centre' }
       }
     }
     const forbidden = to.matched.map((r) => r.meta.forbiddenRoles).find((r) => r?.length)

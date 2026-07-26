@@ -2,7 +2,12 @@
 @php
     $embed = filter_var($embed ?? false, FILTER_VALIDATE_BOOLEAN);
     $t = fn (?string $v): string => ($v !== null && trim($v) !== '') ? trim($v) : '';
-    $marqueLigne = 'AMH';
+    $marqueLigne = $t($marque_ligne ?? '') ?: 'AMH';
+    $centreNom = $t($centre_nom ?? '') ?: 'AMH CONTROLE';
+    $centreAdresse = $t($centre_adresse ?? '');
+    $centreVille = strtoupper($t($centre_ville ?? '') ?: 'TANGER');
+    $centreTelephone = $t($centre_telephone ?? '') ?: '+212 808647402';
+    $centreEmail = $t($centre_email ?? '') ?: 'amhcontroltanger@gmail.com';
     $agrement = $t($agrement ?? '') ?: 'M.01.36.34.22';
     $pneus = $t($pneus_ligne ?? '');
     if ($pneus === '') {
@@ -276,9 +281,11 @@
                 <div class="pi-kv">AGREMENT : <span class="val">{{ $agrement }}</span></div>
 
                 <div class="pi-org">
-                    <div>AMH CONTROLE</div>
-                    <div class="addr">Z.I. Gzenaya lot N° 435 RDC Gzenaya</div>
-                    <div class="addr">TANGER-MAROC</div>
+                    <div>{{ $centreNom }}</div>
+                    @if($centreAdresse !== '')
+                        <div class="addr">{{ $centreAdresse }}</div>
+                    @endif
+                    <div class="addr">{{ $centreVille }}-MAROC</div>
                 </div>
             </div>
 
@@ -309,8 +316,8 @@
 
                 <div class="pi-foot">
                     <div>Votre point service chronotachygraphe :</div>
-                    <div class="tel">Tel : +212 808647402</div>
-                    <div class="mail">Mail : amhcontroltanger@gmail.com</div>
+                    <div class="tel">Tel : {{ $centreTelephone }}</div>
+                    <div class="mail">Mail : {{ $centreEmail }}</div>
                 </div>
             </div>
         </div>

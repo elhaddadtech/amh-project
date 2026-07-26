@@ -5,22 +5,22 @@
     </div>
 
     <div v-else-if="c" class="ci-sheet">
-      <img src="/en-ver-04-v01-vertical.png" alt="EN-VER-04 V01" class="ci-doc-ref-vertical" />
+      <div class="ci-doc-ref-vertical">{{ docRef }}</div>
 
       <div class="ci-top">
-        <div class="ci-watermark">CERTIFICAT D'INSTALLATION DU CHRONOTACHYGRAPHE</div>
+        <div class="ci-watermark">{{ certificatTitle }}</div>
 
         <div class="ci-header">
           <div class="ci-header-logo">
             <img src="/amh-logo-installation.png" alt="AMH contrôle" class="ci-logo" />
           </div>
           <div class="ci-header-meta">
-            <div>Agrément d'installation N° M.01.36.34.22 du 24/11/2025</div>
-            <div>Marque d'identification de l'installateur. A.M.H.C</div>
+            <div>{{ agrementLine }}</div>
+            <div>{{ marqueInstallateurLine }}</div>
           </div>
         </div>
 
-        <h1 class="ci-main-title">CERTIFICAT D'INSTALLATION DU CHRONOTACHYGRAPHE</h1>
+        <h1 class="ci-main-title">{{ certificatTitle }}</h1>
         <p class="ci-cert-num">N° <span>{{ numeroCertificatAffiche }}</span></p>
       </div>
 
@@ -128,15 +128,36 @@ const numeroCertificatAffiche = computed(() =>
   formatCertificatNumeroAffichage(c.value?.entete?.numero_certificat) || '',
 )
 
+function normalizeDocVersion(v) {
+  const compact = String(v || 'V 01').replace(/\s+/g, '').toUpperCase()
+  const m = compact.match(/^V(\d+)$/)
+  if (/^\d+$/.test(compact)) return `V ${compact.padStart(2, '0')}`
+  return m ? `V ${m[1].padStart(2, '0')}` : compact.replace(/^V/, 'V ') || 'V 01'
+}
+
+const docRef = computed(() => {
+  const ref = String(c.value?.document?.reference || 'EN-VER-04').trim() || 'EN-VER-04'
+  return `${ref} ${normalizeDocVersion(c.value?.document?.version)}`
+})
+
+const certificatTitle = computed(() => {
+  const title = String(c.value?.document?.titre || '').trim()
+  return title || "CERTIFICAT D'INSTALLATION DU CHRONOTACHYGRAPHE"
+})
+
 const marqueInstallateur = computed(() => {
   const raw = String(c.value?.document?.marque_installateur || '').trim()
   const stripped = raw.replace(/^Marque d.identification de l.installateur[.:]?\s*/iu, '').trim()
   return stripped || 'A.M.H.C'
 })
 
+const marqueInstallateurLine = computed(
+  () => `Marque d'identification de l'installateur. ${marqueInstallateur.value}`,
+)
+
 const agrementNumero = computed(() => {
   const raw = String(c.value?.document?.agrement || '')
-  const match = raw.match(/N[°ºo]?\s*([A-Z0-9.]+)/i)
+  const match = raw.match(/(?:^|\s)N[^A-Z0-9]*([A-Z0-9.]+)/i)
   return match?.[1] || 'M.01.36.34.22'
 })
 
@@ -145,6 +166,10 @@ const agrementDate = computed(() => {
   const match = raw.match(/\bdu\s+(.+)$/i)
   return match?.[1]?.trim() || '24/11/2025'
 })
+
+const agrementLine = computed(
+  () => `Agrément d'installation N° ${agrementNumero.value} du ${agrementDate.value}`,
+)
 
 const lieuEmission = computed(() => {
   const raw = String(c.value?.lieu_emission || 'Tanger').trim()
@@ -245,9 +270,13 @@ watch(
   position: absolute;
   top: 5mm;
   right: 7mm;
-  width: 4.7mm;
-  height: 30mm;
-  object-fit: contain;
+  transform: rotate(-90deg);
+  transform-origin: right top;
+  font-family: "Trebuchet MS", Arial, Helvetica, sans-serif;
+  font-size: 10pt;
+  font-weight: 400;
+  line-height: 1;
+  white-space: nowrap;
   z-index: 2;
 }
 

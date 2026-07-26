@@ -137,6 +137,7 @@ const sigService = computed(() => c.value?.signatures?.service || null)
 function normalizeDocVersion(v) {
   const compact = String(v || 'V 01').replace(/\s+/g, '').toUpperCase()
   const m = compact.match(/^V(\d+)$/)
+  if (/^\d+$/.test(compact)) return `V ${compact.padStart(2, '0')}`
   return m ? `V ${m[1].padStart(2, '0')}` : compact.replace(/^V/, 'V ') || 'V 01'
 }
 
@@ -162,9 +163,17 @@ const marqueLine = computed(
   () => `Marque d’identification :              ${marqueIdentification.value}`,
 )
 
-const agrementNumero = computed(() => 'M.01.36.34.22')
+const agrementNumero = computed(() => {
+  const raw = String(c.value?.document?.agrement || '')
+  const match = raw.match(/(?:^|\s)N[^A-Z0-9]*([A-Z0-9.]+)/i)
+  return match?.[1] || 'M.01.36.34.22'
+})
 
-const agrementDate = computed(() => '24/11/2025')
+const agrementDate = computed(() => {
+  const raw = String(c.value?.document?.agrement || '')
+  const match = raw.match(/\bdu\s+(.+)$/i)
+  return match?.[1]?.trim() || '24/11/2025'
+})
 
 const chrono = computed(() => {
   const x = c.value?.chronotachygraphe

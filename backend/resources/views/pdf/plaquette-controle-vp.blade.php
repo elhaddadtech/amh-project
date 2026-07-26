@@ -2,6 +2,7 @@
 @php
     $fmt = fn ($v) => ($v === null || $v === '' || $v === '—') ? '—' : (string) $v;
     $agrement = $fmt($agrement ?? '');
+    $centreNom = trim((string) ($centre_nom ?? 'AMH CONTROLE')) ?: 'AMH CONTROLE';
     $dateExp = $fmt($date_expiration ?? '');
     $embed = filter_var($embed ?? false, FILTER_VALIDATE_BOOLEAN);
 @endphp
@@ -173,7 +174,7 @@
         <div class="plaquette">
             <div class="plaquette-top">
                 <div class="t-title">Plaquette de contrôle</div>
-                <div class="t-brand">AMH CONTROLE</div>
+                <div class="t-brand">{{ $centreNom }}</div>
                 <div class="t-agrement">{{ $agrement }}</div>
                 <div class="t-date-row">
                     <span>Date expiration :</span>

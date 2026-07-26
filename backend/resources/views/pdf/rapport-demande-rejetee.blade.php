@@ -203,6 +203,12 @@
 <div class="foot">
     <p>{{ $pied['ligne1'] ?? '' }}</p>
     <p>{{ $pied['ligne2'] ?? '' }}</p>
+    @if(!empty($pied['ligne3']))
+        <p>{{ $pied['ligne3'] }}</p>
+    @endif
+    @if(!empty($pied['ligne4']))
+        <p>{{ $pied['ligne4'] }}</p>
+    @endif
 </div>
 </body>
 </html>

@@ -8,6 +8,7 @@ use App\Http\Requests\Demande\StoreDemandeTransactionnelleRequest;
 use App\Http\Requests\Demande\UpdateDemandeRequest;
 use App\Http\Resources\DemandeResource;
 use App\Models\AppSetting;
+use App\Models\CentreConfiguration;
 use App\Models\Chronotachygraphe;
 use App\Models\Client;
 use App\Models\Demande;
@@ -43,6 +44,55 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DemandeController extends Controller
 {
+    private function centreConfiguration(): CentreConfiguration
+    {
+        return CentreConfiguration::current();
+    }
+
+    /**
+     * @return array{ligne1: string, ligne2: string, ligne3: string, ligne4: string}
+     */
+    private function centreFooterPayload(): array
+    {
+        $centre = $this->centreConfiguration();
+
+        $line1Parts = array_filter([
+            trim((string) $centre->centre_nom),
+            trim((string) $centre->adresse),
+        ]);
+        if (filled($centre->ville)) {
+            $line1Parts[] = trim((string) $centre->ville).' - Maroc';
+        }
+        $line2Parts = [];
+        if (filled($centre->telephone)) {
+            $line2Parts[] = 'Tél: '.trim((string) $centre->telephone);
+        }
+        if (filled($centre->email)) {
+            $line2Parts[] = 'Email: '.trim((string) $centre->email);
+        }
+
+        $line3Parts = [];
+        foreach (['ICE' => 'ice', 'RC' => 'rc', 'Patente' => 'patente'] as $label => $field) {
+            if (filled($centre->{$field})) {
+                $line3Parts[] = $label.': '.trim((string) $centre->{$field});
+            }
+        }
+
+        $line4Parts = [];
+        foreach (['IF' => 'if_fiscal', 'CNSS' => 'cnss'] as $label => $field) {
+            if (filled($centre->{$field})) {
+                $line4Parts[] = $label.': '.trim((string) $centre->{$field});
+            }
+        }
+
+        return [
+            'ligne1' => implode(', ', $line1Parts),
+            'ligne2' => implode(' / ', $line2Parts),
+            'ligne3' => implode(' - ', $line3Parts),
+            'ligne4' => implode(' - ', $line4Parts),
+        ];
+    }
+
     public function index(Request $request): AnonymousResourceCollection
     {
         $this->authorize('viewAny', Demande::class);
@@ -2310,8 +2360,12 @@ class DemandeController extends Controller
             Demande::formatNumeroAnneeCourtePourAffichage($demande->numero_ordre_service ?? $demande->numero_demande),
             $this->documentHasVisibleCorrection($demande, 'ordre_service'),
         );
+        $centre = $this->centreConfiguration();
 
         return [
+            'document' => $centre->documentPayload('ordre_service', [
+                'page' => 'Page 1 sur 1',
+            ]),
             'ordre_service' => $ordreServiceNumber,
             'correction_marks' => [
                 'ordre_service' => preg_match('/\*\s*$/u', $ordreServiceNumber) === 1,
@@ -2685,13 +2739,12 @@ class DemandeController extends Controller
         $demandeTypeCode = strtolower(trim((string) ($demande->demandeType?->code ?? '')));
         $interventionType = strtolower(trim((string) ($intervention?->type_intervention ?? '')));
         $prestationEmtActive = $this->resolveRapportPrestationEmtActive($demande, $intervention, $prestationCodes);
+        $centre = $this->centreConfiguration();
 
         return [
-            'document' => [
-                'reference' => 'EN-VER-01',
-                'version' => '02',
+            'document' => $centre->documentPayload('rapport_verification', [
                 'page' => 'Page 1 sur 1',
-            ],
+            ]),
             'date_emission' => now()->format('Y-m-d'),
             'prestation_emt_active' => $prestationEmtActive,
             'prestation_code' => $demandeTypeCode !== '' ? $demandeTypeCode : ($prestationCodes[0] ?? ''),
@@ -2771,6 +2824,7 @@ class DemandeController extends Controller
                 'visa_rtc_date' => $rtsDate,
                 'visa_rtc_nom' => $rtsSigner?->nom,
             ],
+            'pied_page' => $this->centreFooterPayload(),
         ];
     }
 
@@ -3039,11 +3093,12 @@ class DemandeController extends Controller
         $ch = $demande->chronotachygraphe;
 
         $logoCentre = $this->logoCentrePayloadForCertificat('vai');
+        $centre = $this->centreConfiguration();
 
         return [
             'document' => [
-                'agrement' => "Agrément d'installation N° M.01.36.34.22 du 10-JUIN-2022",
-                'marque_installateur' => "Marque d'identification de l'installateur A.M.H.C",
+                'agrement' => $centre->agrementFull(),
+                'marque_installateur' => $centre->marqueInstallateurLine(),
             ],
             'entete' => [
                 'numero_certificat' => filled($demande->numero_certificat_provisoire)
@@ -3053,7 +3108,7 @@ class DemandeController extends Controller
                         : '—'),
             ],
             'date_emission' => now()->format('d/m/Y'),
-            'lieu_emission' => 'TANGER',
+            'lieu_emission' => $centre->ville,
             'texte_arrete' => "Les essais de cette installation ont été effectués conformément aux dispositions de l'arrêté du Ministre de l'Industrie, du commerce, de l'Économie Verte et Numérique n° 2399-20 du 6 safar 1442 (24 septembre 2020) relatif aux chronotachygraphes.",
             'validite' => "Ce certificat provisoire est valide jusqu'à immatriculation du véhicule.",
             'client' => [
@@ -3158,6 +3213,7 @@ class DemandeController extends Controller
         $mc = is_array($meta['chronotachygraphe'] ?? null) ? $meta['chronotachygraphe'] : [];
 
         $logoCentre = $this->logoCentrePayloadForCertificat('installation');
+        $centre = $this->centreConfiguration();
 
         $vmax = $ch?->v_max ?? ($mc['v_max'] ?? null);
         $chronoOut = null;
@@ -3173,12 +3229,12 @@ class DemandeController extends Controller
             ];
         }
 
-        $agrementFull = "Agrément d'installation N° M.01.36.34.22 du 24/11/2025";
-        $agrementShort = 'M.01.36.34.22';
-        if (preg_match('/N[°ºo]\s*([A-Z0-9.]+)/ui', $agrementFull, $m)) {
+        $agrementFull = $centre->agrementFull();
+        $agrementShort = $centre->agrement_numero;
+        if (preg_match('/(?:^|\s)N[^A-Z0-9]*([A-Z0-9.]+)/ui', $agrementFull, $m)) {
             $agrementShort = $m[1];
         }
-        $agreeParEtat = "Agrée par l'état sous le N° {$agrementShort}";
+        $agreeParEtat = $centre->agreeParEtat();
 
         $prestationCodes = $demande->effectivePrestationCodes();
         $certificatInstallationHasCorrection = $this->documentHasVisibleCorrection($demande, 'certificat_installation', [$interventionInstall?->id, $interventionRapport?->id]);
@@ -3190,19 +3246,18 @@ class DemandeController extends Controller
         );
 
         return [
-            'document' => [
-                'reference' => 'EN-VER-04',
-                'version' => 'V 01',
+            'document' => $centre->documentPayload('certificat_installation', [
                 'agrement' => $agrementFull,
-                'marque_installateur' => "Marque d'identification de l'installateur. A.M.H.C",
+                'marque_installateur' => $centre->marqueInstallateurLine(),
                 'agree_par_etat' => $agreeParEtat,
-            ],
+                'titre' => $centre->doc_certificat_installation_titre,
+            ]),
             'prestation_codes' => $prestationCodes,
             'entete' => [
                 'numero_certificat' => $numeroCertificat,
             ],
             'date_emission' => now()->format('d/m/Y'),
-            'lieu_emission' => 'Tanger',
+            'lieu_emission' => $centre->ville,
             'texte_arrete' => "Les essais de cette installation ont été effectués conformément aux dispositions de l'arrêté du Ministre de l'Industrie, du Commerce , de l'Economie Verte et Numérique n°2399-20 du 6 safar 1442(24 septembre 2020) relatif aux chronotachygraphes.",
             'validite' => "Ce certificat n'a plus d'effet après chaque bris des scellés.",
             'client' => [
@@ -3295,15 +3350,16 @@ class DemandeController extends Controller
         $ch = $demande->chronotachygraphe;
 
         $logoCentre = $this->logoCentrePayloadForCertificat('vp');
+        $centre = $this->centreConfiguration();
 
         $vmax = $ch?->v_max;
 
-        $agrementFull = "Agrément d'installation N° M.01.36.34.22 du 24/11/2025";
-        $agrementShort = 'M.01.36.34.22';
-        if (preg_match('/N[°ºo]\s*([A-Z0-9.]+)/ui', $agrementFull, $m)) {
+        $agrementFull = $centre->agrementFull();
+        $agrementShort = $centre->agrement_numero;
+        if (preg_match('/(?:^|\s)N[^A-Z0-9]*([A-Z0-9.]+)/ui', $agrementFull, $m)) {
             $agrementShort = $m[1];
         }
-        $agreeParEtat = "Agrée par l'état sous le N° {$agrementShort}";
+        $agreeParEtat = $centre->agreeParEtat();
         $certificatVpHasCorrection = $this->documentHasVisibleCorrection($demande, 'certificat_vp', [$intervention?->id]);
         $numeroCertificat = $this->appendCorrectionAsterisk(
             filled($demande->numero_certificat)
@@ -3333,19 +3389,17 @@ class DemandeController extends Controller
             ];
 
         return [
-            'document' => [
-                'reference' => 'EN-VER-10',
-                'version' => 'V 01',
-                'titre' => 'Vérification périodique des chronotachygraphe',
+            'document' => $centre->documentPayload('certificat_vp', [
+                'titre' => $centre->doc_certificat_vp_titre,
                 'agrement' => $agrementFull,
-                'marque_identification' => 'Marque d\'identification : A.M.H.C',
+                'marque_identification' => $centre->marqueIdentificationLine(),
                 'agree_par_etat' => $agreeParEtat,
-            ],
+            ]),
             'entete' => [
                 'numero_certificat' => $numeroCertificat,
             ],
             'date_emission' => now()->format('d/m/Y'),
-            'lieu_emission' => 'TANGER',
+            'lieu_emission' => $centre->ville,
             'texte_arrete' => "Les essais de cette vérification ont été effectués conformément aux dispositions de l'arrêté du Ministre de l'Industrie, du Commerce, de l'Economie Verte et Numérique n°2399-20 du 6 safar 1442(24 septembre 2020) relatif aux chronotachygraphes.",
             'validite' => "Ce certificat n'a plus d'effet après chaque bris des scellés.",
             'client' => [
@@ -3398,8 +3452,8 @@ class DemandeController extends Controller
         $veh = $cvp['vehicule'] ?? [];
 
         $agrementFull = (string) ($doc['agrement'] ?? '');
-        $agrementShort = 'M.01.36.34.22';
-        if (preg_match('/N[°ºo]\s*([A-Z0-9.]+)/ui', $agrementFull, $m)) {
+        $agrementShort = $this->centreConfiguration()->agrement_numero;
+        if (preg_match('/(?:^|\s)N[^A-Z0-9]*([A-Z0-9.]+)/ui', $agrementFull, $m)) {
             $agrementShort = $m[1];
         }
 
@@ -3410,6 +3464,7 @@ class DemandeController extends Controller
         $expiration = $base->copy()->subDay()->addYears(2)->format('d/m/Y');
 
         return [
+            'centre_nom' => $this->centreConfiguration()->centre_nom,
             'agrement' => $agrementShort,
             'date_expiration' => $expiration,
             'numero_vp' => filled($ent['numero_certificat'] ?? null) ? (string) $ent['numero_certificat'] : ('VP-'.$demande->id),
@@ -3480,15 +3535,21 @@ class DemandeController extends Controller
         };
 
         $marqueVeh = $s($v?->marque);
+        $centre = $this->centreConfiguration();
 
         return [
             'date_installation' => $instIv?->date_intervention?->format('d/m/Y') ?? '',
             'date_verification' => $verifIv?->date_intervention?->format('d/m/Y') ?? '',
             'marque_vehicule' => $marqueVeh,
             'marque_ligne' => 'AMH',
+            'centre_nom' => $centre->centre_nom,
+            'centre_adresse' => $centre->adresse,
+            'centre_ville' => $centre->ville,
+            'centre_telephone' => $centre->telephone,
+            'centre_email' => $centre->email,
             'immatriculation' => $s($v?->immatriculation),
             'numero_chassis' => $s($v?->numero_chassis),
-            'agrement' => 'M.01.36.34.22',
+            'agrement' => $centre->agrement_numero,
             'marque_tachygraphe' => $s($ch?->marque),
             'type_tachygraphe' => $s($ch?->type_modele),
             'numero_serie' => $s($ch?->numero_serie),
@@ -3615,13 +3676,12 @@ class DemandeController extends Controller
 
         $dateRejet = $rejet?->date_rejet;
         $hasCorrection = $this->documentHasVisibleCorrection($demande, 'rapport_rejetee');
+        $centre = $this->centreConfiguration();
 
         return [
-            'document' => [
-                'reference' => 'EN-VER-REJ',
-                'version' => '01',
+            'document' => $centre->documentPayload('rapport_rejet', [
                 'page' => 'Page 1 sur 1',
-            ],
+            ]),
             'entete' => [
                 'numero_demande' => $this->appendCorrectionAsterisk(
                     Demande::formatNumeroAnneeCourtePourAffichage($demande->numero_demande ?: '?'),
@@ -3677,10 +3737,7 @@ class DemandeController extends Controller
                 'path' => $logoSrc,
                 'ok' => is_readable($logoPath),
             ],
-            'pied_page' => [
-                'ligne1' => 'AMH CONTRÔLE, Z.I GENAYA LOT 435 RDC GZENAYA - Tanger - Maroc',
-                'ligne2' => 'Tél: 08647402 / Email: amhcontroltanger@gmail.com',
-            ],
+            'pied_page' => $this->centreFooterPayload(),
         ];
     }
 
@@ -4120,14 +4177,13 @@ class DemandeController extends Controller
         $lg = $em?->l_cor_mm !== null ? (float) $em->l_cor_mm : null;
         $lmAffiche = $this->resolveLmAfficheMm($ld, $lg);
         $ficheInstallationHasCorrection = $this->documentHasVisibleCorrection($demande, 'fiche_installation', [$intervention?->id]);
+        $centre = $this->centreConfiguration();
 
         return [
-            'document' => [
-                'reference' => 'EN-VER-14',
-                'agrement' => 'Agrée par l\'état sous le N°M.01.36.34.22',
-                'version' => '02',
+            'document' => $centre->documentPayload('fiche_installation', [
+                'agrement' => $centre->agreeParEtat(),
                 'page' => 'Page 1 sur 1',
-            ],
+            ]),
             'date_emission' => now()->format('Y-m-d'),
             'correction_marks' => [
                 'fiche_installation' => $ficheInstallationHasCorrection,
@@ -4300,13 +4356,12 @@ class DemandeController extends Controller
         $ficheInterventionHasCorrection = $this->documentHasVisibleCorrection($demande, 'fiche_intervention', [$intervention?->id]);
 
         $horlogeEcart = $this->resolveRapportHorlogeEcartSec($demande, $cd, $ivMeta);
+        $centre = $this->centreConfiguration();
 
         return [
-            'document' => [
-                'reference' => 'EN-VER-12',
-                'agrement' => "Agrée par l'état sous le N°M.01.36.34.22",
-                'version' => '01',
-            ],
+            'document' => $centre->documentPayload('fiche_intervention_vp', [
+                'agrement' => $centre->agreeParEtat(),
+            ]),
             'date_emission' => now()->format('Y-m-d'),
             'correction_marks' => [
                 'fiche_intervention' => $ficheInterventionHasCorrection,
@@ -5046,14 +5101,13 @@ class DemandeController extends Controller
         $horlogeValeur = $cd?->horloge_valeur !== null ? (float) $cd->horloge_valeur : $horlogeEcart;
 
         $refusMotif = filled($em?->refus_incompatibilite) ? (string) $em->refus_incompatibilite : null;
+        $centre = $this->centreConfiguration();
 
         return [
-            'document' => [
-                'reference' => 'EN-VER -03',
-                'agrement' => "Agrée par l'état sous le N°M.01.36.34.22",
-                'version' => '05',
+            'document' => $centre->documentPayload('fiche_intervention_vai', [
+                'agrement' => $centre->agreeParEtat(),
                 'page' => 'Page 1 sur 2',
-            ],
+            ]),
             'date_emission' => now()->format('Y-m-d'),
             'correction_marks' => [
                 'fiche_intervention' => $ficheInterventionHasCorrection,

@@ -240,6 +240,9 @@
     $cc = $o['conditions_contractuelles'] ?? [];
     $val = $o['validation'] ?? [];
     $sig = $o['signatures'] ?? [];
+    $doc = is_array($o['document'] ?? null) ? $o['document'] : [];
+    $docRef = trim((string) ($doc['reference'] ?? 'EN-VER -02')) ?: 'EN-VER -02';
+    $docVersion = trim((string) ($doc['version'] ?? '06')) ?: '06';
     $chrono = $o['chronotachygraphe'] ?? null;
     $upper = function ($value) {
         if ($value === null || $value === '') {
@@ -331,11 +334,11 @@
             @endif
         </td>
         <td class="os-pdf-smq-cell">SYSTEME DE MANAGEMENT DE LA QUALITE</td>
-        <td class="os-pdf-meta-cell">EN-VER -02</td>
+        <td class="os-pdf-meta-cell">{{ $docRef }}</td>
     </tr>
     <tr>
         <td class="os-pdf-title-cell">Ordre de service</td>
-        <td class="os-pdf-meta-cell">Version : 06<br>Page <strong>1</strong> sur <strong>1</strong></td>
+        <td class="os-pdf-meta-cell">Version : {{ $docVersion }}<br>Page <strong>1</strong> sur <strong>1</strong></td>
     </tr>
 </table>
 

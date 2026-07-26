@@ -340,6 +340,8 @@
     $__ref = trim((string) ($doc['reference'] ?? 'EN-VER-01')) ?: 'EN-VER-01';
     $__ver = trim((string) ($doc['version'] ?? '02')) ?: '02';
     $__pg = trim((string) ($doc['page'] ?? 'Page 1 sur 1')) ?: 'Page 1 sur 1';
+    $foot = is_array($p['pied_page'] ?? null) ? $p['pied_page'] : [];
+    $footLine = fn (string $key, string $fallback): string => trim((string) ($foot[$key] ?? '')) ?: $fallback;
 @endphp
 
 <table>
@@ -479,10 +481,10 @@
 </table>
 
 <div class="foot">
-    <p>AMH CONTRÔLE, Z.I GENAYA LOT 435 RDC GZENAYA - Tanger - Maroc</p>
-    <p>Tél: 08647402 / Email: amhcontroltanger@gmail.com</p>
-    <p>ICE: 002616887000015 - RC: 108613 - Patente: 52901877</p>
-    <p>IF: 45993444 - CNSS: 2806237</p>
+    <p>{{ $footLine('ligne1', 'AMH CONTRÔLE, Z.I GENAYA LOT 435 RDC GZENAYA - Tanger - Maroc') }}</p>
+    <p>{{ $footLine('ligne2', 'Tél: 08647402 / Email: amhcontroltanger@gmail.com') }}</p>
+    <p>{{ $footLine('ligne3', 'ICE: 002616887000015 - RC: 108613 - Patente: 52901877') }}</p>
+    <p>{{ $footLine('ligne4', 'IF: 45993444 - CNSS: 2806237') }}</p>
 </div>
 
 </body>

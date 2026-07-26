@@ -234,10 +234,10 @@
       </table>
 
       <footer class="rv-doc-footer">
-        <p>AMH CONTRÔLE, Z.I GENAYA LOT 435 RDC GZENAYA - Tanger - Maroc</p>
-        <p>Tél: 08647402 / Email: amhcontroltanger@gmail.com</p>
-        <p>ICE: 002616887000015 - RC: 108613 - Patente: 52901877</p>
-        <p class="rv-doc-footer-last">IF: 45993444 - CNSS: 2806237</p>
+        <p>{{ footerLine('ligne1', 'AMH CONTRÔLE, Z.I GENAYA LOT 435 RDC GZENAYA - Tanger - Maroc') }}</p>
+        <p>{{ footerLine('ligne2', 'Tél: 08647402 / Email: amhcontroltanger@gmail.com') }}</p>
+        <p>{{ footerLine('ligne3', 'ICE: 002616887000015 - RC: 108613 - Patente: 52901877') }}</p>
+        <p class="rv-doc-footer-last">{{ footerLine('ligne4', 'IF: 45993444 - CNSS: 2806237') }}</p>
       </footer>
     </div>
   </div>
@@ -268,6 +268,11 @@ const props = defineProps({
 const notify = useNotificationStore()
 const loading = ref(false)
 const p = ref(null)
+
+function footerLine(key, fallback) {
+  const value = String(p.value?.pied_page?.[key] || '').trim()
+  return value || fallback
+}
 
 /** true = conforme (OUI), false = non conforme (NON) — tolère 0/1 depuis l’API ou le cache. */
 function normalizeRapportConforme(value) {

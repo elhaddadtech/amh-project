@@ -201,6 +201,8 @@
       <div class="rdr-foot">
         <p>{{ r.pied_page?.ligne1 }}</p>
         <p>{{ r.pied_page?.ligne2 }}</p>
+        <p v-if="r.pied_page?.ligne3">{{ r.pied_page.ligne3 }}</p>
+        <p v-if="r.pied_page?.ligne4">{{ r.pied_page.ligne4 }}</p>
       </div>
     </div>
 

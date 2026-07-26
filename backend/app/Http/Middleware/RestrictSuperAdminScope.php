@@ -25,6 +25,7 @@ class RestrictSuperAdminScope
             'api/super-admin/license',
             'api/super-admin/detected-ip',
             'api/super-admin/app-settings/terrain',
+            'api/super-admin/centre-configuration',
             'api/super-admin/ip-whitelist',
             'api/super-admin/ip-whitelist/discover',
             'api/super-admin/ip-whitelist/bulk-store',
