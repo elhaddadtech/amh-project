@@ -1,14 +1,28 @@
 <?php
 
 use App\Models\User;
+use App\Models\BackupSetting;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Facades\Storage;
 
-Schedule::command('backup:system')
-    ->dailyAt((string) config('backup.auto_time', '02:00'))
-    ->when(fn () => (bool) config('backup.auto_enabled', false))
+$configuredBackupTime = (string) config('backup.auto_time', '02:00');
+try {
+    $configuredBackupTime = (string) (BackupSetting::query()->value('daily_time') ?: $configuredBackupTime);
+} catch (\Throwable) {
+    // Table backup_settings can be absent before the first migration.
+}
+
+Schedule::command('backup:configured --trigger=auto')
+    ->dailyAt($configuredBackupTime)
+    ->when(function () {
+        try {
+            return BackupSetting::current()->enabled;
+        } catch (\Throwable) {
+            return (bool) config('backup.auto_enabled', false);
+        }
+    })
     ->withoutOverlapping()
     ->appendOutputTo(storage_path('logs/backup.log'));
 

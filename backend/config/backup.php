@@ -1,37 +1,148 @@
 <?php
 
-/**
- * Sauvegarde système AMH (base de données + fichiers).
- *
- * Configurer le chemin dans .env :
- *   BACKUP_PATH=D:/AMH-Backups
- *
- * Lancer : php artisan backup:system
- */
+use Spatie\Backup\Notifications\Notifiable;
+use Spatie\Backup\Notifications\Notifications\BackupHasFailedNotification;
+use Spatie\Backup\Notifications\Notifications\BackupWasSuccessfulNotification;
+use Spatie\Backup\Notifications\Notifications\CleanupHasFailedNotification;
+use Spatie\Backup\Notifications\Notifications\CleanupWasSuccessfulNotification;
+use Spatie\Backup\Notifications\Notifications\HealthyBackupWasFoundNotification;
+use Spatie\Backup\Notifications\Notifications\UnhealthyBackupWasFoundNotification;
+use Spatie\Backup\Tasks\Cleanup\Strategies\DefaultStrategy;
+use Spatie\Backup\Tasks\Monitor\HealthChecks\MaximumAgeInDays;
+use Spatie\Backup\Tasks\Monitor\HealthChecks\MaximumStorageInMegabytes;
+
+$backupDisks = array_values(array_filter(array_map(
+    'trim',
+    explode(',', (string) env('BACKUP_DISKS', 'backup_local')),
+)));
+
 return [
 
-    /** Dossier où seront créés les fichiers .zip */
+    /*
+    |--------------------------------------------------------------------------
+    | Compatibilite commande maison AMH: backup:system
+    |--------------------------------------------------------------------------
+    */
+
     'destination_path' => env('BACKUP_PATH', storage_path('app/backups')),
-
-    /** Préfixe des fichiers zip : amh-backup-2026-06-14_020000.zip */
     'prefix' => env('BACKUP_PREFIX', 'amh-backup'),
-
-    /** Nombre de jours de conservation (0 = ne jamais supprimer automatiquement) */
     'retention_days' => (int) env('BACKUP_RETENTION_DAYS', 30),
-
-    /** Planification automatique (nécessite le cron / planificateur Windows) */
     'auto_enabled' => (bool) env('BACKUP_AUTO_ENABLED', false),
     'auto_time' => env('BACKUP_AUTO_TIME', '02:00'),
-
-    /**
-     * Dossiers à inclure dans le zip (clé => chemin absolu).
-     * Seuls les dossiers existants sont copiés.
-     */
     'include_paths' => [
-        'photos' => storage_path('app/public/photos'),
-        'signatures' => storage_path('app/public/signatures'),
-        'uploads' => storage_path('app/public/uploads'),
-        'private' => storage_path('app/private'),
+        'public_storage' => storage_path('app/public'),
+        'private_storage' => storage_path('app/private'),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Spatie Laravel Backup
+    |--------------------------------------------------------------------------
+    */
+
+    'backup' => [
+        'name' => env('BACKUP_NAME', env('APP_NAME', 'AMH')),
+
+        'source' => [
+            'files' => [
+                'include' => [
+                    storage_path('app/public'),
+                    storage_path('app/private'),
+                ],
+                'exclude' => [
+                    storage_path('app/backups'),
+                    storage_path('app/backup-temp'),
+                    storage_path('app/codex-pagecheck'),
+                    storage_path('framework'),
+                    storage_path('logs'),
+                ],
+                'follow_links' => false,
+                'ignore_unreadable_directories' => true,
+                'relative_path' => base_path(),
+            ],
+            'databases' => [
+                env('DB_CONNECTION', 'sqlite'),
+            ],
+        ],
+
+        'database_dump_compressor' => null,
+        'database_dump_file_timestamp_format' => 'Y-m-d-H-i-s',
+        'database_dump_filename_base' => 'connection',
+        'database_dump_file_extension' => '',
+
+        'destination' => [
+            'compression_method' => ZipArchive::CM_DEFAULT,
+            'compression_level' => 6,
+            'filename_prefix' => env('BACKUP_PREFIX', 'amh-backup').'-',
+            'disks' => $backupDisks !== [] ? $backupDisks : ['backup_local'],
+            'continue_on_failure' => false,
+        ],
+
+        'temporary_directory' => storage_path('app/backup-temp'),
+        'password' => env('BACKUP_ARCHIVE_PASSWORD'),
+        'encryption' => env('BACKUP_ARCHIVE_ENCRYPTION', 'none'),
+        'verify_backup' => true,
+        'tries' => 1,
+        'retry_delay' => 0,
+    ],
+
+    'notifications' => [
+        'notifications' => [
+            BackupHasFailedNotification::class => ['mail'],
+            UnhealthyBackupWasFoundNotification::class => ['mail'],
+            CleanupHasFailedNotification::class => ['mail'],
+            BackupWasSuccessfulNotification::class => ['mail'],
+            HealthyBackupWasFoundNotification::class => ['mail'],
+            CleanupWasSuccessfulNotification::class => ['mail'],
+        ],
+        'notifiable' => Notifiable::class,
+        'mail' => [
+            'to' => env('BACKUP_NOTIFICATION_EMAIL', 'a.elhaddad@uca.ac.ma'),
+            'from' => [
+                'address' => env('MAIL_FROM_ADDRESS', 'hello@example.com'),
+                'name' => env('MAIL_FROM_NAME', 'AMH'),
+            ],
+        ],
+        'slack' => [
+            'webhook_url' => '',
+            'channel' => null,
+            'username' => null,
+            'icon' => null,
+        ],
+        'discord' => [
+            'webhook_url' => '',
+            'username' => '',
+            'avatar_url' => '',
+        ],
+        'webhook' => [
+            'url' => '',
+        ],
+    ],
+
+    'log_channel' => null,
+
+    'monitor_backups' => [
+        [
+            'name' => env('BACKUP_NAME', env('APP_NAME', 'AMH')),
+            'disks' => $backupDisks !== [] ? $backupDisks : ['backup_local'],
+            'health_checks' => [
+                MaximumAgeInDays::class => (int) env('BACKUP_MONITOR_MAX_AGE_DAYS', 2),
+                MaximumStorageInMegabytes::class => (int) env('BACKUP_MONITOR_MAX_STORAGE_MB', 10000),
+            ],
+        ],
+    ],
+
+    'cleanup' => [
+        'strategy' => DefaultStrategy::class,
+        'default_strategy' => [
+            'keep_all_backups_for_days' => (int) env('BACKUP_KEEP_ALL_DAYS', 7),
+            'keep_daily_backups_for_days' => (int) env('BACKUP_RETENTION_DAYS', 30),
+            'keep_weekly_backups_for_weeks' => (int) env('BACKUP_KEEP_WEEKLY_WEEKS', 8),
+            'keep_monthly_backups_for_months' => (int) env('BACKUP_KEEP_MONTHLY_MONTHS', 4),
+            'keep_yearly_backups_for_years' => (int) env('BACKUP_KEEP_YEARLY_YEARS', 2),
+            'delete_oldest_backups_when_using_more_megabytes_than' => (int) env('BACKUP_DELETE_OLDEST_WHEN_MB', 10000),
+        ],
+        'tries' => 1,
+        'retry_delay' => 0,
+    ],
 ];

@@ -56,6 +56,26 @@ return [
             'report' => false,
         ],
 
+        'backup_local' => [
+            'driver' => 'local',
+            'root' => env('BACKUP_PATH', storage_path('app/backups')),
+            'visibility' => 'private',
+            'throw' => true,
+            'report' => false,
+        ],
+
+        'google' => [
+            'driver' => 'google',
+            'service_account' => env('GOOGLE_SERVICE_ACCOUNT_JSON', storage_path('app/private/google-drive/service-account.json')),
+            'client_id' => env('GOOGLE_CLIENT_ID'),
+            'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+            'refresh_token' => env('GOOGLE_REFRESH_TOKEN'),
+            'folder_id' => env('GOOGLE_DRIVE_FOLDER_ID', 'root'),
+            'visibility' => 'private',
+            'throw' => true,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

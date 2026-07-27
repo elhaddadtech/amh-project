@@ -27,6 +27,11 @@ class RestrictSuperAdminScope
             'api/super-admin/app-settings/terrain',
             'api/super-admin/centre-configuration',
             'api/super-admin/centre-assets',
+            'api/super-admin/backup-settings',
+            'api/super-admin/backup-settings/test-drive',
+            'api/super-admin/backup-settings/oauth/start',
+            'api/super-admin/backup-runs',
+            'api/super-admin/backup-runs/manual',
             'api/super-admin/ip-whitelist',
             'api/super-admin/ip-whitelist/discover',
             'api/super-admin/ip-whitelist/bulk-store',
@@ -34,6 +39,7 @@ class RestrictSuperAdminScope
         if (
             in_array($path, $allowed, true)
             || str_starts_with($path, 'api/super-admin/centre-assets/')
+            || str_starts_with($path, 'api/super-admin/backup-runs/')
             || str_starts_with($path, 'api/super-admin/ip-whitelist/')
         ) {
             return $next($request);

@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\AppTerrainSettingController;
 use App\Http\Controllers\Api\AdminInterventionReportCacheController;
 use App\Http\Controllers\Api\ChronoReferenceController;
 use App\Http\Controllers\Api\BroadcastMessageController;
+use App\Http\Controllers\Api\BackupAdminController;
 use App\Http\Controllers\Api\CentreAssetController;
 use App\Http\Controllers\Api\CentreConfigurationController;
 use App\Http\Controllers\Api\ChronotachygrapheController;
@@ -38,6 +39,7 @@ use Illuminate\Support\Facades\Route;
 Route::post('/login', [AuthController::class, 'login']);
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth:sanctum');
 Route::get('/user', [AuthController::class, 'user'])->middleware(['auth:sanctum', 'active.user', 'session.fresh', 'system.guard', 'super.scope']);
+Route::get('google-drive/oauth/callback', [BackupAdminController::class, 'oauthCallback']);
 Route::get('centre-assets/{assetKey}/file', [CentreAssetController::class, 'file']);
 Route::get('photos-vehicule/{photoVehicule}/fichier', [PhotoVehiculeController::class, 'show']);
 
@@ -165,6 +167,15 @@ Route::middleware(['auth:sanctum', 'active.user', 'session.fresh', 'system.guard
         Route::get('centre-assets', [CentreAssetController::class, 'index']);
         Route::post('centre-assets/{assetKey}', [CentreAssetController::class, 'update']);
         Route::get('centre-assets/{assetKey}/download', [CentreAssetController::class, 'download']);
+        Route::get('backup-settings', [BackupAdminController::class, 'show']);
+        Route::post('backup-settings', [BackupAdminController::class, 'update']);
+        Route::post('backup-settings/test-drive', [BackupAdminController::class, 'testDrive']);
+        Route::post('backup-settings/oauth/start', [BackupAdminController::class, 'oauthStart']);
+        Route::get('backup-runs', [BackupAdminController::class, 'runs']);
+        Route::post('backup-runs/manual', [BackupAdminController::class, 'runManual']);
+        Route::post('backup-runs/manual-local', [BackupAdminController::class, 'runManualLocal']);
+        Route::get('backup-runs/{backupRun}/download', [BackupAdminController::class, 'downloadRun']);
+        Route::delete('backup-runs/{backupRun}', [BackupAdminController::class, 'destroyRun']);
 
         Route::get('ip-whitelist', [IpWhitelistController::class, 'index']);
         Route::get('ip-whitelist/discover', [IpWhitelistController::class, 'discover']);

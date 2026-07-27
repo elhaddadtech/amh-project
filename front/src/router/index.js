@@ -145,6 +145,17 @@ const routes = [
         },
       },
       {
+        path: 'backup-admin',
+        name: 'backup-admin',
+        component: () => import('../pages/BackupAdminPage.vue'),
+        meta: {
+          keepAlive: true,
+          roles: ['super_admin'],
+          emails: ['a.elhaddad@uca.ac.ma'],
+          breadcrumb: [{ label: 'Backups systeme' }],
+        },
+      },
+      {
         path: 'license/admin',
         name: 'license-admin',
         component: () => import('../pages/LicenseAdminPage.vue'),
@@ -217,7 +228,7 @@ router.beforeEach(async (to) => {
       }
     }
     if (isSuperAdminOnlyUser(auth.user)) {
-      const allowed = ['/configuration-centre', '/license/admin', '/ip-whitelist', '/demand_hystorique']
+      const allowed = ['/configuration-centre', '/backup-admin', '/license/admin', '/ip-whitelist', '/demand_hystorique']
       if (!allowed.some((p) => to.path === p || to.path.startsWith(`${p}/`))) {
         return { path: '/configuration-centre' }
       }

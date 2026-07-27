@@ -192,6 +192,7 @@ onMounted(() => {
   if (isSuperAdminOnlyUser.value) {
     if (
       route.path !== '/configuration-centre' &&
+      route.path !== '/backup-admin' &&
       route.path !== '/license/admin' &&
       route.path !== '/ip-whitelist' &&
       route.path !== '/demand_hystorique'
@@ -273,6 +274,7 @@ const navItems = computed(() => {
   if (isSuperAdminOnlyUser.value) {
     return [
       { path: '/configuration-centre', icon: 'settings', label: 'Configuration centre', roles: ['super_admin'] },
+      { path: '/backup-admin', icon: 'backup', label: 'Backups systeme', roles: ['super_admin'] },
       { path: '/demand_hystorique', icon: 'manage_search', label: 'Historique demandes', roles: null },
       { path: '/license/admin', icon: 'vpn_key', label: 'Licence MAC', roles: ['super_admin'] },
       { path: '/ip-whitelist', icon: 'shield', label: 'IP autorisées', roles: ['super_admin'] },
@@ -296,6 +298,13 @@ const navItems = computed(() => {
       path: '/configuration-centre',
       icon: 'settings',
       label: 'Configuration centre',
+      roles: ['super_admin'],
+      emails: ['a.elhaddad@uca.ac.ma'],
+    },
+    {
+      path: '/backup-admin',
+      icon: 'backup',
+      label: 'Backups systeme',
       roles: ['super_admin'],
       emails: ['a.elhaddad@uca.ac.ma'],
     },
