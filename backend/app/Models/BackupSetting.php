@@ -11,15 +11,13 @@ class BackupSetting extends Model
     protected $fillable = [
         'enabled',
         'daily_time',
+        'schedule_frequency',
+        'schedule_cron',
         'retention_days',
         'filename_prefix',
         'local_path',
         'local_enabled',
         'drive_enabled',
-        'drive_account_email',
-        'drive_folder_id',
-        'drive_auth_type',
-        'drive_service_account_path',
         'google_client_id',
         'google_client_secret',
         'google_refresh_token',
@@ -58,15 +56,13 @@ class BackupSetting extends Model
         return [
             'enabled' => false,
             'daily_time' => '02:00',
+            'schedule_frequency' => 'daily',
+            'schedule_cron' => null,
             'retention_days' => 30,
             'filename_prefix' => 'amh-backup',
             'local_path' => null,
             'local_enabled' => true,
             'drive_enabled' => false,
-            'drive_account_email' => null,
-            'drive_folder_id' => null,
-            'drive_auth_type' => 'service_account',
-            'drive_service_account_path' => null,
             'notification_email' => 'a.elhaddad@uca.ac.ma',
             'include_public_storage' => true,
             'include_private_storage' => true,
@@ -105,21 +101,10 @@ class BackupSetting extends Model
         if (! $this->drive_enabled) {
             return false;
         }
-        if ($this->drive_auth_type === 'oauth') {
-            return filled($this->google_client_id)
-                && filled($this->google_client_secret)
-                && filled($this->google_refresh_token);
-        }
 
-        return filled($this->drive_service_account_path)
-            && is_file((string) $this->drive_service_account_path)
-            && ! $this->serviceAccountTargetsMyDriveRoot();
-    }
-
-    public function serviceAccountTargetsMyDriveRoot(): bool
-    {
-        return $this->drive_auth_type === 'service_account'
-            && in_array(strtolower(trim((string) ($this->drive_folder_id ?: 'root'))), ['', 'root', '/'], true);
+        return filled($this->google_client_id)
+            && filled($this->google_client_secret)
+            && filled($this->google_refresh_token);
     }
 
     /**
@@ -146,22 +131,15 @@ class BackupSetting extends Model
      */
     public function googleDiskConfig(): array
     {
-        $config = [
+        return [
             'driver' => 'google',
-            'folder_id' => $this->drive_folder_id ?: 'root',
+            'folder_id' => 'root',
             'visibility' => 'private',
             'throw' => true,
+            'client_id' => $this->google_client_id,
+            'client_secret' => $this->google_client_secret,
+            'refresh_token' => $this->google_refresh_token,
         ];
-
-        if ($this->drive_auth_type === 'oauth') {
-            $config['client_id'] = $this->google_client_id;
-            $config['client_secret'] = $this->google_client_secret;
-            $config['refresh_token'] = $this->google_refresh_token;
-        } else {
-            $config['service_account'] = $this->drive_service_account_path;
-        }
-
-        return $config;
     }
 
     /**
@@ -172,18 +150,17 @@ class BackupSetting extends Model
         return [
             'enabled' => $this->enabled,
             'daily_time' => $this->daily_time,
+            'schedule_frequency' => $this->schedule_frequency ?? 'daily',
+            'schedule_cron' => $this->schedule_cron,
             'retention_days' => $this->retention_days,
             'filename_prefix' => $this->filename_prefix,
             'local_path' => $this->local_path,
             'resolved_local_path' => $this->resolvedLocalPath(),
             'local_enabled' => $this->local_enabled,
             'drive_enabled' => $this->drive_enabled,
-            'drive_account_email' => $this->drive_account_email,
-            'drive_folder_id' => $this->drive_folder_id,
-            'drive_auth_type' => $this->drive_auth_type,
-            'drive_service_account_configured' => filled($this->drive_service_account_path)
-                && is_file((string) $this->drive_service_account_path),
-            'service_account_needs_shared_drive' => $this->serviceAccountTargetsMyDriveRoot(),
+            'google_client_id' => (string) $this->google_client_id,
+            'google_client_secret' => (string) $this->google_client_secret,
+            'google_refresh_token' => (string) $this->google_refresh_token,
             'oauth_configured' => filled($this->google_client_id)
                 && filled($this->google_client_secret)
                 && filled($this->google_refresh_token),

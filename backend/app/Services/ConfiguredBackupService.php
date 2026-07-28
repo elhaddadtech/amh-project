@@ -5,8 +5,10 @@ namespace App\Services;
 use App\Models\BackupRun;
 use App\Models\BackupSetting;
 use App\Models\User;
+use App\Mail\BackupComplete;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Throwable;
@@ -22,8 +24,16 @@ class ConfiguredBackupService
      */
     public function run(BackupSetting $setting, ?User $user = null, string $trigger = 'manual'): array
     {
-        $this->guardDriveConfiguration($setting);
         $this->applySettings($setting);
+
+        $targetDisks = $setting->targetDisks();
+        $driveWarning = null;
+        if ($setting->drive_enabled && ! $setting->hasDriveCredentials()) {
+            $targetDisks = array_filter($targetDisks, fn (string $d) => $d !== 'google');
+            config(['backup.backup.destination.disks' => array_values($targetDisks)]);
+            config(['backup.monitor_backups.0.disks' => array_values($targetDisks)]);
+            $driveWarning = 'Google Drive configuration incomplete.';
+        }
 
         $startedAt = now();
         $filename = $this->buildFilename($setting, $startedAt);
@@ -32,12 +42,13 @@ class ConfiguredBackupService
             'requested_by' => $user?->id,
             'trigger' => $trigger,
             'status' => 'running',
-            'target_disks' => $setting->targetDisks(),
+            'target_disks' => $targetDisks,
             'filename' => $filename,
             'started_at' => $startedAt,
             'metadata' => [
                 'engine' => 'spatie',
                 'local_path' => $setting->resolvedLocalPath(),
+                'drive_warning' => $driveWarning,
             ],
         ]);
 
@@ -54,24 +65,40 @@ class ConfiguredBackupService
             }
 
             $latest = $this->findLocalZip($setting->resolvedLocalPath(), $filename);
+            $uploadedPath = null;
+            $driveMessage = null;
+
+            if ($latest && $setting->drive_enabled && $setting->hasDriveCredentials()) {
+                try {
+                    $uploadedPath = $this->uploadFallbackToDrive($latest['path'], $latest['name']);
+                } catch (Throwable $driveException) {
+                    $driveMessage = 'Upload Drive: '.$driveException->getMessage();
+                }
+            }
+
             $this->markRunFinished(
                 $run,
                 'success',
-                'Backup termine avec Spatie.',
+                $driveMessage ? "Backup termine avec Spatie. {$driveMessage}" : 'Backup termine avec Spatie.',
                 $output,
                 [
                     'engine' => 'spatie',
                     'exit_code' => $exitCode,
                     'local_path' => $latest['path'] ?? null,
+                    'drive_path' => $uploadedPath,
+                    'drive_error' => $driveMessage,
                 ],
-                $latest['name'] ?? $filename,
+                $uploadedPath ?: ($latest['name'] ?? $filename),
                 $latest['size'] ?? null,
             );
         } catch (Throwable $spatieException) {
             $this->runWithFallback($run, $setting, $spatieException, $filename);
         }
 
-        return $run->fresh(['requester'])->toApiPayload();
+        $run->load('requester');
+        $this->sendNotification($setting, $run);
+
+        return $run->toApiPayload();
     }
 
     public function testDrive(BackupSetting $setting): void
@@ -122,14 +149,16 @@ class ConfiguredBackupService
             'backup.retention_days' => $setting->retention_days,
             'backup.auto_enabled' => $setting->enabled,
             'backup.auto_time' => $setting->daily_time ?: '02:00',
+            'backup.auto_frequency' => $setting->schedule_frequency ?? 'daily',
+            'backup.auto_cron' => $setting->schedule_cron,
             'backup.include_paths' => $includeMap,
             'backup.backup.name' => (string) config('app.name', 'AMH'),
             'backup.backup.source.files.include' => $includePaths,
             'backup.backup.destination.filename_prefix' => $this->cleanPrefix($setting).'-',
-            'backup.backup.destination.disks' => $setting->targetDisks(),
+            'backup.backup.destination.disks' => ['backup_local'],
             'backup.notifications.mail.to' => $setting->notification_email ?: 'a.elhaddad@uca.ac.ma',
             'backup.monitor_backups.0.name' => (string) config('app.name', 'AMH'),
-            'backup.monitor_backups.0.disks' => $setting->targetDisks(),
+            'backup.monitor_backups.0.disks' => ['backup_local'],
             'backup.cleanup.default_strategy.keep_daily_backups_for_days' => $setting->retention_days,
         ]);
 
@@ -162,9 +191,14 @@ class ConfiguredBackupService
             $zipName = basename($zipPath);
             $size = (int) ($result['zip_size'] ?? @filesize($zipPath) ?: 0);
             $uploadedPath = null;
+            $driveMessage = null;
 
             if ($setting->drive_enabled && $setting->hasDriveCredentials()) {
-                $uploadedPath = $this->uploadFallbackToDrive($zipPath, $zipName);
+                try {
+                    $uploadedPath = $this->uploadFallbackToDrive($zipPath, $zipName);
+                } catch (Throwable $driveException) {
+                    $driveMessage = 'Upload Drive: '.$driveException->getMessage();
+                }
             }
 
             if (! $setting->local_enabled && is_file($zipPath)) {
@@ -173,25 +207,25 @@ class ConfiguredBackupService
 
             $this->markRunFinished(
                 $run,
-                'success',
-                'Backup termine avec le moteur AMH apres echec Spatie.',
+                $driveMessage ? 'success' : 'success',
+                $driveMessage ? "Backup termine avec le moteur AMH. {$driveMessage}" : 'Backup termine avec le moteur AMH apres echec Spatie.',
                 "Erreur Spatie:\n".$spatieException->getMessage(),
                 [
                     'engine' => 'system-fallback',
                     'requested_filename' => $filename,
                     'spatie_error' => Str::limit($spatieException->getMessage(), 1500, '...'),
                     'drive_path' => $uploadedPath,
+                    'drive_error' => $driveMessage,
                     'manifest' => $result['manifest'] ?? null,
                 ],
                 $uploadedPath ?: $zipName,
                 $size,
             );
         } catch (Throwable $fallbackException) {
-            $message = $this->friendlyGoogleDriveMessage($fallbackException) ?: $fallbackException->getMessage();
             $this->markRunFinished(
                 $run,
                 'failed',
-                $message,
+                $fallbackException->getMessage(),
                 "Erreur Spatie:\n".$spatieException->getMessage()."\n\nErreur fallback:\n".$fallbackException->getMessage(),
                 [
                     'engine' => 'failed',
@@ -308,32 +342,17 @@ class ConfiguredBackupService
         return $latest;
     }
 
-    private function guardDriveConfiguration(BackupSetting $setting): void
+    private function sendNotification(BackupSetting $setting, BackupRun $run): void
     {
-        if (! $setting->local_enabled && ! $setting->drive_enabled) {
-            throw new \RuntimeException('Activez au moins la copie locale ou Google Drive.');
-        }
-        if ($setting->drive_enabled && $setting->serviceAccountTargetsMyDriveRoot()) {
-            throw new \RuntimeException(
-                "Google Drive service account ne peut pas ecrire dans My Drive/root car il n'a pas de quota. "
-                .'Mettez un ID de dossier appartenant a un Shared Drive ou utilisez OAuth.',
-            );
-        }
-        if ($setting->drive_enabled && ! $setting->hasDriveCredentials()) {
-            throw new \RuntimeException('Google Drive est active, mais la configuration Drive est incomplete.');
-        }
-    }
-
-    private function friendlyGoogleDriveMessage(Throwable $exception): ?string
-    {
-        $message = $exception->getMessage();
-        if (str_contains($message, 'Service Accounts do not have storage quota')
-            || str_contains($message, 'storageQuotaExceeded')
-        ) {
-            return "Google Drive refuse l'upload: un service account n'a pas de quota dans My Drive. "
-                .'Utilisez un dossier dans un Shared Drive avec le service account comme membre, ou passez en OAuth.';
+        $email = $setting->notification_email;
+        if (! $email) {
+            return;
         }
 
-        return null;
+        try {
+            Mail::to($email)->send(new BackupComplete($run));
+        } catch (Throwable) {
+            // notification email is best-effort only
+        }
     }
 }

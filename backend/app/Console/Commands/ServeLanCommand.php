@@ -12,7 +12,7 @@ class ServeLanCommand extends Command
                             {--tries=10 : Nombre de ports à essayer si le port est occupé}
                             {--no-reload : Ne pas recharger au changement du fichier .env}';
 
-    protected $description = 'Lance le serveur de développement sur l’IPv4 du réseau local (détectée automatiquement).';
+    protected $description = 'Lance le serveur de développement sur l\'IPv4 du réseau local (détectée automatiquement).';
 
     public function handle(): int
     {
@@ -45,10 +45,6 @@ class ServeLanCommand extends Command
         return (int) $this->call('serve', $params);
     }
 
-    /**
-     * Première IPv4 « utile » : plages privées RFC 1918 (via net_get_interfaces si dispo),
-     * sinon adresse locale utilisée pour joindre 8.8.8.8 (UDP, sans trafic réel).
-     */
     private function detectLanIpv4(): ?string
     {
         if (function_exists('net_get_interfaces')) {

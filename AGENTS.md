@@ -6,11 +6,17 @@ Two-package monorepo: `backend/` (Laravel 12 API) + `vue-login/` (Vue 3 + Quasar
 
 ### Backend (`backend/`)
 ```bash
-composer run-script dev          # dev server + queue + logs + vite (4 concurrent processes)
+composer run-script dev          # dev server + queue + scheduler + logs + vite (5 concurrent processes)
 composer run-script octane       # php artisan octane:start
 composer run-script octane:rr    # Octane with RoadRunner (default server)
 php artisan serve:lan            # dev server on 0.0.0.0 (custom command)
 php artisan test                 # PHPUnit (tests/Unit, tests/Feature)
+
+### Scripts (CMD windows séparés)
+```bash
+backend/scripts/start-server.bat    # lance php artisan serve:lan
+backend/scripts/start-workers.bat   # lance queue + scheduler + logs (concurrently)
+```
 php artisan migrate
 php artisan db:seed
 php artisan optimize:clear       # clear all caches

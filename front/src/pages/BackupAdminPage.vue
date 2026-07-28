@@ -18,60 +18,12 @@
     </q-banner>
 
     <q-banner
-      v-if="form.drive_enabled && form.drive_auth_type === 'service_account' && form.service_account_needs_shared_drive"
+      v-if="form.drive_enabled && !form.oauth_configured"
       rounded
       class="bg-orange-1 text-orange-10"
     >
-      Le JSON service account ne peut pas uploader dans My Drive/root. Renseignez l'ID d'un dossier dans un Shared Drive ou passez en OAuth.
+      Google Drive est active mais la configuration OAuth est incomplete. Renseignez les 3 champs ci-dessous.
     </q-banner>
-
-    <q-card
-      v-if="form.drive_enabled && form.drive_auth_type === 'service_account'"
-      flat
-      bordered
-      class="drive-help-card"
-    >
-      <q-card-section class="row items-start q-col-gutter-md">
-        <div class="col-12 col-md-7">
-          <div class="text-subtitle1 text-weight-bold">Erreur 403 storageQuotaExceeded : quoi faire ?</div>
-          <div class="text-body2 text-grey-7 q-mt-xs">
-            Un service account ne possede pas de quota Drive. Il doit ecrire dans un Drive partage, sinon Google refuse le fichier ZIP.
-          </div>
-          <ol class="drive-help-list">
-            <li>Dans Google Drive, creez ou ouvrez un <strong>Drive partage</strong>.</li>
-            <li>Ajoutez cet e-mail comme membre avec droit d'ecriture : <strong>{{ form.drive_account_email || 'client_email du JSON' }}</strong>.</li>
-            <li>Dans ce Drive partage, creez/ouvrez le dossier backups, copiez son ID depuis l'URL, puis collez-le dans <strong>ID dossier Google Drive</strong>.</li>
-            <li>Cliquez <strong>Enregistrer</strong>, puis <strong>Tester Google Drive</strong>.</li>
-          </ol>
-        </div>
-        <div class="col-12 col-md-5">
-          <div class="text-subtitle2 text-weight-bold">Solution plus simple</div>
-          <div class="text-body2 text-grey-7 q-mt-xs">
-            Choisissez <strong>OAuth refresh token</strong> pour uploader avec le quota du compte Drive utilisateur.
-          </div>
-          <div class="row q-gutter-sm q-mt-md">
-            <q-btn
-              outline
-              dense
-              color="primary"
-              icon="open_in_new"
-              label="Docs Shared Drive"
-              href="https://developers.google.com/workspace/drive/api/guides/about-shareddrives"
-              target="_blank"
-            />
-            <q-btn
-              outline
-              dense
-              color="primary"
-              icon="open_in_new"
-              label="Delegation OAuth"
-              href="http://support.google.com/a/answer/7281227"
-              target="_blank"
-            />
-          </div>
-        </div>
-      </q-card-section>
-    </q-card>
 
     <div class="row q-col-gutter-md">
       <div class="col-12 col-lg-8">
@@ -81,14 +33,33 @@
               <div class="text-h6">Configuration automatique</div>
               <div class="text-caption text-grey-6">Spatie Laravel Backup + upload Google Drive si configure.</div>
             </div>
-            <q-toggle v-model="form.enabled" label="Backup auto actif" color="primary" />
+            <div class="row items-center q-gutter-sm">
+              <q-chip v-if="nextBackupCountdown" outline icon="schedule" color="primary" text-color="primary" size="sm">
+                Prochain backup : {{ nextBackupCountdown }}
+              </q-chip>
+              <q-toggle v-model="form.enabled" label="Backup auto actif" color="primary" />
+            </div>
           </q-card-section>
           <q-separator />
           <q-card-section>
             <q-skeleton v-if="loading" type="rect" height="360px" />
             <div v-else class="row q-col-gutter-md">
               <div class="col-12 col-sm-4">
+                <q-select
+                  v-model="form.schedule_frequency"
+                  :options="frequencyOptions"
+                  emit-value
+                  map-options
+                  label="Frequence"
+                  outlined
+                  dense
+                />
+              </div>
+              <div class="col-12 col-sm-4" v-if="form.schedule_frequency === 'daily'">
                 <q-input v-model="form.daily_time" type="time" label="Heure quotidienne" outlined dense />
+              </div>
+              <div class="col-12 col-sm-4" v-if="form.schedule_frequency === 'cron'">
+                <q-input v-model="form.schedule_cron" label="Expression cron" placeholder="Ex: 0 */2 * * *" outlined dense />
               </div>
               <div class="col-12 col-sm-4">
                 <q-input v-model.number="form.retention_days" type="number" min="1" max="365" label="Retention locale (jours)" outlined dense />
@@ -129,6 +100,14 @@
               </div>
               <div class="col-12">
                 <div class="text-caption text-grey-6">Chemin resolu : {{ form.resolved_local_path || '-' }}</div>
+              </div>
+              <div class="col-12" v-if="form.target_labels?.length">
+                <div class="row q-gutter-xs items-center">
+                  <span class="text-caption text-grey-7">Destinations :</span>
+                  <q-chip v-for="label in form.target_labels" :key="label" dense outline size="sm" color="primary">
+                    {{ label }}
+                  </q-chip>
+                </div>
               </div>
             </div>
           </q-card-section>
@@ -175,79 +154,27 @@
       <q-separator />
       <q-card-section>
         <div class="row q-col-gutter-md">
-          <div class="col-12 col-md-4">
-            <q-select
-              v-model="form.drive_auth_type"
-              :options="driveAuthOptions"
-              emit-value
-              map-options
-              label="Type d'authentification"
-              outlined
-              dense
-            />
-          </div>
-          <div class="col-12 col-md-4">
-            <q-input v-model="form.drive_account_email" label="E-mail Drive / service account" outlined dense />
-          </div>
-          <div class="col-12 col-md-4">
-            <q-input v-model="form.drive_folder_id" label="ID dossier Google Drive" hint="root si vide" outlined dense />
-          </div>
-
-          <template v-if="form.drive_auth_type === 'service_account'">
-            <div class="col-12 col-md-8">
-              <q-file
-                v-model="serviceAccountFile"
-                label="JSON service account"
-                accept=".json,.txt,application/json,text/plain"
-                outlined
-                dense
-                clearable
-              >
-                <template #prepend>
-                  <q-icon name="upload_file" />
+            <div class="col-12 col-md-4">
+              <q-input v-model="form.google_client_id" label="Google client ID" outlined dense>
+                <template #append>
+                  <q-btn flat dense round icon="delete" color="negative" @click="confirmClearField('google_client_id')" />
                 </template>
-              </q-file>
-            </div>
-            <div class="col-12 col-md-4 flex items-center">
-              <q-chip :color="form.drive_service_account_configured ? 'positive' : 'grey-7'" text-color="white" icon="verified">
-                JSON {{ form.drive_service_account_configured ? 'enregistre' : 'non enregistre' }}
-              </q-chip>
-            </div>
-          </template>
-
-          <template v-else>
-            <div class="col-12">
-              <q-banner rounded class="bg-blue-1 text-blue-10">
-                Ajoutez cette URL dans Google Cloud Console &gt; OAuth Client &gt; Authorized redirect URIs :
-                <strong>{{ form.oauth_redirect_uri || '-' }}</strong>
-              </q-banner>
+              </q-input>
             </div>
             <div class="col-12 col-md-4">
-              <q-input v-model="form.google_client_id" label="Google client ID" outlined dense />
+              <q-input v-model="form.google_client_secret" label="Google client secret" type="password" outlined dense>
+                <template #append>
+                  <q-btn flat dense round icon="delete" color="negative" @click="confirmClearField('google_client_secret')" />
+                </template>
+              </q-input>
             </div>
             <div class="col-12 col-md-4">
-              <q-input v-model="form.google_client_secret" label="Google client secret" type="password" outlined dense />
+              <q-input v-model="form.google_refresh_token" label="Refresh token" type="password" outlined dense>
+                <template #append>
+                  <q-btn flat dense round icon="delete" color="negative" @click="confirmClearField('google_refresh_token')" />
+                </template>
+              </q-input>
             </div>
-            <div class="col-12 col-md-4">
-              <q-input v-model="form.google_refresh_token" label="Refresh token" type="password" outlined dense />
-            </div>
-            <div class="col-12">
-              <div class="row items-center q-gutter-sm">
-                <q-chip :color="form.oauth_configured ? 'positive' : 'grey-7'" text-color="white" icon="verified">
-                  OAuth {{ form.oauth_configured ? 'enregistre' : 'non enregistre' }}
-                </q-chip>
-                <q-btn
-                  color="primary"
-                  outline
-                  icon="vpn_key"
-                  label="Generer refresh token"
-                  :loading="startingOauth"
-                  @click="startOauth"
-                />
-              </div>
-            </div>
-          </template>
-
           <div class="col-12 col-md-6">
             <q-input v-model="form.notification_email" label="E-mail notifications backup" outlined dense />
           </div>
@@ -341,7 +268,7 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useQuasar } from 'quasar'
 import http, { getApiErrorMessage } from '../api/http'
 
@@ -352,33 +279,34 @@ const loadingRuns = ref(false)
 const runningManual = ref(false)
 const runningLocal = ref(false)
 const testingDrive = ref(false)
-const startingOauth = ref(false)
-const serviceAccountFile = ref(null)
 const runs = ref([])
 const runDialogOpen = ref(false)
 const selectedRun = ref(null)
+const nextBackupCountdown = ref('')
+let countdownTimer = null
 
-const driveAuthOptions = [
-  { label: 'Service account JSON', value: 'service_account' },
-  { label: 'OAuth refresh token', value: 'oauth' },
+const frequencyOptions = [
+  { label: 'Toutes les heures', value: 'hourly' },
+  { label: 'Toutes les 2 heures', value: 'every_2_hours' },
+  { label: 'Toutes les 3 heures', value: 'every_3_hours' },
+  { label: 'Toutes les 6 heures', value: 'every_6_hours' },
+  { label: 'Toutes les 12 heures', value: 'every_12_hours' },
+  { label: 'Tous les jours a', value: 'daily' },
+  { label: 'Expression cron', value: 'cron' },
 ]
 
 const defaults = {
   enabled: false,
   daily_time: '02:00',
+  schedule_frequency: 'daily',
+  schedule_cron: '',
   retention_days: 30,
   filename_prefix: 'amh-backup',
   local_path: '',
   resolved_local_path: '',
   local_enabled: true,
   drive_enabled: false,
-  drive_account_email: '',
-  drive_folder_id: '',
-  drive_auth_type: 'service_account',
-  drive_service_account_configured: false,
-  service_account_needs_shared_drive: true,
   oauth_configured: false,
-  oauth_redirect_uri: '',
   drive_ready: false,
   google_client_id: '',
   google_client_secret: '',
@@ -388,6 +316,8 @@ const defaults = {
   include_private_storage: true,
   include_public_symlink: false,
   target_disks: ['backup_local'],
+  target_labels: [],
+  next_backup_at: null,
 }
 
 const form = reactive({ ...defaults })
@@ -409,9 +339,7 @@ function applySetting(data) {
       form[key] = typeof defaults[key] === 'boolean' ? false : ''
     }
   }
-  form.google_client_id = ''
-  form.google_client_secret = ''
-  form.google_refresh_token = ''
+  startCountdown()
 }
 
 async function load() {
@@ -447,12 +375,11 @@ function buildPayload() {
   const payload = new FormData()
   for (const key of [
     'daily_time',
+    'schedule_frequency',
+    'schedule_cron',
     'retention_days',
     'filename_prefix',
     'local_path',
-    'drive_account_email',
-    'drive_folder_id',
-    'drive_auth_type',
     'google_client_id',
     'google_client_secret',
     'google_refresh_token',
@@ -470,9 +397,6 @@ function buildPayload() {
   ]) {
     appendBoolean(payload, key)
   }
-  if (serviceAccountFile.value) {
-    payload.append('service_account_json', serviceAccountFile.value)
-  }
 
   return payload
 }
@@ -483,7 +407,6 @@ async function save() {
     const { data } = await http.post('/super-admin/backup-settings', buildPayload())
     applySetting(data?.data)
     runs.value = Array.isArray(data?.runs) ? data.runs : runs.value
-    serviceAccountFile.value = null
     $q.notify({ type: 'positive', message: data?.message || 'Configuration backup enregistree.' })
     return true
   } catch (error) {
@@ -585,24 +508,25 @@ async function testDrive() {
   }
 }
 
-async function startOauth() {
-  startingOauth.value = true
+function confirmClearField(key) {
+  const labels = { google_client_id: 'Client ID', google_client_secret: 'Client secret', google_refresh_token: 'Refresh token' }
+  const label = labels[key] || key
+  $q.dialog({
+    title: `Effacer ${label} ?`,
+    message: `Voulez-vous effacer definitivement le champ « ${label} » ? Cette action est irreversible.`,
+    cancel: 'Annuler',
+    ok: 'Effacer',
+    persistent: true,
+  }).onOk(() => clearField(key))
+}
+
+async function clearField(key) {
   try {
-    const saved = await save()
-    if (!saved) return
-    const { data } = await http.post('/super-admin/backup-settings/oauth/start')
-    if (data?.authorization_url) {
-      window.open(data.authorization_url, '_blank', 'noopener,noreferrer')
-      $q.notify({
-        type: 'info',
-        message: 'Autorisation Google ouverte. Apres validation, revenez ici puis cliquez Recharger.',
-        timeout: 7000,
-      })
-    }
+    const { data } = await http.post('/super-admin/backup-settings/clear-key', { key })
+    form[key] = ''
+    $q.notify({ type: 'positive', message: data?.message || `Champ efface.` })
   } catch (error) {
-    $q.notify({ type: 'negative', message: getApiErrorMessage(error, 'Generation OAuth impossible.') })
-  } finally {
-    startingOauth.value = false
+    $q.notify({ type: 'negative', message: getApiErrorMessage(error, 'Impossible d effacer le champ.') })
   }
 }
 
@@ -635,8 +559,64 @@ function formatDate(value) {
   }).format(new Date(value))
 }
 
+function startCountdown() {
+  if (countdownTimer) clearInterval(countdownTimer)
+  if (!form.daily_time && form.schedule_frequency !== 'cron') {
+    nextBackupCountdown.value = ''
+    return
+  }
+  function calcTarget() {
+    const freq = form.schedule_frequency || 'daily'
+    if (freq === 'cron') {
+      nextBackupCountdown.value = 'Expression cron personnalisee'
+      return null
+    }
+    const intervals = { hourly: 1, every_2_hours: 2, every_3_hours: 3, every_6_hours: 6, every_12_hours: 12 }
+    if (intervals[freq]) {
+      const interval = intervals[freq]
+      const next = new Date()
+      next.setMinutes(0, 0, 0)
+      next.setHours(next.getHours() + interval)
+      while (next.getTime() <= Date.now()) {
+        next.setHours(next.getHours() + interval)
+      }
+      return next
+    }
+    const parts = form.daily_time.split(':')
+    const h = parseInt(parts[0], 10)
+    const m = parseInt(parts[1], 10)
+    const target = new Date()
+    target.setHours(h, m, 0, 0)
+    if (target.getTime() <= Date.now()) {
+      target.setDate(target.getDate() + 1)
+    }
+    return target
+  }
+  let target = calcTarget()
+  if (!target) return
+  function tick() {
+    const diff = target.getTime() - Date.now()
+    if (diff <= 0) {
+      target = calcTarget()
+      if (!target) return
+      tick()
+      return
+    }
+    const h = Math.floor(diff / 3600000)
+    const mn = Math.floor((diff % 3600000) / 60000)
+    const s = Math.floor((diff % 60000) / 1000)
+    nextBackupCountdown.value = `${h}h ${mn}m ${s}s`
+  }
+  tick()
+  countdownTimer = setInterval(tick, 1000)
+}
+
 onMounted(() => {
   load().catch(() => {})
+})
+
+onUnmounted(() => {
+  if (countdownTimer) clearInterval(countdownTimer)
 })
 </script>
 
@@ -654,18 +634,5 @@ onMounted(() => {
 
 .body--dark .backup-pre {
   background: rgba(15, 23, 42, 0.6);
-}
-
-.drive-help-card {
-  border-color: rgba(249, 115, 22, 0.55);
-}
-
-.drive-help-list {
-  margin: 10px 0 0;
-  padding-left: 20px;
-}
-
-.drive-help-list li + li {
-  margin-top: 6px;
 }
 </style>

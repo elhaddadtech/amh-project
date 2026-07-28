@@ -1,30 +1,63 @@
 <?php
 
-use App\Models\User;
 use App\Models\BackupSetting;
+use Cron\CronExpression;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Facades\Storage;
 
-$configuredBackupTime = (string) config('backup.auto_time', '02:00');
-try {
-    $configuredBackupTime = (string) (BackupSetting::query()->value('daily_time') ?: $configuredBackupTime);
-} catch (\Throwable) {
-    // Table backup_settings can be absent before the first migration.
-}
-
-Schedule::command('backup:configured --trigger=auto')
-    ->dailyAt($configuredBackupTime)
-    ->when(function () {
-        try {
-            return BackupSetting::current()->enabled;
-        } catch (\Throwable) {
-            return (bool) config('backup.auto_enabled', false);
-        }
-    })
-    ->withoutOverlapping()
+$event = Schedule::command('backup:configured --trigger=auto')
+    ->everyMinute()
+    ->withoutOverlapping(3600)
     ->appendOutputTo(storage_path('logs/backup.log'));
+
+$event->when(function () {
+    try {
+        $setting = BackupSetting::current();
+        if (! $setting->enabled) {
+            return false;
+        }
+
+        $frequency = $setting->schedule_frequency ?? 'daily';
+        $now = now();
+
+        if ($frequency === 'cron' && $setting->schedule_cron) {
+            return CronExpression::factory($setting->schedule_cron)->isDue($now->toDateTimeString());
+        }
+
+        $minute = (int) $now->format('i');
+        $hour = (int) $now->format('G');
+
+        if ($frequency === 'hourly') {
+            return $minute === 0;
+        }
+
+        if ($frequency === 'every_2_hours') {
+            return $minute === 0 && $hour % 2 === 0;
+        }
+
+        if ($frequency === 'every_3_hours') {
+            return $minute === 0 && $hour % 3 === 0;
+        }
+
+        if ($frequency === 'every_6_hours') {
+            return $minute === 0 && $hour % 6 === 0;
+        }
+
+        if ($frequency === 'every_12_hours') {
+            return $minute === 0 && $hour % 12 === 0;
+        }
+
+        $parts = explode(':', $setting->daily_time ?? '02:00');
+        $targetHour = (int) ($parts[0] ?? 2);
+        $targetMinute = (int) ($parts[1] ?? 0);
+
+        return $hour === $targetHour && $minute === $targetMinute;
+    } catch (\Throwable) {
+        return false;
+    }
+});
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());

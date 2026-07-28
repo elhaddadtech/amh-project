@@ -35,16 +35,6 @@ class GoogleDriveStorage
         $client->setApplicationName($config['app_name'] ?? config('app.name', 'AMH'));
         $client->setScopes(GoogleDriveService::DRIVE);
 
-        if (! empty($config['service_account'])) {
-            $credentialsPath = (string) $config['service_account'];
-            if (! file_exists($credentialsPath)) {
-                throw new \RuntimeException("Service account file not found: {$credentialsPath}");
-            }
-            $client->setAuthConfig($credentialsPath);
-
-            return $client;
-        }
-
         if (! empty($config['client_id']) && ! empty($config['client_secret']) && ! empty($config['refresh_token'])) {
             $client->setClientId((string) $config['client_id']);
             $client->setClientSecret((string) $config['client_secret']);

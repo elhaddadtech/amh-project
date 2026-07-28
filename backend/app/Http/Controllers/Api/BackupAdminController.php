@@ -7,14 +7,8 @@ use App\Models\BackupRun;
 use App\Models\BackupSetting;
 use App\Services\ConfiguredBackupService;
 use App\Services\SystemBackupService;
-use App\Models\User;
-use Google\Client as GoogleClient;
-use Google\Service\Drive as GoogleDriveService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Crypt;
-use Illuminate\Support\Facades\File;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
@@ -39,16 +33,14 @@ class BackupAdminController extends Controller
 
         $validated = $request->validate([
             'enabled' => ['sometimes', 'boolean'],
-            'daily_time' => ['required', 'date_format:H:i'],
+            'daily_time' => ['nullable', 'date_format:H:i'],
+            'schedule_frequency' => ['required', Rule::in(['daily', 'hourly', 'every_2_hours', 'every_3_hours', 'every_6_hours', 'every_12_hours', 'cron'])],
+            'schedule_cron' => ['nullable', 'string', 'max:100'],
             'retention_days' => ['required', 'integer', 'min:1', 'max:365'],
             'filename_prefix' => ['required', 'string', 'max:80', 'regex:/^[A-Za-z0-9._-]+$/'],
             'local_path' => ['nullable', 'string', 'max:500'],
             'local_enabled' => ['sometimes', 'boolean'],
             'drive_enabled' => ['sometimes', 'boolean'],
-            'drive_account_email' => ['nullable', 'email', 'max:255'],
-            'drive_folder_id' => ['nullable', 'string', 'max:255'],
-            'drive_auth_type' => ['required', Rule::in(['service_account', 'oauth'])],
-            'service_account_json' => ['nullable', 'file', 'mimes:json,txt', 'max:2048'],
             'google_client_id' => ['nullable', 'string', 'max:2000'],
             'google_client_secret' => ['nullable', 'string', 'max:2000'],
             'google_refresh_token' => ['nullable', 'string', 'max:2000'],
@@ -61,32 +53,19 @@ class BackupAdminController extends Controller
         $setting = BackupSetting::current();
         $payload = [
             'enabled' => $request->boolean('enabled'),
-            'daily_time' => $validated['daily_time'],
+            'daily_time' => $validated['daily_time'] ?? '02:00',
+            'schedule_frequency' => $validated['schedule_frequency'],
+            'schedule_cron' => $this->emptyToNull($validated['schedule_cron'] ?? null),
             'retention_days' => (int) $validated['retention_days'],
             'filename_prefix' => trim((string) $validated['filename_prefix']),
             'local_path' => $this->emptyToNull($validated['local_path'] ?? null),
             'local_enabled' => $request->boolean('local_enabled'),
             'drive_enabled' => $request->boolean('drive_enabled'),
-            'drive_account_email' => $this->emptyToNull($validated['drive_account_email'] ?? null),
-            'drive_folder_id' => $this->emptyToNull($validated['drive_folder_id'] ?? null),
-            'drive_auth_type' => $validated['drive_auth_type'],
             'notification_email' => $this->emptyToNull($validated['notification_email'] ?? null),
             'include_public_storage' => $request->boolean('include_public_storage'),
             'include_private_storage' => $request->boolean('include_private_storage'),
             'include_public_symlink' => $request->boolean('include_public_symlink'),
         ];
-
-        if ($request->hasFile('service_account_json')) {
-            $directory = storage_path('app/private/google-drive');
-            File::ensureDirectoryExists($directory);
-            $target = $directory.DIRECTORY_SEPARATOR.'service-account.json';
-            $request->file('service_account_json')->move($directory, 'service-account.json');
-            $payload['drive_service_account_path'] = $target;
-            $clientEmail = $this->serviceAccountEmailFromJson($target);
-            if ($clientEmail && empty($payload['drive_account_email'])) {
-                $payload['drive_account_email'] = $clientEmail;
-            }
-        }
 
         foreach (['google_client_id', 'google_client_secret', 'google_refresh_token'] as $key) {
             if ($request->filled($key)) {
@@ -100,6 +79,26 @@ class BackupAdminController extends Controller
 
         return response()->json([
             'message' => 'Configuration backup enregistree.',
+            'data' => $this->settingPayload($request, $setting->fresh()),
+            'runs' => $this->latestRuns(),
+        ]);
+    }
+
+    public function clearKey(Request $request): JsonResponse
+    {
+        $this->authorizeOwner($request);
+
+        $field = trim((string) $request->input('key'));
+        $allowed = ['google_client_id', 'google_client_secret', 'google_refresh_token'];
+        if (! in_array($field, $allowed, true)) {
+            return response()->json(['message' => 'Champ non autorise.'], 422);
+        }
+
+        $setting = BackupSetting::current();
+        $setting->forceFill([$field => null])->save();
+
+        return response()->json([
+            'message' => 'Champ efface.',
             'data' => $this->settingPayload($request, $setting->fresh()),
             'runs' => $this->latestRuns(),
         ]);
@@ -171,6 +170,7 @@ class BackupAdminController extends Controller
         $this->authorizeOwner($request);
 
         $setting = BackupSetting::current()->fresh();
+        app(ConfiguredBackupService::class)->applySettings($setting);
         $destination = $setting->local_enabled
             ? $setting->resolvedLocalPath()
             : storage_path('app/backup-temp/configured-backups');
@@ -226,91 +226,6 @@ class BackupAdminController extends Controller
         return response()->json(['message' => 'Connexion Google Drive validee.']);
     }
 
-    public function oauthStart(Request $request): JsonResponse
-    {
-        $this->authorizeOwner($request);
-
-        $setting = BackupSetting::current()->fresh();
-        if (! filled($setting->google_client_id) || ! filled($setting->google_client_secret)) {
-            return response()->json([
-                'message' => 'Renseignez et enregistrez Google client ID et Google client secret avant de generer le refresh token.',
-            ], 422);
-        }
-
-        $redirectUri = $this->oauthRedirectUri($request);
-        $state = Crypt::encryptString(json_encode([
-            'user_id' => $request->user()->id,
-            'email' => $request->user()->email,
-            'expires_at' => now()->addMinutes(15)->timestamp,
-            'nonce' => Str::random(32),
-        ], JSON_THROW_ON_ERROR));
-
-        $client = $this->oauthClient($setting, $redirectUri);
-        $client->setState($state);
-
-        return response()->json([
-            'authorization_url' => $client->createAuthUrl(),
-            'redirect_uri' => $redirectUri,
-        ]);
-    }
-
-    public function oauthCallback(Request $request)
-    {
-        $error = $request->query('error');
-        if ($error) {
-            return $this->oauthHtml("Autorisation Google annulee ou refusee : {$error}", false);
-        }
-
-        $code = trim((string) $request->query('code'));
-        $state = trim((string) $request->query('state'));
-        if ($code === '' || $state === '') {
-            return $this->oauthHtml('Code OAuth ou state manquant.', false);
-        }
-
-        try {
-            $payload = json_decode(Crypt::decryptString($state), true, 512, JSON_THROW_ON_ERROR);
-        } catch (Throwable) {
-            return $this->oauthHtml('Lien OAuth invalide ou expire.', false);
-        }
-
-        if ((int) ($payload['expires_at'] ?? 0) < now()->timestamp) {
-            return $this->oauthHtml('Lien OAuth expire. Relancez depuis la page Backups.', false);
-        }
-
-        $user = User::query()->find((int) ($payload['user_id'] ?? 0));
-        if (! $user || (string) $user->role !== 'super_admin' || strcasecmp((string) $user->email, self::OWNER_EMAIL) !== 0) {
-            return $this->oauthHtml('Compte non autorise pour enregistrer le token Drive.', false);
-        }
-
-        $setting = BackupSetting::current()->fresh();
-        try {
-            $client = $this->oauthClient($setting, $this->oauthRedirectUri($request));
-            $token = $client->fetchAccessTokenWithAuthCode($code);
-        } catch (Throwable $e) {
-            return $this->oauthHtml('Echec echange OAuth : '.$e->getMessage(), false);
-        }
-
-        if (! empty($token['error'])) {
-            return $this->oauthHtml('Echec OAuth : '.($token['error_description'] ?? $token['error']), false);
-        }
-
-        $refreshToken = (string) ($token['refresh_token'] ?? '');
-        if ($refreshToken === '') {
-            return $this->oauthHtml(
-                "Google n'a pas renvoye de refresh token. Supprimez l'acces deja accorde dans le compte Google, puis relancez avec consentement.",
-                false,
-            );
-        }
-
-        $setting->forceFill([
-            'drive_auth_type' => 'oauth',
-            'google_refresh_token' => $refreshToken,
-            'drive_enabled' => true,
-        ])->save();
-
-        return $this->oauthHtml('Refresh token Google Drive enregistre. Vous pouvez fermer cette fenetre et cliquer Recharger.', true);
-    }
-
     /**
      * @return list<array<string, mixed>>
      */
@@ -333,58 +248,92 @@ class BackupAdminController extends Controller
     private function settingPayload(Request $request, ?BackupSetting $setting = null): array
     {
         $payload = ($setting ?: BackupSetting::current()->fresh())->toApiPayload();
-        $payload['oauth_redirect_uri'] = $this->oauthRedirectUri($request);
+        $payload['next_backup_at'] = $this->nextBackupAt(
+            $payload['daily_time'] ?? '02:00',
+            $payload['schedule_frequency'] ?? 'daily',
+            $payload['schedule_cron'] ?? null,
+        );
+        $payload['target_labels'] = $this->targetLabels($payload);
 
         return $payload;
     }
 
-    private function oauthRedirectUri(Request $request): string
+    private function nextBackupAt(string $dailyTime, string $frequency = 'daily', ?string $cron = null): ?string
     {
-        return rtrim($request->getSchemeAndHttpHost(), '/').'/api/google-drive/oauth/callback';
+        if ($frequency === 'cron' && $cron) {
+            try {
+                $next = \Cron\CronExpression::factory($cron)->getNextRunDate();
+                return $next->format('c');
+            } catch (\Throwable) {
+                return null;
+            }
+        }
+
+        $parts = explode(':', $dailyTime);
+        if (count($parts) !== 2) {
+            return null;
+        }
+
+        $hour = (int) $parts[0];
+        $minute = (int) $parts[1];
+
+        if ($frequency === 'daily') {
+            $today = now()->setTime($hour, $minute, 0);
+            if ($today->isPast()) {
+                $today->addDay();
+            }
+            return $today->toIso8601String();
+        }
+
+        $intervals = [
+            'hourly' => 1,
+            'every_2_hours' => 2,
+            'every_3_hours' => 3,
+            'every_6_hours' => 6,
+            'every_12_hours' => 12,
+        ];
+
+        if (isset($intervals[$frequency])) {
+            $interval = $intervals[$frequency];
+            $next = now()->startOfHour()->addHours($interval);
+            while ($next->isPast()) {
+                $next->addHours($interval);
+            }
+            return $next->toIso8601String();
+        }
+
+        return null;
     }
 
-    private function oauthClient(BackupSetting $setting, string $redirectUri): GoogleClient
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return list<string>
+     */
+    private function targetLabels(array $payload): array
     {
-        $client = new GoogleClient();
-        $client->setApplicationName(config('app.name', 'AMH'));
-        $client->setClientId((string) $setting->google_client_id);
-        $client->setClientSecret((string) $setting->google_client_secret);
-        $client->setRedirectUri($redirectUri);
-        $client->setScopes([GoogleDriveService::DRIVE]);
-        $client->setAccessType('offline');
-        $client->setPrompt('consent');
-        $client->setIncludeGrantedScopes(true);
+        $labels = [];
 
-        return $client;
-    }
+        $freqLabels = [
+            'daily' => 'Tous les jours',
+            'hourly' => 'Toutes les heures',
+            'every_2_hours' => 'Toutes les 2h',
+            'every_3_hours' => 'Toutes les 3h',
+            'every_6_hours' => 'Toutes les 6h',
+            'every_12_hours' => 'Toutes les 12h',
+            'cron' => 'Cron: '.($payload['schedule_cron'] ?? '?'),
+        ];
+        $freq = $payload['schedule_frequency'] ?? 'daily';
+        $labels[] = 'Planification: '.($freqLabels[$freq] ?? $freq);
 
-    private function oauthHtml(string $message, bool $success)
-    {
-        $title = $success ? 'OAuth Drive OK' : 'OAuth Drive erreur';
-        $color = $success ? '#15803d' : '#b91c1c';
-        $safeMessage = e($message);
+        if ($payload['local_enabled'] ?? false) {
+            $labels[] = 'Local ('.($payload['resolved_local_path'] ?? 'defaut').')';
+        }
+        if ($payload['drive_enabled'] ?? false) {
+            $driveStatus = ($payload['drive_ready'] ?? false) ? 'ok' : 'non configure';
+            $labels[] = "Google Drive ({$driveStatus})";
+        }
 
-        return response(<<<HTML
-<!doctype html>
-<html lang="fr">
-<head>
-  <meta charset="utf-8">
-  <title>{$title}</title>
-  <style>
-    body { font-family: Arial, sans-serif; padding: 32px; background: #f8fafc; color: #0f172a; }
-    .box { max-width: 720px; margin: 0 auto; background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 24px; }
-    h1 { color: {$color}; margin-top: 0; }
-  </style>
-</head>
-<body>
-  <div class="box">
-    <h1>{$title}</h1>
-    <p>{$safeMessage}</p>
-    <p>Retournez dans AMH Controle, page Backups systeme.</p>
-  </div>
-</body>
-</html>
-HTML)->header('Content-Type', 'text/html; charset=UTF-8');
+        return $labels ?: ['Aucune destination'];
     }
 
     private function authorizeOwner(Request $request): void
@@ -403,19 +352,6 @@ HTML)->header('Content-Type', 'text/html; charset=UTF-8');
         $value = trim((string) ($value ?? ''));
 
         return $value === '' ? null : $value;
-    }
-
-    private function serviceAccountEmailFromJson(string $path): ?string
-    {
-        try {
-            $data = json_decode(File::get($path), true, 512, JSON_THROW_ON_ERROR);
-        } catch (Throwable) {
-            return null;
-        }
-
-        $email = trim((string) ($data['client_email'] ?? ''));
-
-        return filter_var($email, FILTER_VALIDATE_EMAIL) ? $email : null;
     }
 
     private function resolveBackupFilePath(BackupRun $run): ?string

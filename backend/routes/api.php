@@ -39,7 +39,6 @@ use Illuminate\Support\Facades\Route;
 Route::post('/login', [AuthController::class, 'login']);
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth:sanctum');
 Route::get('/user', [AuthController::class, 'user'])->middleware(['auth:sanctum', 'active.user', 'session.fresh', 'system.guard', 'super.scope']);
-Route::get('google-drive/oauth/callback', [BackupAdminController::class, 'oauthCallback']);
 Route::get('centre-assets/{assetKey}/file', [CentreAssetController::class, 'file']);
 Route::get('photos-vehicule/{photoVehicule}/fichier', [PhotoVehiculeController::class, 'show']);
 
@@ -170,7 +169,7 @@ Route::middleware(['auth:sanctum', 'active.user', 'session.fresh', 'system.guard
         Route::get('backup-settings', [BackupAdminController::class, 'show']);
         Route::post('backup-settings', [BackupAdminController::class, 'update']);
         Route::post('backup-settings/test-drive', [BackupAdminController::class, 'testDrive']);
-        Route::post('backup-settings/oauth/start', [BackupAdminController::class, 'oauthStart']);
+        Route::post('backup-settings/clear-key', [BackupAdminController::class, 'clearKey']);
         Route::get('backup-runs', [BackupAdminController::class, 'runs']);
         Route::post('backup-runs/manual', [BackupAdminController::class, 'runManual']);
         Route::post('backup-runs/manual-local', [BackupAdminController::class, 'runManualLocal']);
