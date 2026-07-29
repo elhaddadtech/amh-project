@@ -116,6 +116,7 @@ Route::middleware(['auth:sanctum', 'active.user', 'session.fresh', 'system.guard
     Route::post('demandes/{demande}/valider', [DemandeController::class, 'valider']);
     Route::post('demandes/{demande}/rejeter', [DemandeController::class, 'rejeter']);
     Route::post('demandes/{demande}/signature-client/reset', [DemandeController::class, 'resetClientSignature']);
+    Route::post('demandes/{demande}/signature-client/reset-signature-only', [DemandeController::class, 'resetClientSignatureOnly']);
     Route::post('demandes/{demande}/signature-client', [DemandeController::class, 'storeClientSignature']);
     Route::post('demandes/{demande}/reaffecter', [DemandeController::class, 'reaffecter']);
     Route::post('demandes/{demande}/decliner-affectation', [DemandeController::class, 'declinerAffectationTechnicien']);

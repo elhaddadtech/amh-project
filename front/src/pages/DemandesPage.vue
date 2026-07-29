@@ -503,7 +503,7 @@
                   </q-item-section>
                 </q-item>
                 <q-item
-                  v-if="authStore.hasRole(['admin', 'dv']) && props.row.statut !== 'annulee'"
+                  v-if="authStore.hasRole(['admin', 'dv']) && props.row.statut !== 'annulee' && props.row.can_resend_signature"
                   clickable
                   v-close-popup
                   @click="confirmResetSignature(props.row)"
@@ -511,7 +511,7 @@
                   <q-item-section avatar><q-icon name="assignment_return" size="sm" /></q-item-section>
                   <q-item-section>
                     <q-item-label>Renvoyer pour signature</q-item-label>
-                    <q-item-label caption>Réinitialiser la signature client</q-item-label>
+                    <q-item-label caption>Signature manquante — la décision est conservée</q-item-label>
                   </q-item-section>
                 </q-item>
                 <q-separator v-if="isAdminRole" />
@@ -1011,13 +1011,13 @@ function confirmResetSignature(row) {
     : `#${row.id}`
   $q.dialog({
     title: 'Renvoyer pour signature client ?',
-    message: `La demande ${label} sera renvoyée au compte signature pour que le client signe.`,
+    message: `La demande ${label} sera renvoyée au compte signature. La décision (acceptation/refus) est conservée, le client n'aura qu'à signer.`,
     cancel: { label: 'Annuler', flat: true, color: 'primary' },
     ok: { label: 'Renvoyer', color: 'primary', flat: true },
     persistent: true,
   }).onOk(async () => {
     try {
-      await http.post(`/demandes/${row.id}/signature-client/reset`)
+      await http.post(`/demandes/${row.id}/signature-client/reset-signature-only`)
       $q.notify({ type: 'positive', message: 'Demande renvoyée pour signature client.' })
       invalidateTabViewCache()
       await refresh()

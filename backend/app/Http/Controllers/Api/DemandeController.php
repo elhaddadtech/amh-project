@@ -763,6 +763,63 @@ class DemandeController extends Controller
         ]);
     }
 
+    public function resetClientSignatureOnly(Request $request, Demande $demande): JsonResponse
+    {
+        $this->authorize('resetClientSignatureOnly', $demande);
+
+        $actorId = (int) $request->user()->id;
+
+        $signaturePaths = Validation::query()
+            ->where('demande_id', $demande->id)
+            ->where('type_validation', 'client')
+            ->pluck('signature_path')
+            ->filter()
+            ->map(fn ($p) => ltrim((string) $p, '/'))
+            ->values()
+            ->all();
+
+        DB::transaction(function () use ($demande, $actorId): void {
+            Validation::query()
+                ->where('demande_id', $demande->id)
+                ->where('type_validation', 'client')
+                ->delete();
+
+            $meta = is_array($demande->wizard_metadata) ? $demande->wizard_metadata : [];
+
+            $meta['client_signature_data'] = null;
+            $meta['client_signature_status'] = 'a_signer';
+            $meta['client_signature_signed_at'] = null;
+            $meta['client_signature_preview_url'] = '';
+
+            $demande->wizard_metadata = $meta;
+            $demande->date_acceptation_client = null;
+
+            $this->recordHistorique(
+                $demande,
+                (string) $demande->statut,
+                (string) $demande->statut,
+                $actorId,
+                'Renvoyé pour signature client (décision conservée). Signature manquante / fichier absent.',
+            );
+
+            $demande->save();
+        });
+
+        $demande->refresh();
+
+        foreach ($signaturePaths as $rel) {
+            if ($rel !== '') {
+                Storage::disk('public')->delete($rel);
+            }
+        }
+
+        return response()->json([
+            'message' => 'Demande renvoyée pour signature. La décision (acceptation/refus) est conservée.',
+            'signature_status' => 'a_signer',
+            'statut' => $demande->statut,
+        ]);
+    }
+
     /**
      * Enregistre le choix + signature client depuis le wizard ADV/admin (session courante).
      * Remplace l’ancien flux fragile (re-login signature@amh.ma / password côté frontend).

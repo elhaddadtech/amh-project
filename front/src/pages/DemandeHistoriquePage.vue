@@ -80,6 +80,40 @@
       </q-card-section>
     </q-card>
 
+    <q-card v-if="demande && photosDocuments.length" flat bordered class="q-mb-md">
+      <q-card-section>
+        <div class="text-subtitle1 text-weight-medium">Photos et documents</div>
+        <div class="text-caption text-grey-6">{{ photosDocuments.length }} fichier(s)</div>
+      </q-card-section>
+      <q-separator />
+      <q-card-section>
+        <div class="history-photos-grid">
+          <a
+            v-for="ph in photosDocuments"
+            :key="ph.id"
+            :href="ph.url"
+            target="_blank"
+            class="history-photo-card"
+          >
+            <q-img
+              v-if="photoBlobUrls[ph.id]"
+              :src="photoBlobUrls[ph.id]"
+              :alt="ph.description || ph.type_document || ph.type_photo || 'Photo'"
+              fit="cover"
+              class="history-photo-img"
+            />
+            <div v-else class="history-photo-placeholder column flex-center">
+              <q-icon name="image" size="32px" />
+              <div class="text-caption q-mt-xs">Chargement...</div>
+            </div>
+            <div class="history-photo-label">
+              {{ ph.description || ph.type_document || ph.type_photo || 'Fichier' }}
+            </div>
+          </a>
+        </div>
+      </q-card-section>
+    </q-card>
+
     <div v-if="demande" class="row q-col-gutter-md">
       <div class="col-12 col-lg-5">
         <q-card flat bordered class="history-panel">
@@ -161,32 +195,37 @@
           </q-card-section>
           <q-separator />
 
-          <q-list bordered separator>
-            <q-expansion-item
-              v-for="iv in interventions"
-              :key="iv.id"
-              expand-separator
-              default-opened
-              :icon="interventionIcon(iv)"
-              :label="interventionTitle(iv)"
-              :caption="interventionCaption(iv)"
-            >
-              <div class="q-pa-md">
-                <div class="history-grid history-grid--compact">
-                  <section v-for="section in interventionSections(iv)" :key="section.title" class="history-section">
-                    <div class="history-section__title">{{ section.title }}</div>
-                    <div v-if="section.rows.length">
-                      <div class="history-kv" v-for="row in section.rows" :key="row.label">
-                        <span>{{ row.label }}</span>
-                        <strong>{{ valueOrDash(row.value) }}</strong>
+          <template v-for="(group, roleKey) in groupedInterventions" :key="roleKey">
+            <q-card-section class="bg-grey-2">
+              <div class="text-weight-medium text-grey-8">{{ roleLabel(roleKey) }}</div>
+            </q-card-section>
+            <q-list bordered separator>
+              <q-expansion-item
+                v-for="iv in group"
+                :key="iv.id"
+                expand-separator
+                default-opened
+                :icon="interventionIcon(iv)"
+                :label="interventionTitle(iv)"
+                :caption="interventionCaption(iv)"
+              >
+                <div class="q-pa-md">
+                  <div class="history-grid history-grid--compact">
+                    <section v-for="section in interventionSections(iv)" :key="section.title" class="history-section">
+                      <div class="history-section__title">{{ section.title }}</div>
+                      <div v-if="section.rows.length">
+                        <div class="history-kv" v-for="row in section.rows" :key="row.label">
+                          <span>{{ row.label }}</span>
+                          <strong>{{ valueOrDash(row.value) }}</strong>
+                        </div>
                       </div>
-                    </div>
-                    <div v-else class="text-caption text-grey-6">Aucune donnee.</div>
-                  </section>
+                      <div v-else class="text-caption text-grey-6">Aucune donnee.</div>
+                    </section>
+                  </div>
                 </div>
-              </div>
-            </q-expansion-item>
-          </q-list>
+              </q-expansion-item>
+            </q-list>
+          </template>
         </q-card>
 
         <q-card flat bordered class="history-panel">
@@ -203,7 +242,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, onBeforeUnmount, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import http, { getApiErrorMessage } from '../api/http'
 import { useAuthStore } from '../stores/auth'
@@ -235,9 +274,83 @@ const historiqueItems = computed(() =>
     context_label: entry.context_label || extractContextLabel(entry.commentaire),
   })),
 )
-const interventions = computed(() =>
-  [...(demande.value?.interventions || [])].sort((a, b) => Number(a.phase || 0) - Number(b.phase || 0) || Number(a.id || 0) - Number(b.id || 0)),
-)
+const interventions = computed(() => {
+  const all = [...(demande.value?.interventions || [])]
+    .sort((a, b) => Number(a.phase || 0) - Number(b.phase || 0) || Number(a.id || 0) - Number(b.id || 0))
+  return all.filter((iv) => hasInterventionData(iv))
+})
+
+const photosDocuments = computed(() => {
+  const docs = demande.value?.photos_documents || []
+  const vehiclePhotos = (demande.value?.interventions || [])
+    .flatMap((iv) => iv.photos_vehicule || [])
+  return [...docs, ...vehiclePhotos]
+})
+
+const groupedInterventions = computed(() => {
+  const groups = {}
+  for (const iv of interventions.value) {
+    const role = iv.technicien?.role || 'technicien'
+    if (!groups[role]) groups[role] = []
+    groups[role].push(iv)
+  }
+  return groups
+})
+
+const photoBlobUrls = ref({})
+let photoBlobGen = 0
+
+function revokePhotoBlobs() {
+  Object.values(photoBlobUrls.value).forEach((url) => {
+    if (typeof url === 'string' && url.startsWith('blob:')) {
+      URL.revokeObjectURL(url)
+    }
+  })
+  photoBlobUrls.value = {}
+}
+
+async function loadPhotoBlobs() {
+  const all = photosDocuments.value
+  if (!all.length) return
+  const gen = ++photoBlobGen
+  revokePhotoBlobs()
+  const map = {}
+  await Promise.all(
+    all.map(async (ph) => {
+      try {
+        const endpoint = ph.type_photo
+          ? `/photos-vehicule/${ph.id}/fichier`
+          : `/photos-documents/${ph.id}/fichier`
+        const { data } = await http.get(endpoint, {
+          responseType: 'blob',
+          skipLoadingBar: true,
+          headers: { Accept: '*/*' },
+        })
+        if (gen !== photoBlobGen) return
+        const mime = String(data?.type || '').toLowerCase()
+        if (!mime.startsWith('image/')) return
+        map[ph.id] = URL.createObjectURL(data)
+      } catch {
+        // fichier inaccessible
+      }
+    }),
+  )
+  if (gen === photoBlobGen) {
+    photoBlobUrls.value = map
+  }
+}
+
+watch(demande, () => {
+  if (demande.value) {
+    loadPhotoBlobs()
+  } else {
+    revokePhotoBlobs()
+  }
+})
+
+onBeforeUnmount(() => {
+  revokePhotoBlobs()
+})
 const demandeJson = computed(() => JSON.stringify(demande.value || {}, null, 2))
 
 const summarySections = computed(() => {
@@ -489,6 +602,33 @@ function historyColor(entry) {
   return 'primary'
 }
 
+function hasInterventionData(iv) {
+  if (!iv || typeof iv !== 'object') return false
+  if (iv.conditions_prealable && typeof iv.conditions_prealable === 'object' && Object.keys(iv.conditions_prealable).length) return true
+  if (iv.plombages_controle && typeof iv.plombages_controle === 'object' && Object.keys(iv.plombages_controle).length) return true
+  if (iv.controle_disque && typeof iv.controle_disque === 'object' && Object.keys(iv.controle_disque).length) return true
+  if (iv.essais_metrologique && typeof iv.essais_metrologique === 'object' && Object.keys(iv.essais_metrologique).length) return true
+  if (iv.test_1000m && typeof iv.test_1000m === 'object' && Object.keys(iv.test_1000m).length) return true
+  if (Array.isArray(iv.reponses_questions) && iv.reponses_questions.length) return true
+  if (iv.observations_generales && String(iv.observations_generales).trim()) return true
+  if (iv.lieu_controle && String(iv.lieu_controle).trim()) return true
+  if (iv.temperature_controle !== null && iv.temperature_controle !== undefined && iv.temperature_controle !== '') return true
+  return false
+}
+
+const roleLabels = {
+  installateur: 'Installateur',
+  verificateur: 'Vérificateur',
+  rts: 'RTC',
+  sous_rts: 'S-RTC',
+  admin: 'Administrateur',
+  dv: 'ADV',
+}
+
+function roleLabel(role) {
+  return roleLabels[role] || role || 'Technicien'
+}
+
 function interventionIcon(iv) {
   const t = String(iv.type_intervention || '').toLowerCase()
   if (t === 'installation') return 'build'
@@ -497,7 +637,8 @@ function interventionIcon(iv) {
 }
 
 function interventionTitle(iv) {
-  return `Intervention #${iv.id} · ${String(iv.type_intervention || '').toUpperCase()} · phase ${iv.phase ?? '—'}`
+  const role = iv.technicien?.role_label || iv.technicien?.role || ''
+  return `Intervention #${iv.id} · ${String(iv.type_intervention || '').toUpperCase()} · phase ${iv.phase ?? '—'}${role ? ` · ${role}` : ''}`
 }
 
 function interventionCaption(iv) {
@@ -506,7 +647,7 @@ function interventionCaption(iv) {
 
 function interventionSections(iv) {
   const em = iv.essais_metrologique || {}
-  return [
+  const sections = [
     {
       title: 'General',
       rows: [
@@ -516,7 +657,7 @@ function interventionSections(iv) {
         row('Temperature', iv.temperature_controle),
         row('Lieu controle', iv.lieu_controle),
         row('Observations', iv.observations_generales),
-      ],
+      ].filter((r) => r.value !== null && r.value !== undefined && r.value !== ''),
     },
     {
       title: 'Essais metrologiques',
@@ -532,7 +673,7 @@ function interventionSections(iv) {
         row('W cor', em.w_cor),
         row('K ins', em.k_ins),
         row('K cor', em.k_cor),
-      ],
+      ].filter((r) => r.value !== null && r.value !== undefined && r.value !== ''),
     },
     {
       title: 'Controle disque',
@@ -551,6 +692,7 @@ function interventionSections(iv) {
       rows: objectRows(iv.test_1000m),
     },
   ]
+  return sections.filter((s) => s.rows.length)
 }
 </script>
 
@@ -708,6 +850,52 @@ function interventionSections(iv) {
   overflow: auto;
 }
 
+.history-photos-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 12px;
+}
+
+.history-photo-card {
+  display: block;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  border-radius: 8px;
+  overflow: hidden;
+  text-decoration: none;
+  transition: box-shadow 0.15s;
+}
+
+.history-photo-card:hover {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+.history-photo-img {
+  height: 120px;
+  width: 100%;
+}
+
+.history-photo-error {
+  height: 120px;
+  background: #f1f5f9;
+  color: #94a3b8;
+}
+
+.history-photo-placeholder {
+  height: 120px;
+  background: #f1f5f9;
+  color: #94a3b8;
+}
+
+.history-photo-label {
+  padding: 6px 8px;
+  font-size: 12px;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: #fff;
+}
+
 @media (max-width: 700px) {
   .history-change-values {
     grid-template-columns: 1fr;
@@ -767,5 +955,24 @@ body.body--dark .history-json {
   background: #0f172a;
   border-color: #334155;
   color: #e2e8f0;
+}
+
+body.body--dark .history-photo-card {
+  border-color: rgba(148, 163, 184, 0.25);
+}
+
+body.body--dark .history-photo-label {
+  background: #1e293b;
+  color: #e2e8f0;
+}
+
+body.body--dark .history-photo-error {
+  background: #1e293b;
+  color: #64748b;
+}
+
+body.body--dark .history-photo-placeholder {
+  background: #1e293b;
+  color: #64748b;
 }
 </style>

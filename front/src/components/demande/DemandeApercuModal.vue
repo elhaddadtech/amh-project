@@ -563,6 +563,35 @@
               Aucune affectation technicien requise à ce stade. Utilisez la fiche détail pour la suite (ex. envoi au RTC).
             </q-banner>
           </template>
+
+          <template v-if="authStore.hasRole(['admin', 'dv']) && detail?.can_resend_signature">
+            <q-separator class="q-mb-md" />
+            <q-card flat bordered class="q-mb-md">
+              <q-card-section class="row no-wrap q-gutter-md q-pb-sm">
+                <q-icon name="assignment_return" color="primary" size="28px" class="q-mt-xs" />
+                <div class="col">
+                  <div class="text-subtitle2 text-weight-medium">Signature client manquante</div>
+                  <p class="text-body2 demande-apercu-muted q-mb-none q-mt-xs">
+                    La décision (acceptation/refus) est déjà enregistrée. Le client n'a pas signé.
+                    Renvoyez la demande pour permettre au client d'apposer sa signature.
+                  </p>
+                </div>
+              </q-card-section>
+              <q-separator />
+              <q-card-actions align="stretch" class="q-pa-md">
+                <q-btn
+                  unelevated
+                  color="primary"
+                  icon="assignment_return"
+                  label="Renvoyer pour signature"
+                  no-caps
+                  dense
+                  class="full-width demande-apercu-action-btn"
+                  @click="confirmResetSignature"
+                />
+              </q-card-actions>
+            </q-card>
+          </template>
         </template>
       </q-card-section>
 
@@ -1212,6 +1241,19 @@ const currentInstallationInterventionId = computed(() => {
 
 function close() {
   emit('update:modelValue', false)
+}
+
+async function confirmResetSignature() {
+  const id = detail.value?.id
+  if (!id) return
+  try {
+    await http.post(`/demandes/${id}/signature-client/reset-signature-only`)
+    notify.success('Demande renvoyée pour signature client.')
+    await loadDetail()
+    emit('updated')
+  } catch (e) {
+    notify.error(e?.response?.data?.message || 'Erreur lors du renvoi pour signature.')
+  }
 }
 
 function openInstallateurTraitementModal() {

@@ -75,6 +75,7 @@
                 icon="check_circle_outline"
                 label="Accepter"
                 :outline="validationAccord !== true"
+                :disable="decisionLocked"
                 @click="setAccord(true)"
               />
             </div>
@@ -88,9 +89,13 @@
                 icon="cancel_outline"
                 label="Refuser"
                 :outline="validationAccord !== false"
+                :disable="decisionLocked"
                 @click="setAccord(false)"
               />
             </div>
+          </div>
+          <div v-if="decisionLocked" class="text-caption text-grey q-mb-md text-center">
+            Décision pré-enregistrée par ADV/Admin. Vous ne pouvez que signer.
           </div>
 
           <q-slide-transition>
@@ -106,6 +111,7 @@
                 type="textarea"
                 placeholder="Précisez le motif (facultatif ici — complété par ADV/Admin si besoin)"
                 class="espace-signature-input"
+                :readonly="decisionLocked"
               />
             </div>
           </q-slide-transition>
@@ -122,6 +128,7 @@
               type="textarea"
               placeholder="Remarques éventuelles"
               class="espace-signature-input"
+              :readonly="decisionLocked"
             />
           </div>
 
@@ -203,7 +210,10 @@ const refusCommentaire = ref('')
 const commentaireValidation = ref('')
 const signatureData = ref('')
 const signaturePadRef = ref(null)
+const existingDecision = ref(null)
 const infoExpanded = ref(false)
+
+const decisionLocked = computed(() => existingDecision.value !== null)
 
 /** Thème Quasar avant entrée sur cette page — restauré à la sortie (keep-alive). */
 let savedThemeBeforeSignature = null
@@ -280,6 +290,7 @@ function updateCanvasSize() {
 }
 
 function setAccord(v) {
+  if (decisionLocked.value) return
   validationAccord.value = v
 }
 
@@ -295,6 +306,7 @@ function clearSignatureScreen(message = '') {
   refusCommentaire.value = ''
   commentaireValidation.value = ''
   signatureData.value = ''
+  existingDecision.value = null
   signaturePadRef.value?.clear?.()
   errorMessage.value = message
   router.replace({ path: '/espace-signature', query: {} })
@@ -339,13 +351,22 @@ async function loadDemande() {
   refusCommentaire.value = ''
   commentaireValidation.value = ''
   signatureData.value = ''
+  existingDecision.value = null
   loading.value = true
   errorMessage.value = ''
   try {
     const { data } = await http.get(`/public-signature/demandes/${id}`)
     demande.value = data?.demande || null
-    validationAccord.value = null
-    refusCommentaire.value = demande.value?.validation_client?.refus_commentaire || ''
+    const accord = demande.value?.validation_client?.accord
+    if (accord !== null && accord !== undefined) {
+      existingDecision.value = accord
+      validationAccord.value = accord
+      refusCommentaire.value = demande.value?.validation_client?.refus_commentaire || ''
+    } else {
+      existingDecision.value = null
+      validationAccord.value = null
+      refusCommentaire.value = demande.value?.validation_client?.refus_commentaire || ''
+    }
     commentaireValidation.value = demande.value?.validation_client?.commentaire || ''
     signatureData.value = ''
     router.replace({ path: '/espace-signature' })

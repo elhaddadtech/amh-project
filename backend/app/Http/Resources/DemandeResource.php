@@ -3,8 +3,10 @@
 namespace App\Http\Resources;
 
 use App\Models\AppSetting;
+use App\Models\Validation;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\Storage;
 
 class DemandeResource extends JsonResource
 {
@@ -83,6 +85,38 @@ class DemandeResource extends JsonResource
             'signalement_reaffectation_at' => $this->signalement_reaffectation_at,
             'signalement_reaffectation_motif' => $this->signalement_reaffectation_motif,
             'a_signalement_reaffectation' => $this->signalement_reaffectation_at !== null,
+            'can_resend_signature' => $this->computeCanResendSignature(),
         ];
+    }
+
+    private function computeCanResendSignature(): bool
+    {
+        if ((string) $this->statut === 'annulee') {
+            return false;
+        }
+
+        $meta = is_array($this->wizard_metadata) ? $this->wizard_metadata : [];
+        $sigStatus = isset($meta['client_signature_status']) ? strtolower(trim((string) $meta['client_signature_status'])) : '';
+
+        $signedInMeta = $sigStatus === 'signee';
+        $hasAcceptanceDate = $this->date_acceptation_client !== null;
+
+        if (! $signedInMeta && ! $hasAcceptanceDate) {
+            return true;
+        }
+
+        if ($this->relationLoaded('validations')) {
+            $validation = $this->validations
+                ->where('type_validation', 'client')
+                ->first();
+            if ($validation && filled($validation->signature_path)) {
+                $fileExists = Storage::disk('public')->exists(ltrim((string) $validation->signature_path, '/'));
+                if (! $fileExists) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 }

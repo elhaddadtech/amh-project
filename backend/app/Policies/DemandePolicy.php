@@ -88,6 +88,22 @@ class DemandePolicy
     }
 
     /**
+     * Renvoyer pour signature sans effacer la décision (acceptation/refus).
+     * Utilisé quand la signature n'a pas été persistée (fichier manquant).
+     */
+    public function resetClientSignatureOnly(User $user, Demande $demande): bool
+    {
+        if (! $user->active || ! $user->hasRole(['admin', 'dv'])) {
+            return false;
+        }
+        if (! $this->view($user, $demande)) {
+            return false;
+        }
+
+        return (string) $demande->statut !== 'annulee';
+    }
+
+    /**
      * Document ordre de service (aperçu / PDF) : interdit aux rôles terrain (traitement).
      */
     public function viewOrdreService(User $user, Demande $demande): bool
