@@ -502,6 +502,18 @@
                     <q-item-label>Plaquette de contrôle</q-item-label>
                   </q-item-section>
                 </q-item>
+                <q-item
+                  v-if="authStore.hasRole(['admin', 'dv']) && props.row.statut !== 'annulee'"
+                  clickable
+                  v-close-popup
+                  @click="confirmResetSignature(props.row)"
+                >
+                  <q-item-section avatar><q-icon name="assignment_return" size="sm" /></q-item-section>
+                  <q-item-section>
+                    <q-item-label>Renvoyer pour signature</q-item-label>
+                    <q-item-label caption>Réinitialiser la signature client</q-item-label>
+                  </q-item-section>
+                </q-item>
                 <q-separator v-if="isAdminRole" />
                 <q-item
                   v-if="isAdminRole"
@@ -625,7 +637,7 @@ import { debounce, useQuasar } from 'quasar'
 import { storeToRefs } from 'pinia'
 import { useAuthStore } from '../stores/auth'
 import { useDemandeStore } from '../stores/demande'
-import { getApiErrorMessage } from '../api/http'
+import http, { getApiErrorMessage } from '../api/http'
 import { useDataRefreshListener } from '../composables/useDataRefreshListener'
 import { prefetchDemandeTypes } from '../utils/demandeTypesCache'
 import { formatCertificatNumeroAffichage, formatDocumentNumeroAnneeCourte } from '../utils/certificatNumeroDisplay'
@@ -988,6 +1000,29 @@ function confirmDeleteDemande(row) {
       await refresh()
     } catch (e) {
       $q.notify({ type: 'negative', message: getApiErrorMessage(e, 'Suppression impossible.') })
+    }
+  })
+}
+
+function confirmResetSignature(row) {
+  if (!row?.id || !authStore.hasRole(['admin', 'dv'])) return
+  const label = formatDocumentNumeroAnneeCourte(row.numero_demande) !== '—'
+    ? formatDocumentNumeroAnneeCourte(row.numero_demande)
+    : `#${row.id}`
+  $q.dialog({
+    title: 'Renvoyer pour signature client ?',
+    message: `La demande ${label} sera renvoyée au compte signature pour que le client signe.`,
+    cancel: { label: 'Annuler', flat: true, color: 'primary' },
+    ok: { label: 'Renvoyer', color: 'primary', flat: true },
+    persistent: true,
+  }).onOk(async () => {
+    try {
+      await http.post(`/demandes/${row.id}/signature-client/reset`)
+      $q.notify({ type: 'positive', message: 'Demande renvoyée pour signature client.' })
+      invalidateTabViewCache()
+      await refresh()
+    } catch (e) {
+      $q.notify({ type: 'negative', message: getApiErrorMessage(e, 'Erreur lors du renvoi pour signature.') })
     }
   })
 }
