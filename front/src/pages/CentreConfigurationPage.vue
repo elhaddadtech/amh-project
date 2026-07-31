@@ -32,7 +32,7 @@
       <q-card-section>
         <q-skeleton v-if="loadingAssets" type="rect" height="220px" />
         <div v-else class="column q-gutter-md">
-          <div v-for="asset in assets" :key="asset.asset_key" class="asset-row">
+          <div v-for="asset in visibleAssets" :key="asset.asset_key" class="asset-row">
             <div class="asset-preview">
               <img :src="assetPreviewUrl(asset)" :alt="asset.title || asset.asset_key" />
             </div>
@@ -97,6 +97,86 @@
     </q-card>
 
     <q-card flat bordered>
+      <q-card-section class="text-h6">SEMAC — rapport de vérification</q-card-section>
+      <q-separator />
+      <q-card-section>
+        <q-skeleton v-if="loading" type="rect" height="120px" />
+        <div v-else class="column q-gutter-md">
+          <div class="row items-center q-col-gutter-md">
+            <div class="col-12 col-md-5">
+              <q-toggle
+                v-model="form.rapport_verification_semac_enabled"
+                label="Afficher le logo SEMAC dans le rapport de vérification"
+                left-label
+                dense
+              />
+              <div class="text-caption text-grey-6 q-mt-xs">
+                Le logo et la référence « AI 15/2025 » apparaissent sous l'en-tête du rapport (aperçu, PDF et impression).
+              </div>
+            </div>
+            <div class="col-12 col-md-7">
+              <q-input
+                v-model="form.rapport_verification_semac_text"
+                label="Référence SEMAC affichée"
+                placeholder="AI 15/2025"
+                outlined
+                dense
+                :disable="!form.rapport_verification_semac_enabled"
+              />
+            </div>
+          </div>
+          <q-separator />
+          <div class="asset-row">
+            <div class="asset-preview">
+              <img v-if="semacLogoAsset" :src="assetPreviewUrl(semacLogoAsset)" :alt="semacLogoAsset.title || semacLogoAsset.asset_key" />
+              <q-skeleton v-else type="rect" width="140px" height="96px" />
+            </div>
+            <div class="asset-body">
+              <div class="row q-col-gutter-sm">
+                <div class="col-12 col-md-7">
+                  <q-file
+                    v-model="assetFiles[CENTRE_ASSET_KEYS.semacLogo]"
+                    label="Nouveau fichier image (logo SEMAC)"
+                    accept=".png,.jpg,.jpeg,.webp,.svg,image/png,image/jpeg,image/webp,image/svg+xml"
+                    outlined
+                    dense
+                    clearable
+                  >
+                    <template #prepend>
+                      <q-icon name="image" />
+                    </template>
+                  </q-file>
+                </div>
+                <div class="col-12 col-md-5 asset-actions">
+                  <q-btn
+                    color="primary"
+                    icon="save"
+                    label="Enregistrer / remplacer"
+                    :loading="savingAssetKey === CENTRE_ASSET_KEYS.semacLogo"
+                    @click="saveSemacLogo"
+                  />
+                  <q-btn
+                    outline
+                    color="primary"
+                    icon="download"
+                    label="Backup"
+                    :loading="downloadingAssetKey === CENTRE_ASSET_KEYS.semacLogo"
+                    :disable="!semacLogoAsset"
+                    @click="downloadAsset(semacLogoAsset)"
+                  />
+                </div>
+              </div>
+              <div class="asset-meta text-caption text-grey-6">
+                <span>{{ semacLogoAsset?.has_custom_file ? 'Fichier personnalise' : 'Fichier par defaut' }}</span>
+                <span v-if="semacLogoAsset?.original_filename"> - {{ semacLogoAsset.original_filename }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </q-card-section>
+    </q-card>
+
+    <q-card flat bordered>
       <q-card-section class="text-h6">Centre & agrément</q-card-section>
       <q-separator />
       <q-card-section>
@@ -139,10 +219,10 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useQuasar } from 'quasar'
 import http, { getApiErrorMessage } from '../api/http'
-import { centreAssetUrl } from '../utils/centreAssets'
+import { CENTRE_ASSET_KEYS, centreAssetUrl } from '../utils/centreAssets'
 
 const $q = useQuasar()
 const loading = ref(false)
@@ -185,6 +265,8 @@ const defaults = {
   doc_certificat_vp_reference: 'EN-VER-10',
   doc_certificat_vp_version: 'V 01',
   doc_certificat_vp_titre: 'Vérification périodique des chronotachygraphe',
+  rapport_verification_semac_enabled: false,
+  rapport_verification_semac_text: 'AI 15/2025',
 }
 
 const form = reactive({ ...defaults })
@@ -233,11 +315,21 @@ function applyData(data) {
       form[key] = ''
     }
   }
+  form.rapport_verification_semac_enabled = Boolean(form.rapport_verification_semac_enabled)
 }
 
 function assetPreviewUrl(asset) {
   const version = asset?.updated_at ? `?v=${encodeURIComponent(asset.updated_at)}` : ''
   return `${centreAssetUrl(asset?.asset_key)}${version}`
+}
+
+const semacLogoAsset = computed(() => assets.value.find((a) => a.asset_key === CENTRE_ASSET_KEYS.semacLogo) || null)
+
+const visibleAssets = computed(() => assets.value.filter((a) => a.asset_key !== CENTRE_ASSET_KEYS.semacLogo))
+
+async function saveSemacLogo() {
+  if (!semacLogoAsset.value) return
+  await saveAsset(semacLogoAsset.value)
 }
 
 async function load() {
@@ -270,7 +362,11 @@ async function loadAssets() {
 async function save() {
   saving.value = true
   try {
-    const payload = Object.fromEntries(Object.entries(form).map(([key, value]) => [key, String(value ?? '').trim()]))
+    const payload = Object.fromEntries(
+      Object.entries(form).map(([key, value]) =>
+        typeof value === 'boolean' ? [key, value] : [key, String(value ?? '').trim()],
+      ),
+    )
     const { data } = await http.put('/super-admin/centre-configuration', payload)
     applyData(data?.data)
     $q.notify({ type: 'positive', message: data?.message || 'Configuration centre enregistrée.' })

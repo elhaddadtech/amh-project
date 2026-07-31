@@ -93,6 +93,8 @@ class CentreConfigurationController extends Controller
             'doc_certificat_vp_reference' => ['required', 'string', 'max:80'],
             'doc_certificat_vp_version' => ['required', 'string', 'max:80'],
             'doc_certificat_vp_titre' => ['required', 'string', 'max:255'],
+            'rapport_verification_semac_enabled' => ['nullable', 'boolean'],
+            'rapport_verification_semac_text' => ['nullable', 'string', 'max:120'],
         ];
     }
 

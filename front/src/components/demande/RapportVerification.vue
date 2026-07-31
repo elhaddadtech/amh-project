@@ -234,10 +234,22 @@
       </table>
 
       <footer class="rv-doc-footer">
-        <p>{{ footerLine('ligne1', 'AMH CONTRÔLE, Z.I GENAYA LOT 435 RDC GZENAYA - Tanger - Maroc') }}</p>
-        <p>{{ footerLine('ligne2', 'Tél: 08647402 / Email: amhcontroltanger@gmail.com') }}</p>
-        <p>{{ footerLine('ligne3', 'ICE: 002616887000015 - RC: 108613 - Patente: 52901877') }}</p>
-        <p class="rv-doc-footer-last">{{ footerLine('ligne4', 'IF: 45993444 - CNSS: 2806237') }}</p>
+        <div class="rv-doc-footer-lines">
+          <p>{{ footerLine('ligne1', 'AMH CONTRÔLE, Z.I GENAYA LOT 435 RDC GZENAYA - Tanger - Maroc') }}</p>
+          <p>{{ footerLine('ligne2', 'Tél: 08647402 / Email: amhcontroltanger@gmail.com') }}</p>
+          <p>{{ footerLine('ligne3', 'ICE: 002616887000015 - RC: 108613 - Patente: 52901877') }}</p>
+          <p class="rv-doc-footer-last">{{ footerLine('ligne4', 'IF: 45993444 - CNSS: 2806237') }}</p>
+        </div>
+        <div v-if="semacEnabled" class="rv-doc-footer-semac">
+          <img
+            v-if="semacLogoLoaded"
+            :src="semacLogoUrl"
+            alt="SEMAC"
+            class="rv-semac-logo"
+            @error="semacLogoLoaded = false"
+          />
+          <span class="rv-semac-text">{{ semacText }}</span>
+        </div>
       </footer>
     </div>
   </div>
@@ -336,6 +348,14 @@ const rvDocPage = computed(() => {
   const d = p.value?.document
   return String(d?.page ?? 'Page 1 sur 1').trim() || 'Page 1 sur 1'
 })
+
+const semacEnabled = computed(() => Boolean(p.value?.semac?.enabled))
+const semacText = computed(() => {
+  const t = String(p.value?.semac?.text ?? '').trim()
+  return t || 'AI 15/2025'
+})
+const semacLogoUrl = computed(() => centreAssetUrl(CENTRE_ASSET_KEYS.semacLogo))
+const semacLogoLoaded = ref(true)
 
 const pisteBancColumnLabel = computed(() => rapportPisteBancColumnLabelFromPayload(p.value))
 const hasChronotachygraphe = computed(() => rapportChronotachygrapheHasData(p.value?.chronotachygraphe))
@@ -437,6 +457,7 @@ async function load() {
   if (id === undefined || id === null || id === '') return
   loading.value = true
   p.value = null
+  semacLogoLoaded.value = true
   try {
     const url = `/demandes/${id}/rapport-verification`
     invalidateDemandeReportDataCache(url)
@@ -521,6 +542,23 @@ watch(
   height: auto;
   max-height: 22mm;
   object-fit: contain;
+}
+
+.rv-semac-logo {
+  display: block;
+  max-width: 34mm;
+  max-height: 9mm;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
+.rv-semac-text {
+  display: block;
+  font-size: 8pt;
+  font-weight: 400;
+  margin-top: 3px;
+  white-space: nowrap;
 }
 
 .rv-header-title-col {
@@ -799,11 +837,27 @@ watch(
 }
 
 .rv-doc-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
   margin-top: 14px;
   font-size: 8pt;
   line-height: 1.45;
-  text-align: center;
   color: #000;
+}
+
+.rv-doc-footer-lines {
+  text-align: center;
+}
+
+.rv-doc-footer-semac {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-left: 100px;
 }
 
 .rv-doc-footer p {

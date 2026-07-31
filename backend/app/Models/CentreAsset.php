@@ -10,6 +10,7 @@ class CentreAsset extends Model
     public const KEY_APP_LOGO = 'app_logo';
     public const KEY_CERTIFICATE_INSTALLATION_LOGO = 'certificate_installation_logo';
     public const KEY_CERTIFICATE_VP_LOGO = 'certificate_vp_logo';
+    public const KEY_SEMAC_LOGO = 'semac_logo';
 
     protected $fillable = [
         'asset_key',
@@ -49,6 +50,13 @@ class CentreAsset extends Model
                 'display_context' => 'Certificat de verification periodique, aperçu, PDF et impression.',
                 'fallback_backend' => 'images/en-ver-10-logo.png',
                 'fallback_frontend' => '/en-ver-10-logo.png',
+            ],
+            self::KEY_SEMAC_LOGO => [
+                'title' => 'Logo SEMAC (rapport de vérification)',
+                'description' => 'Logo affiché dans l’en-tête du rapport de vérification si l’affichage SEMAC est activé.',
+                'display_context' => 'Rapport de vérification, aperçu, PDF et impression.',
+                'fallback_backend' => 'images/semac-logo.png',
+                'fallback_frontend' => '/semac-logo.png',
             ],
         ];
     }

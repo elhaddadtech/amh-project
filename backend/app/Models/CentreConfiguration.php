@@ -51,6 +51,8 @@ class CentreConfiguration extends Model
         'doc_certificat_vp_reference',
         'doc_certificat_vp_version',
         'doc_certificat_vp_titre',
+        'rapport_verification_semac_enabled',
+        'rapport_verification_semac_text',
     ];
 
     /**
@@ -90,6 +92,8 @@ class CentreConfiguration extends Model
             'doc_certificat_vp_reference' => 'EN-VER-10',
             'doc_certificat_vp_version' => 'V 01',
             'doc_certificat_vp_titre' => 'Vérification périodique des chronotachygraphe',
+            'rapport_verification_semac_enabled' => false,
+            'rapport_verification_semac_text' => 'AI 15/2025',
         ];
     }
 

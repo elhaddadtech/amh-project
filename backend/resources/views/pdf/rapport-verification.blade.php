@@ -61,8 +61,23 @@
         .tdc {
             text-transform: uppercase;
         }
-        .foot { margin-top: 2pt; text-align: center; font-size: 6.8pt; line-height: 1.05; }
+        .foot { margin-top: 4pt; text-align: center; font-size: 6.8pt; line-height: 1.05; }
+        .foot {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 20pt;
+        }
         .foot p { margin: 0 0 1px; }
+        .foot-lines { text-align: center; }
+        .foot-semac {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            margin-left: 75pt;
+        }
         .emt-col-active { background: #9eb4d9; font-weight: bold; text-align: center; color: #000; }
         .emt-col-muted { background: #ececec; color: #777; font-weight: bold; text-align: center; }
         td.emt-col-active,
@@ -120,6 +135,22 @@
             font-weight: bold;
             text-align: center;
             padding: 2pt 3pt;
+        }
+        .semac-logo {
+            display: block;
+            max-height: 9mm;
+            max-width: 34mm;
+            width: auto;
+            height: auto;
+            object-fit: contain;
+            vertical-align: middle;
+            margin: 0 auto;
+        }
+        .semac-text {
+            font-size: 6.8pt;
+            font-weight: normal;
+            text-align: center;
+            margin-top: 2pt;
         }
         .validation-cell {
             min-height: 10mm;
@@ -343,6 +374,13 @@
     $__pg = trim((string) ($doc['page'] ?? 'Page 1 sur 1')) ?: 'Page 1 sur 1';
     $foot = is_array($p['pied_page'] ?? null) ? $p['pied_page'] : [];
     $footLine = fn (string $key, string $fallback): string => trim((string) ($foot[$key] ?? '')) ?: $fallback;
+    $semac = is_array($p['semac'] ?? null) ? $p['semac'] : [];
+    $semacEnabled = ! empty($semac['enabled']);
+    $semacText = trim((string) ($semac['text'] ?? '')) ?: 'AI 15/2025';
+    $semacLogo = is_array($semac['logo'] ?? null) ? $semac['logo'] : [];
+    $semacLogoPath = is_string($semacLogo['path'] ?? null) ? $semacLogo['path'] : null;
+    $semacLogoOk = is_string($semacLogoPath) && $semacLogoPath !== '' && is_readable($semacLogoPath);
+    $semacLogoSrc = $semacLogoOk ? str_replace('\\', '/', $semacLogoPath) : null;
 @endphp
 
 <table>
@@ -482,10 +520,20 @@
 </table>
 
 <div class="foot">
-    <p>{{ $footLine('ligne1', 'AMH CONTRÔLE, Z.I GENAYA LOT 435 RDC GZENAYA - Tanger - Maroc') }}</p>
-    <p>{{ $footLine('ligne2', 'Tél: 08647402 / Email: amhcontroltanger@gmail.com') }}</p>
-    <p>{{ $footLine('ligne3', 'ICE: 002616887000015 - RC: 108613 - Patente: 52901877') }}</p>
-    <p>{{ $footLine('ligne4', 'IF: 45993444 - CNSS: 2806237') }}</p>
+    <div class="foot-lines">
+        <p>{{ $footLine('ligne1', 'AMH CONTRÔLE, Z.I GENAYA LOT 435 RDC GZENAYA - Tanger - Maroc') }}</p>
+        <p>{{ $footLine('ligne2', 'Tél: 08647402 / Email: amhcontroltanger@gmail.com') }}</p>
+        <p>{{ $footLine('ligne3', 'ICE: 002616887000015 - RC: 108613 - Patente: 52901877') }}</p>
+        <p>{{ $footLine('ligne4', 'IF: 45993444 - CNSS: 2806237') }}</p>
+    </div>
+    @if($semacEnabled)
+    <div class="foot-semac">
+        @if($semacLogoOk)
+            <img src="{{ $semacLogoSrc }}" alt="SEMAC" class="semac-logo">
+        @endif
+        <div class="semac-text">{{ $semacText }}</div>
+    </div>
+    @endif
 </div>
 
 </body>

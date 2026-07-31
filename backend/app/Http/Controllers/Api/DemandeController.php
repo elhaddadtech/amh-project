@@ -2916,7 +2916,29 @@ class DemandeController extends Controller
                 'visa_rtc_nom' => $rtsSigner?->nom,
             ],
             'logo_centre' => $this->centreAssetPayload(CentreAsset::KEY_APP_LOGO),
+            'semac' => $this->rapportSemacPayload($centre, $ivMeta),
             'pied_page' => $this->centreFooterPayload(),
+        ];
+    }
+
+    /**
+     * Le logo SEMAC s'affiche si et seulement si :
+     * 1) l'affichage est activé dans la configuration centre (email a.elhaddad@uca.ac.ma) ;
+     * 2) le vérificateur a répondu « Oui » (inspection_sous_accreditation = true) à l'onglet
+     *    Équipements & compatibilité de la fiche d'intervention VAI.
+     *
+     * @param  array<string, mixed>  $ivMeta
+     * @return array{enabled: bool, text: string, logo: array{path: string|null, ok: bool, url: string, key: string}}
+     */
+    private function rapportSemacPayload(CentreConfiguration $centre, array $ivMeta = []): array
+    {
+        $configEnabled = (bool) ($centre->rapport_verification_semac_enabled ?? false);
+        $inspectionSousAccreditation = (bool) ($ivMeta['inspection_sous_accreditation'] ?? false);
+
+        return [
+            'enabled' => $configEnabled && $inspectionSousAccreditation,
+            'text' => trim((string) ($centre->rapport_verification_semac_text ?? '')) ?: 'AI 15/2025',
+            'logo' => $this->centreAssetPayload(CentreAsset::KEY_SEMAC_LOGO),
         ];
     }
 
