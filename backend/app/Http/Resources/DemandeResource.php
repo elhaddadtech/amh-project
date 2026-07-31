@@ -100,10 +100,8 @@ class DemandeResource extends JsonResource
 
         $signedInMeta = $sigStatus === 'signee';
         $hasAcceptanceDate = $this->date_acceptation_client !== null;
-
-        if (! $signedInMeta && ! $hasAcceptanceDate) {
-            return true;
-        }
+        $decisionRecorded = array_key_exists('validation_accord', $meta)
+            && in_array($meta['validation_accord'], [true, false, 1, 0, '1', '0', 'true', 'false'], true);
 
         if ($this->relationLoaded('validations')) {
             $validation = $this->validations
@@ -115,6 +113,14 @@ class DemandeResource extends JsonResource
                     return true;
                 }
             }
+        }
+
+        if (! $signedInMeta && ! $hasAcceptanceDate) {
+            if ($this->isAwaitingClientSignatureOnTablet()) {
+                return false;
+            }
+
+            return $decisionRecorded;
         }
 
         return false;

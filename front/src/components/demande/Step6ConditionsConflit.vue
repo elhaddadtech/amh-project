@@ -22,10 +22,42 @@
     </q-card>
 
     <q-card flat bordered class="q-pa-md demande-wizard-subcard">
+      <div class="text-subtitle2 q-mb-xs">Décision du client (pré-enregistrée)</div>
+      <div class="text-caption text-grey-7 q-mb-md">
+        La décision est transmise au compte <strong>signature@amh.ma</strong> et verrouillée :
+        le client ne pourra que signer, sans modifier ce choix (la demande étant déjà traitée).
+      </div>
+      <div class="row q-gutter-md q-mb-md">
+        <q-radio
+          :model-value="values.validation_accord"
+          :val="true"
+          label="Accord pour la réalisation"
+          @update:model-value="setValidation"
+        />
+        <q-radio
+          :model-value="values.validation_accord"
+          :val="false"
+          label="Refus de la réalisation"
+          @update:model-value="setValidation"
+        />
+      </div>
+      <q-input
+        v-if="values.validation_accord === false"
+        v-model="refusCommentaireModel"
+        outlined
+        dense
+        type="textarea"
+        autogrow
+        :rows="2"
+        label="Motif de refus (obligatoire si refus) *"
+      />
+    </q-card>
+
+    <q-card flat bordered class="q-pa-md demande-wizard-subcard">
       <div class="text-subtitle2 q-mb-xs">Signature client sur tablette séparée</div>
       <div class="text-caption text-grey-7 q-mb-md">
         La demande est envoyée automatiquement au compte <strong>signature@amh.ma</strong>.
-        Le client signe sur une tablette séparée, puis le choix et la signature remontent à l’étape 7.
+        Le client signe sur une tablette séparée, puis la signature remonte à l’étape 7.
       </div>
 
       <div class="row q-gutter-sm q-mb-sm">
@@ -101,6 +133,16 @@ function setTransmission(v) {
   setFieldValue('conditions_contractuelles.transmission_rapport', v)
 }
 
+function setValidation(v) {
+  setFieldValue('validation_accord', v)
+  if (v === true) setFieldValue('refus_commentaire', '')
+}
+
+const refusCommentaireModel = computed({
+  get: () => values.refus_commentaire || '',
+  set: (v) => setFieldValue('refus_commentaire', v),
+})
+
 function setConflit(v) {
   setFieldValue('conflit_interet', v)
 }
@@ -152,6 +194,14 @@ function startSignaturePoll() {
 async function sendToSignatureTablet() {
   if (typeof sendDemandeToSignature !== 'function') {
     $q.notify({ type: 'negative', message: 'Fonction d’envoi signature indisponible.' })
+    return
+  }
+  if (values.validation_accord !== true && values.validation_accord !== false) {
+    $q.notify({ type: 'warning', message: 'Choisissez la décision du client (Accord/Refus) avant l’envoi.' })
+    return
+  }
+  if (values.validation_accord === false && !String(values.refus_commentaire || '').trim()) {
+    $q.notify({ type: 'warning', message: 'Le motif de refus est obligatoire.' })
     return
   }
   sendingToSignature.value = true

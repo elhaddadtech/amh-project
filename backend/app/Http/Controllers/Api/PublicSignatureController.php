@@ -93,6 +93,14 @@ class PublicSignatureController extends Controller
             'signature_data' => ['required', 'string'],
         ]);
 
+        $meta = is_array($demande->wizard_metadata) ? $demande->wizard_metadata : [];
+        $preRecordedAccord = $this->wizardValidationAccordTriState($meta);
+        if ($preRecordedAccord !== null && (bool) $data['validation_accord'] !== $preRecordedAccord) {
+            return response()->json([
+                'message' => 'La décision du client est verrouillée (demande déjà traitée). Le client ne peut que signer.',
+            ], 422);
+        }
+
         $path = $this->storeInlineSignatureData((string) $data['signature_data'], 'signatures/validations/'.$demande->id);
         if ($path === null) {
             return response()->json(['message' => 'Format de signature invalide.'], 422);

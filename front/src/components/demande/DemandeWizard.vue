@@ -687,6 +687,14 @@ async function sendToSignatureFromStep6() {
     notify.error(formatNotifyError(firstYupMessage(e)))
     return null
   }
+  if (raw.validation_accord !== true && raw.validation_accord !== false) {
+    notify.error('Choisissez la décision du client (Accord/Refus) avant l’envoi au compte signature.')
+    return null
+  }
+  if (raw.validation_accord === false && !String(raw.refus_commentaire || '').trim()) {
+    notify.error('Le motif de refus est obligatoire.')
+    return null
+  }
   const existingId = Number(values.signature_demande_id || 0)
   if (existingId > 0) return existingId
   const v = normalizeWizardValuesForDb(raw)
