@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "AMH-Contrôle",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "identifier": "com.AMH-Contrôle.app",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -33,7 +33,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDI1MjJFNENCRDI4NEU4MDkKUldRSjZJVFN5K1FpSlhhV0ladW9iUkxyNEhDU0dOakk5MHU4N0txUkRnUUZhM3djNVJPNG50TFkK",
       "endpoints": [
-        "https://github.com/elhaddadtech/amh-project/releases/latest/download/latest.json"
+        "https://raw.githubusercontent.com/elhaddadtech/amh-controle-releases/main/latest.json"
       ],
       "windows": {
         "installMode": "passive"

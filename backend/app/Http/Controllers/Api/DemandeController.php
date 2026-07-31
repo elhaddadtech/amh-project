@@ -791,15 +791,26 @@ class DemandeController extends Controller
             $meta['client_signature_signed_at'] = null;
             $meta['client_signature_preview_url'] = '';
 
+            $ancien = (string) $demande->statut;
+            $requeueForSignature = in_array($ancien, ['validee', 'rejetee'], true);
+
             $demande->wizard_metadata = $meta;
             $demande->date_acceptation_client = null;
 
+            if ($requeueForSignature) {
+                $demande->statut = 'brouillon';
+                $demande->rejet_categorie = null;
+                $demande->date_fin_traitement = null;
+            }
+
             $this->recordHistorique(
                 $demande,
-                (string) $demande->statut,
+                $ancien,
                 (string) $demande->statut,
                 $actorId,
-                'Renvoyé pour signature client (décision conservée). Signature manquante / fichier absent.',
+                $requeueForSignature
+                    ? 'Renvoyé pour signature client (décision conservée). Demande repassée en file signature (brouillon).'
+                    : 'Renvoyé pour signature client (décision conservée). Signature manquante / fichier absent.',
             );
 
             $demande->save();
