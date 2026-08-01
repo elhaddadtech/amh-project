@@ -239,8 +239,7 @@ function applyPersistedData(baseRow, hit, ecartMin = CONFORME_ECART_MIN, ecartMa
     recomputeEcartKmh(baseRow, ecartMin, ecartMax)
     return baseRow
   }
-  let v = hit.valeur_mesuree
-  if (v === undefined || v === null) v = hit.vitesse
+  const v = hit.valeur_mesuree
   if (v != null && v !== '') {
     const n = Number(v)
     if (Number.isFinite(n)) baseRow.valeur_mesuree = n
@@ -338,17 +337,19 @@ export function normalizeTestsActiviteVitesse(
  * @param {number} r.matrix_slot
  */
 export function toPayloadTestActiviteRow(r) {
-  const refKmh = targetRefKmhFromCible(r.cible)
   const pt = r.point_test != null && r.point_test !== '' ? r.point_test : '0'
   const slot = r.matrix_slot != null ? Number(r.matrix_slot) : 0
   const stepTotal = slot === TESTS_PER_SPEED ? VITESSE_MATRIX_ROW_COUNT_VERIFIER : TESTS_PER_SPEED
   const label = cibleToLabel(r.cible, pt, slot, stepTotal)
+  const pointKmh = targetRefKmhFromCible(pt)
+  const cibleKmh = targetRefKmhFromCible(r.cible)
   return {
     cible: r.cible,
+    vitesse_cible: cibleKmh != null ? Math.round(cibleKmh * 100) / 100 : null,
     matrix_slot: slot,
     point_test: pt,
     test_type: r.test_type ?? null,
-    vitesse: refKmh != null ? Math.round(refKmh * 100) / 100 : null,
+    vitesse: pointKmh != null ? Math.round(pointKmh * 100) / 100 : null,
     vitesse_label: label,
     duree: r.duree ?? null,
     activite: `${r.test_type || 'Test'} — cible ${r.cible} km/h, point ${pt} km/h`,

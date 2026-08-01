@@ -171,7 +171,7 @@
           </div>
           <div
             v-for="(test, index) in activityTests"
-            :key="`activite-${test.vitesse}-${index}`"
+            :key="test._id || `activite-${test.vitesse}-${index}`"
             class="row q-col-gutter-sm q-mb-sm items-start"
           >
             <div class="col-12 col-md-3">
@@ -641,6 +641,11 @@ function defaultActivityPair(vmax) {
   const s = Number.isFinite(Number(vmax)) && Number(vmax) > 0 ? Math.round(Number(vmax)) : 125
   return [
     {
+      _id: `install-activity-${s}-0`,
+      cible: String(s),
+      matrix_slot: 0,
+      point_test: String(s),
+      test_type: 'Vitesse max',
       vitesse_label: `${s} km/h`,
       vitesse: s,
       valeur_mesuree: null,
@@ -648,6 +653,11 @@ function defaultActivityPair(vmax) {
       conforme: null,
     },
     {
+      _id: `install-activity-${s}-1`,
+      cible: String(s),
+      matrix_slot: 1,
+      point_test: String(ACTIVITE_REF_SPEED_KMH),
+      test_type: 'Conduite',
       vitesse_label: `${ACTIVITE_REF_SPEED_KMH} km/h`,
       vitesse: ACTIVITE_REF_SPEED_KMH,
       valeur_mesuree: null,
@@ -668,10 +678,12 @@ function normalizeActivityTestsFromApi(tests, targetKmh) {
     return out
   }
 
+  const bySlot = (slot) => tests.find((t) => t && Number(t.matrix_slot) === slot)
+  const byPoint = (v) => tests.find((t) => t && Number(t.point_test) === v)
   const byV = (v) => tests.find((t) => t && Number(t.vitesse) === v)
 
-  let hitVmax = byV(speed)
-  let hit60 = byV(ACTIVITE_REF_SPEED_KMH)
+  let hitVmax = bySlot(0) || byPoint(speed) || byV(speed)
+  let hit60 = bySlot(1) || byPoint(ACTIVITE_REF_SPEED_KMH) || byV(ACTIVITE_REF_SPEED_KMH)
 
   if (!hitVmax && tests.length === 3) {
     const idx = LEGACY_ACTIVITY_SPEED_ORDER.indexOf(speed)
@@ -693,6 +705,10 @@ function normalizeActivityTestsFromApi(tests, targetKmh) {
       return base
     }
     const r = { ...base }
+    if (hit.cible != null && hit.cible !== '') r.cible = String(hit.cible)
+    if (hit.matrix_slot != null && hit.matrix_slot !== '') r.matrix_slot = Number(hit.matrix_slot)
+    if (hit.point_test != null && hit.point_test !== '') r.point_test = String(hit.point_test)
+    if (hit.test_type != null && hit.test_type !== '') r.test_type = String(hit.test_type)
     const vm = hit.valeur_mesuree
     if (vm !== null && vm !== undefined && vm !== '') {
       const n = Number(vm)
@@ -1166,6 +1182,32 @@ const currentStepValid = computed(() => {
   return step3Valid.value
 })
 
+function toInstallateurActivityPayloadRow(row, index) {
+  const vitesse = Number(row?.vitesse)
+  const safeVitesse = Number.isFinite(vitesse) ? Math.round(vitesse * 100) / 100 : null
+  const cible = String(Math.round(effectiveActiviteKmh.value))
+  const slot = Number.isFinite(Number(row?.matrix_slot)) ? Number(row.matrix_slot) : index
+  const pointTest = row?.point_test != null && row.point_test !== ''
+    ? String(row.point_test)
+    : (safeVitesse != null ? String(safeVitesse) : null)
+  const testType = row?.test_type || (index === 0 ? 'Vitesse max' : 'Conduite')
+
+  return {
+    cible,
+    vitesse_cible: Number(effectiveActiviteKmh.value),
+    matrix_slot: slot,
+    point_test: pointTest,
+    test_type: testType,
+    vitesse: safeVitesse,
+    vitesse_label: row?.vitesse_label || (safeVitesse != null ? `${safeVitesse} km/h` : null),
+    duree: row?.duree ?? null,
+    activite: `${testType} — point ${pointTest || '—'} km/h`,
+    valeur_mesuree: row?.valeur_mesuree ?? null,
+    ecart: row?.ecart ?? null,
+    conforme: row?.conforme ?? null,
+  }
+}
+
 function buildPayload() {
   const n = Number(metadataInstallation.l_mm)
   const isLong = lDansPlage1000_5000(metadataInstallation.l_mm) && n >= L_METRO_SEUIL_MM
@@ -1193,12 +1235,7 @@ function buildPayload() {
       horloge_conforme: disque.horloge_conforme,
       distance_valeur: disque.distance_valeur,
       distance_conforme: disque.distance_conforme,
-      tests_activite: activityTests.value.map((x) => ({
-        vitesse: x.vitesse,
-        valeur_mesuree: x.valeur_mesuree,
-        ecart: x.ecart,
-        conforme: x.conforme,
-      })),
+      tests_activite: activityTests.value.map((x, index) => toInstallateurActivityPayloadRow(x, index)),
     }),
     essais_metrologique: {
       l_ins_mm: isLong ? null : essais.l_ins_mm,
