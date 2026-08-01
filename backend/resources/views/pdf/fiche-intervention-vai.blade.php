@@ -243,8 +243,6 @@
     $dist = $cd['distance'] ?? [];
     $v12 = ($ch['voltage'] ?? '') === '12V';
     $v24 = ($ch['voltage'] ?? '') === '24V';
-    $horlogeValeur = $h['valeur'] ?? null;
-    if ($horlogeValeur === null || $horlogeValeur === '') $horlogeValeur = '2min/jr';
 @endphp
 
 <div class="sheet sheet-page1">
@@ -481,7 +479,7 @@
 @endphp
 <tr>
 <th colspan="5" class="th-row">Dérive d'horloge (s)</th>
-<td class="tdc"><span class="ul">{!! $ul($horlogeValeur ?? '2min/jr') !!}</span></td>
+<td class="tdc"><span class="ul">-</span></td>
 <td class="tdc {{ $horlogeEcartEmpty ? 'disk-ecart-black' : '' }}"><span class="ul">{!! $ul($h['ecart'] ?? null) !!}</span></td>
 <td class="chk">{{ ($h['conforme'] ?? null) === true ? '☒' : '☐' }}</td>
 <td class="chk">{{ ($h['conforme'] ?? null) === false ? '☒' : '☐' }}</td>

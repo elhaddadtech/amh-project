@@ -306,7 +306,7 @@
           <tbody>
             <tr>
               <th colspan="5" class="fiai-th-row">Dérive d'horloge (s)</th>
-              <td class="fiai-td-mid"><span class="fiai-ul">{{ fieldUl(horlogeValeurAffichee) }}</span></td>
+              <td class="fiai-td-mid"><span class="fiai-ul">-</span></td>
               <td :class="horlogeEcartCellClass"><span class="fiai-ul">{{ fieldUl(h?.ecart) }}</span></td>
               <td class="fiai-td-check">{{ mHorloge.oui }}</td>
               <td class="fiai-td-check">{{ mHorloge.non }}</td>
@@ -485,12 +485,6 @@ const mHorloge = computed(() => marksOuiNon(h.value.conforme))
 const mDist = computed(() => marksOuiNon(dist.value.conforme))
 const mTest1000 = computed(() => marksOuiNon(t1000.value.conforme_vitesse ?? null))
 const mTest1000Dist = computed(() => marksOuiNon(t1000.value.conforme_distance ?? null))
-
-const horlogeValeurAffichee = computed(() => {
-  const v = h.value?.valeur
-  if (v !== null && v !== undefined && v !== '') return v
-  return '2min/jr'
-})
 
 const horlogeEcartCellClass = computed(() => {
   const e = h.value?.ecart
