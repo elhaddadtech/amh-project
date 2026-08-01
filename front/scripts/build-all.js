@@ -131,8 +131,6 @@ async function main() {
     console.log(`\x1b[31m  ⚠ Aucun .zip trouvé dans ${nsisDir}\x1b[0m`)
   }
 
-  const keyPath = join(ROOT, 'src-tauri', 'updater.key')
-
   function signFile(filePath) {
     if (!filePath || !existsSync(filePath) || !existsSync(keyPath)) return ''
     try {
