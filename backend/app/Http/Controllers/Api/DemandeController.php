@@ -3577,12 +3577,7 @@ class DemandeController extends Controller
                 'pneus_dimensions' => $cp?->reference_pneu ? (string) $cp->reference_pneu : '—',
             ],
             'chronotachygraphe' => $chronoCertVp,
-            'controles' => [
-                'plaque_ou_controle' => $this->certificatVpPlaqueLabel($pl),
-                'etat_chronotachygraphe' => $this->certificatVpEtatChronoLabel($em),
-                'integrite_scellements' => $this->certificatVpScellementsLabel($pl),
-                'circonference_pneus' => $this->certificatVpCirconferencePneusLabel($em),
-            ],
+            'controles' => $this->buildCertificatVpControleLabels($demande, $pl, $em),
             'signatures' => [
                 'verificateur' => $verifSig,
                 'service' => $rtsSig,
@@ -5824,6 +5819,62 @@ class DemandeController extends Controller
         $clientNom = $this->certificatNomAffichable($client?->nom);
 
         return $clientNom ?? '—';
+    }
+
+    /**
+     * @return array{plaque_ou_controle: string, etat_chronotachygraphe: string, integrite_scellements: string, circonference_pneus: string}
+     */
+    private function buildCertificatVpControleLabels(
+        Demande $demande,
+        ?\App\Models\PlombagesControle $pl,
+        ?\App\Models\EssaisMetrologique $em
+    ): array {
+        $fallback = [
+            'plaque_ou_controle' => $this->certificatVpPlaqueLabel($pl),
+            'etat_chronotachygraphe' => $this->certificatVpEtatChronoLabel($em),
+            'integrite_scellements' => $this->certificatVpScellementsLabel($pl),
+            'circonference_pneus' => $this->certificatVpCirconferencePneusLabel($em),
+        ];
+
+        $rtc = $this->certificatVpRtcConformites($demande);
+        $answered = array_filter($rtc, static fn ($value) => $value !== null);
+        if (count($answered) === 4 && ! in_array(false, $answered, true)) {
+            return array_fill_keys(array_keys($fallback), 'Conforme');
+        }
+
+        return [
+            'plaque_ou_controle' => $this->certificatVpControleLabelFromRtc($rtc['plaque_installation'], $fallback['plaque_ou_controle']),
+            'etat_chronotachygraphe' => $this->certificatVpControleLabelFromRtc($rtc['examen_administratif'], $fallback['etat_chronotachygraphe']),
+            'integrite_scellements' => $this->certificatVpControleLabelFromRtc($rtc['plombages'], $fallback['integrite_scellements']),
+            'circonference_pneus' => $this->certificatVpControleLabelFromRtc($rtc['prerequis'], $fallback['circonference_pneus']),
+        ];
+    }
+
+    /**
+     * @return array{prerequis: bool|null, examen_administratif: bool|null, plombages: bool|null, plaque_installation: bool|null}
+     */
+    private function certificatVpRtcConformites(Demande $demande): array
+    {
+        $slots = $this->buildRapportRtcControlSlots($demande);
+
+        return [
+            'prerequis' => $slots[0]['conforme'] ?? null,
+            'examen_administratif' => $slots[1]['conforme'] ?? null,
+            'plombages' => $slots[2]['conforme'] ?? null,
+            'plaque_installation' => $slots[3]['conforme'] ?? null,
+        ];
+    }
+
+    private function certificatVpControleLabelFromRtc(?bool $conforme, string $fallback): string
+    {
+        if ($conforme === true) {
+            return 'Conforme';
+        }
+        if ($conforme === false) {
+            return 'Non conforme';
+        }
+
+        return $fallback;
     }
 
     private function certificatVpPlaqueLabel(?\App\Models\PlombagesControle $p): string
