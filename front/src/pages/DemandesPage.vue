@@ -85,6 +85,7 @@
         dense
         outlined
         label="Recherche"
+        placeholder="Immatriculation, ODS, rapport vérification, certificat, client…"
         clearable
         :loading="demandeStore.loading"
         @update:model-value="onSearchInput"

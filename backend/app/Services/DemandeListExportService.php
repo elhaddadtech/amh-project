@@ -6,6 +6,9 @@ use App\Models\Demande;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use OpenSpout\Common\Entity\Row;
+use OpenSpout\Common\Entity\Style\CellAlignment;
+use OpenSpout\Common\Entity\Style\Style;
+use OpenSpout\Writer\XLSX\Options;
 use OpenSpout\Writer\XLSX\Writer;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -16,7 +19,7 @@ class DemandeListExportService
     public function streamXlsx(Builder $query, User $user, bool $useFifoOrdering): StreamedResponse
     {
         $headers = $this->headers();
-        $filename = 'demandes-export-'.now()->format('Y-m-d_His').'.xlsx';
+        $filename = 'registre-installations-'.now()->format('Y-m-d_His').'.xlsx';
 
         if ($useFifoOrdering) {
             $query->reorder()
@@ -27,9 +30,19 @@ class DemandeListExportService
         }
 
         return new StreamedResponse(function () use ($query, $headers): void {
-            $writer = new Writer;
+            $options = new Options;
+            $options->mergeCells(0, 1, count($headers) - 1, 1);
+
+            $writer = new Writer($options);
             $writer->openToFile('php://output');
-            $writer->addRow(Row::fromValues($headers));
+
+            $titleStyle = (new Style)->withFontBold(true)->withFontSize(14)->withCellAlignment(CellAlignment::CENTER);
+            $writer->addRow(Row::fromValuesWithStyle(['REGISTRE DES INSTALLATIONS'], $titleStyle));
+
+            $writer->addRow(Row::fromValues([]));
+
+            $headerStyle = (new Style)->withFontBold(true)->withCellAlignment(CellAlignment::CENTER);
+            $writer->addRow(Row::fromValuesWithStyle($headers, $headerStyle));
 
             $query->chunkById(self::CHUNK_SIZE, function ($demandes) use ($writer): void {
                 foreach ($demandes as $demande) {
@@ -55,21 +68,15 @@ class DemandeListExportService
     private function headers(): array
     {
         return [
-            'N° ODS',
-            'N° Certificat',
-            'N° Rapport vérification',
-            'Date demande',
-            'Type prestation',
-            'Immatriculation',
-            'Société',
-            'Marque véhicule',
-            'Client',
+            'DATE',
+            'N D\'ORDRE INTERVENTION',
+            'Type de l\'intervention',
+            'NOM PROPRIETAIRE',
+            'immatriculation',
+            'NUMERO MA',
+            'N° SERIE',
+            'Caractéristique du véhicule W (tr/km ou imp/km)',
             'Circonférence L',
-            'Coefficient W',
-            'Constante K',
-            'Dimension des pneus',
-            'Motif rejet',
-            'Date fin traitement',
         ];
     }
 
@@ -78,26 +85,39 @@ class DemandeListExportService
      */
     private function row(Demande $demande): array
     {
-        $demande->loadMissing(['demandeType', 'client', 'vehicule', 'latestRejet']);
+        $demande->loadMissing(['demandeType', 'client', 'vehicule', 'chronotachygraphe', 'interventions', 'latestRejet']);
 
         return [
-            Demande::formatNumeroAnneeCourtePourAffichage($demande->numero_demande),
-            $this->certificatColonne($demande),
-            Demande::formatNumeroAnneeCourtePourAffichage($demande->numero_rapport_verification),
-            $this->dateCell($demande->date_demande),
+            $this->dateCell($this->interventionDate($demande) ?? $demande->date_demande),
+            $this->ordreInterventionColonne($demande),
             $this->prestationLabel($demande),
-            $this->cell($demande->vehicule?->immatriculation),
             $this->cell($demande->vehicule?->proprietaire),
-            $this->cell($demande->vehicule?->marque),
-            $this->cell($demande->client?->nom),
+            $this->cell($demande->vehicule?->immatriculation),
+            $this->cell($demande->chronotachygraphe?->numero_homologation),
+            $this->cell($demande->chronotachygraphe?->numero_serie),
             ...$this->rapportMetrologieCells($demande),
-            $this->cell($demande->latestRejet?->description),
-            $this->dateCell($demande->date_fin_traitement),
         ];
     }
 
+    private function ordreInterventionColonne(Demande $demande): string
+    {
+        $raw = $demande->numero_ordre_service ?? $demande->numero_demande;
+
+        return mb_strtoupper(Demande::formatNumeroAnneeCourtePourAffichage($raw));
+    }
+
+    private function interventionDate(Demande $demande): mixed
+    {
+        $intervention = $demande->interventions
+            ->filter(fn ($i): bool => $i->date_intervention !== null)
+            ->sortBy('date_intervention')
+            ->first();
+
+        return $intervention?->date_intervention;
+    }
+
     /**
-     * L / W / K + dimension pneus : mêmes valeurs que le rapport de vérification
+     * W / L : mêmes valeurs corrigées que le rapport de vérification
      * (valeurs saisies par le rôle vérificateur).
      *
      * @return list<string>
@@ -105,27 +125,24 @@ class DemandeListExportService
     private function rapportMetrologieCells(Demande $demande): array
     {
         if (! $demande->supportsRapportVerification()) {
-            return ['—', '—', '—', '—'];
+            return ['—', '—'];
         }
 
         try {
             $p = app(DemandeReportPayloadInvoker::class)->rapportVerificationForDisplay($demande);
         } catch (\Throwable) {
-            return ['—', '—', '—', '—'];
+            return ['—', '—'];
         }
 
         $controles = is_array($p['controles'] ?? null) ? $p['controles'] : [];
-        $pneus = is_array($p['pneus'] ?? null) ? $p['pneus'] : [];
 
         return [
-            $this->rapportMetrologieLigne('L', $controles['circonference'] ?? null, 'l_cor', ' mm'),
-            $this->rapportMetrologieLigne('W', $controles['coefficient_w'] ?? null, 'w_cor', ' imp/km'),
-            $this->rapportMetrologieLigne('K', $controles['constante_k'] ?? null, 'k_cor', ' imp/km'),
-            $this->cell($pneus['dimension'] ?? null),
+            $this->rapportMetrologieLigne($controles['coefficient_w'] ?? null, 'w_cor'),
+            $this->rapportMetrologieLigne($controles['circonference'] ?? null, 'l_cor'),
         ];
     }
 
-    private function rapportMetrologieLigne(string $label, mixed $block, string $corKey, string $unit): string
+    private function rapportMetrologieLigne(mixed $block, string $corKey): string
     {
         if (! is_array($block)) {
             return '—';
@@ -135,17 +152,7 @@ class DemandeListExportService
             return '—';
         }
 
-        return $label.'='.$v.$unit;
-    }
-
-    private function certificatColonne(Demande $demande): string
-    {
-        $raw = $demande->numero_certificat;
-        if ($raw === null || trim((string) $raw) === '') {
-            return '—';
-        }
-
-        return Demande::formatCertificatNumeroPourAffichage($raw);
+        return $this->cell($v);
     }
 
     private function prestationLabel(Demande $demande): string
@@ -154,7 +161,7 @@ class DemandeListExportService
         if ($codes === []) {
             $code = strtolower(trim((string) ($demande->demandeType?->code ?? '')));
             if ($code === 'installation') {
-                return 'Installation';
+                return 'INSTALLATION';
             }
             if ($code === 'vai') {
                 return 'VAI';
@@ -164,19 +171,19 @@ class DemandeListExportService
             }
             $lib = trim((string) ($demande->demandeType?->libelle ?? ''));
 
-            return $lib !== '' ? $lib : '—';
+            return $lib !== '' ? mb_strtoupper($lib) : '—';
         }
 
         $hasInst = in_array('installation', $codes, true);
         $hasVai = in_array('vai', $codes, true);
         if ($hasInst && $hasVai) {
-            return 'Installation + VAI';
+            return 'INSTALLATION + VAI';
         }
 
         $parts = [];
         foreach ($codes as $c) {
             $parts[] = match ($c) {
-                'installation' => 'Installation',
+                'installation' => 'INSTALLATION',
                 'vai' => 'VAI',
                 'vp' => 'VP',
                 default => strtoupper($c),
@@ -193,10 +200,10 @@ class DemandeListExportService
         }
         try {
             if ($value instanceof \DateTimeInterface) {
-                return $value->format('d/m/Y');
+                return mb_strtoupper($value->format('d/m/Y'));
             }
 
-            return \Carbon\Carbon::parse((string) $value)->format('d/m/Y');
+            return mb_strtoupper(\Carbon\Carbon::parse((string) $value)->format('d/m/Y'));
         } catch (\Throwable) {
             return '—';
         }
@@ -209,6 +216,6 @@ class DemandeListExportService
         }
         $s = trim((string) $value);
 
-        return $s !== '' ? $s : '—';
+        return $s !== '' ? mb_strtoupper($s) : '—';
     }
 }

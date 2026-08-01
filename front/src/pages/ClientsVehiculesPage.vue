@@ -39,20 +39,20 @@
           <div class="col">
             <div class="row items-center q-gutter-sm no-wrap">
               <q-icon name="assignment_ind" size="22px" color="primary" aria-hidden="true" />
-              <div class="text-h6 text-weight-bold ellipsis">{{ proprietaireClientCardLabel(client) }}</div>
+              <div class="text-h6 text-weight-bold ellipsis cv-up">{{ proprietaireClientCardLabel(client) }}</div>
             </div>
             <div class="cv-card__meta q-mt-sm column q-gutter-xs">
               <div v-if="emailLine(client)" class="row items-center no-wrap q-gutter-xs">
                 <q-icon name="email" size="18px" class="cv-card__ico" aria-hidden="true" />
-                <span class="text-caption">{{ emailLine(client) }}</span>
+                <span class="text-caption cv-up">{{ emailLine(client) }}</span>
               </div>
               <div v-if="(client.telephone || '').trim()" class="row items-center no-wrap q-gutter-xs">
                 <q-icon name="phone" size="18px" class="cv-card__ico" aria-hidden="true" />
-                <span class="text-caption">{{ client.telephone }}</span>
+                <span class="text-caption cv-up">{{ client.telephone }}</span>
               </div>
               <div v-if="adresseLine(client)" class="row items-start no-wrap q-gutter-xs">
                 <q-icon name="place" size="18px" class="cv-card__ico q-mt-xs" aria-hidden="true" />
-                <span class="text-caption">{{ adresseLine(client) }}</span>
+                <span class="text-caption cv-up">{{ adresseLine(client) }}</span>
               </div>
               <div class="text-caption text-grey-7 q-mt-xs">
                 {{ countLabel(client.vehicules_count, 'véhicule', 'véhicules') }}
@@ -94,10 +94,10 @@
             </thead>
             <tbody>
               <tr v-for="v in client.vehicules" :key="v.id">
-                <td>{{ (v.proprietaire || '').trim() || '—' }}</td>
-                <td>{{ v.marque || '—' }}</td>
-                <td>{{ v.immatriculation || '—' }}</td>
-                <td class="text-caption">{{ v.numero_chassis || '—' }}</td>
+                <td class="cv-up">{{ (v.proprietaire || '').trim() || '—' }}</td>
+                <td class="cv-up">{{ v.marque || '—' }}</td>
+                <td class="cv-up">{{ v.immatriculation || '—' }}</td>
+                <td class="text-caption cv-up">{{ v.numero_chassis || '—' }}</td>
                 <td>{{ formatMec(v.date_mec) }}</td>
                 <td class="text-right">
                   <q-btn dense flat color="primary" label="Voir" no-caps @click="openVehiculeModal(v, client.id)">
@@ -703,6 +703,10 @@ useDataRefreshListener(() => queryClient.invalidateQueries({ queryKey: ['clients
 
 .cv-page__title {
   color: var(--text-primary);
+}
+
+.cv-up {
+  text-transform: uppercase;
 }
 
 .cv-card {

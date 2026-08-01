@@ -367,7 +367,8 @@ class DemandeController extends Controller
             $raw = trim((string) $request->query('q'));
             if ($raw !== '') {
                 $like = '%'.$raw.'%';
-                $query->where(function ($qq) use ($like) {
+                $patterns = $this->demandeNumeroSearchPatterns($raw);
+                $query->where(function ($qq) use ($like, $patterns) {
                     $qq->where('numero_demande', 'like', $like)
                         ->orWhere('numero_certificat', 'like', $like)
                         ->orWhere('numero_rapport_verification', 'like', $like)
@@ -389,9 +390,64 @@ class DemandeController extends Controller
                             $t->where('code', 'like', $like)
                                 ->orWhere('libelle', 'like', $like);
                         });
+
+                    if ($patterns !== []) {
+                        $this->applyDemandeNumeroTolerantSearch($qq, $patterns);
+                    }
                 });
             }
         }
+    }
+
+    /**
+     * Recherche tolérante aux formats de numéros (Ordre de service, Rapport de
+     * vérification, Certificat) : espaces ignorés, année sur 2 ou 4 chiffres.
+     *
+     * @param  list<string>  $patterns
+     */
+    private function applyDemandeNumeroTolerantSearch(Builder $qq, array $patterns): void
+    {
+        $columns = ['numero_demande', 'numero_certificat', 'numero_rapport_verification', 'numero_ordre_service'];
+
+        $qq->orWhere(function ($sub) use ($patterns, $columns): void {
+            foreach ($columns as $column) {
+                $expr = DB::raw("REPLACE(`$column`, ' ', '')");
+                foreach ($patterns as $pattern) {
+                    $sub->orWhere($expr, 'like', '%'.$pattern.'%');
+                }
+            }
+        });
+    }
+
+    /**
+     * Variantes d’un numéro pour la recherche : sans espaces, sans préfixe
+     * (ODS / RV / CERT), année 2 ↔ 4 chiffres. Ex. "RV- 1043 /2026" → "1043/2026", "1043/26".
+     *
+     * @return list<string>
+     */
+    private function demandeNumeroSearchPatterns(string $raw): array
+    {
+        $normalized = preg_replace('/\s+/u', '', trim($raw)) ?? '';
+        if ($normalized === '') {
+            return [];
+        }
+
+        $core = preg_replace('/^(ODS|RV|CERT|N°|N)[\s\-_:.#]*/iu', '', $normalized) ?? $normalized;
+        $variants = [$core];
+
+        if (preg_match('/^(\d{1,6})\/(\d{2}|\d{4})$/', $core, $m)) {
+            $numero = str_pad($m[1], 4, '0', STR_PAD_LEFT);
+            $year = $m[2];
+            if (strlen($year) === 2) {
+                $variants[] = $numero.'/'.$year;
+                $variants[] = $numero.'/20'.$year;
+            } else {
+                $variants[] = $numero.'/'.$year;
+                $variants[] = $numero.'/'.substr($year, -2);
+            }
+        }
+
+        return array_values(array_unique(array_filter($variants, static fn ($v) => $v !== '')));
     }
 
     public function store(StoreDemandeRequest $request): DemandeResource|\Illuminate\Http\JsonResponse
@@ -3363,7 +3419,7 @@ class DemandeController extends Controller
             'entete' => [
                 'numero_certificat' => $numeroCertificat,
             ],
-            'date_emission' => now()->format('d/m/Y'),
+            'date_emission' => $this->certificatDateEmission($demande, $rtcValidation),
             'lieu_emission' => $centre->ville,
             'texte_arrete' => "Les essais de cette installation ont été effectués conformément aux dispositions de l'arrêté du Ministre de l'Industrie, du Commerce , de l'Economie Verte et Numérique n°2399-20 du 6 safar 1442(24 septembre 2020) relatif aux chronotachygraphes.",
             'validite' => "Ce certificat n'a plus d'effet après chaque bris des scellés.",
@@ -3505,7 +3561,7 @@ class DemandeController extends Controller
             'entete' => [
                 'numero_certificat' => $numeroCertificat,
             ],
-            'date_emission' => now()->format('d/m/Y'),
+            'date_emission' => $this->certificatDateEmission($demande, $rtcValidation),
             'lieu_emission' => $centre->ville,
             'texte_arrete' => "Les essais de cette vérification ont été effectués conformément aux dispositions de l'arrêté du Ministre de l'Industrie, du Commerce, de l'Economie Verte et Numérique n°2399-20 du 6 safar 1442(24 septembre 2020) relatif aux chronotachygraphes.",
             'validite' => "Ce certificat n'a plus d'effet après chaque bris des scellés.",
@@ -3546,6 +3602,29 @@ class DemandeController extends Controller
         }
 
         return $payload;
+    }
+
+    /**
+     * Date affichée sur les certificats (installation, vérification périodique) :
+     * date à laquelle le rôle RTC a validé la demande (et non la date de consultation).
+     */
+    private function certificatDateEmission(Demande $demande, ?Validation $rtcValidation): string
+    {
+        if ($rtcValidation?->date_validation instanceof \DateTimeInterface) {
+            return $rtcValidation->date_validation->format('d/m/Y');
+        }
+
+        $historique = HistoriqueDemande::query()
+            ->where('demande_id', $demande->id)
+            ->where('nouveau_statut', 'validee')
+            ->orderByDesc('id')
+            ->first();
+
+        if ($historique?->date_changement instanceof \DateTimeInterface) {
+            return $historique->date_changement->format('d/m/Y');
+        }
+
+        return now()->format('d/m/Y');
     }
 
     /**

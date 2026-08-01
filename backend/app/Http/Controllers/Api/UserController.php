@@ -52,7 +52,7 @@ class UserController extends Controller
             'email' => ['required', 'email', 'max:100', 'unique:users,email'],
             'password' => ['required', 'string', 'min:8'],
             'role' => ['required', Rule::in([
-                'admin', 'dv', 'verificateur', 'installateur', 'rts', 'sous_rts', 'rc', 'dr', 'rq',
+                'admin', 'dv', 'verificateur', 'installateur', 'rts', 'sous_rts', 'rc', 'dr', 'rq', 'signature_client',
             ])],
             'telephone' => ['nullable', 'string', 'max:20'],
             'active' => ['sometimes', 'boolean'],
@@ -60,6 +60,8 @@ class UserController extends Controller
             'signature_image' => ['nullable', 'image', 'max:8192'],
             'signature_active' => ['sometimes', 'boolean'],
         ]);
+
+        $this->assertSignatureClientUniqueness($data['role'], $request);
 
         $user = User::query()->create([
             'nom' => $data['nom'],
@@ -113,7 +115,7 @@ class UserController extends Controller
             'nom' => ['sometimes', 'string', 'max:100'],
             'email' => ['sometimes', 'email', 'max:100', 'unique:users,email,'.$utilisateur->id],
             'role' => ['sometimes', Rule::in([
-                'admin', 'dv', 'verificateur', 'installateur', 'rts', 'sous_rts', 'rc', 'dr', 'rq',
+                'admin', 'dv', 'verificateur', 'installateur', 'rts', 'sous_rts', 'rc', 'dr', 'rq', 'signature_client',
             ])],
             'telephone' => ['nullable', 'string', 'max:20'],
             'active' => ['sometimes', 'boolean'],
@@ -121,6 +123,10 @@ class UserController extends Controller
             'signature_image' => ['nullable', 'image', 'max:8192'],
             'signature_active' => ['sometimes', 'boolean'],
         ]);
+
+        if (array_key_exists('role', $data)) {
+            $this->assertSignatureClientUniqueness($data['role'], $request, $utilisateur);
+        }
 
         $payload = collect($data)->except(['signature_data', 'signature_image', 'signature_active'])->all();
 
@@ -184,6 +190,24 @@ class UserController extends Controller
         $utilisateur->update(['password' => $data['password']]);
 
         return response()->json(['message' => 'Mot de passe réinitialisé.']);
+    }
+
+    private function assertSignatureClientUniqueness(string $role, Request $request, ?User $exclude = null): void
+    {
+        if ($role !== 'signature_client') {
+            return;
+        }
+
+        $query = User::query()->where('role', 'signature_client');
+        if ($exclude !== null) {
+            $query->whereKeyNot($exclude->getKey());
+        }
+
+        if ($query->exists()) {
+            throw ValidationException::withMessages([
+                'role' => ['Un seul compte « signature client » est autorisé. Un compte existe déjà.'],
+            ]);
+        }
     }
 
     private function storeInlineSignatureData(string $raw, string $targetDir): ?string

@@ -25,6 +25,7 @@ const ROLE_LABEL = {
   rc: 'RC',
   dr: 'DR',
   rq: 'RQ',
+  signature_client: 'Signature client',
 }
 
 export function roleLabelFr(role) {

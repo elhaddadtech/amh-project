@@ -122,6 +122,7 @@ const roleOptions = [
   { label: 'RC', value: 'rc' },
   { label: 'DR', value: 'dr' },
   { label: 'RQ', value: 'rq' },
+  { label: 'Signature client', value: 'signature_client' },
 ]
 
 const pwdModal = ref(false)
