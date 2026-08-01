@@ -131,18 +131,25 @@ async function main() {
     console.log(`\x1b[31m  ⚠ Aucun .zip trouvé dans ${nsisDir}\x1b[0m`)
   }
 
-  if (!signature && zipPath && existsSync(zipPath)) {
-    const keyPath = join(ROOT, 'src-tauri', 'updater.key')
-    if (existsSync(keyPath)) {
-      try {
-        const out = runCapture(`npx tauri signer sign --private-key-path "${keyPath}" --password "${UPDATER_KEY_PW}" "${zipPath}"`, { stdio: [undefined, 'pipe', 'pipe'] })
-        const m = out.match(/sign(?:ing|ature):\s*(\S+)/i)
-        if (m) signature = m[1]
-      } catch {
-        console.log(`\x1b[33m  Signature non extraite. Vous pouvez l'ajouter manuellement.\x1b[0m`)
-      }
+  const keyPath = join(ROOT, 'src-tauri', 'updater.key')
+
+  function signFile(filePath) {
+    if (!filePath || !existsSync(filePath) || !existsSync(keyPath)) return ''
+    try {
+      const out = runCapture(`npx tauri signer sign --private-key-path "${keyPath}" --password "${UPDATER_KEY_PW}" "${filePath}"`, { stdio: [undefined, 'pipe', 'pipe'] })
+      const m = out.match(/sign(?:ing|ature):\s*(\S+)/i)
+      return m ? m[1] : ''
+    } catch {
+      console.log(`\x1b[33m  Signature non extraite pour ${filePath}. Vous pouvez l'ajouter manuellement.\x1b[0m`)
+      return ''
     }
   }
+
+  if (!signature && zipPath && existsSync(zipPath)) {
+    signature = signFile(zipPath)
+  }
+
+  const apkSignature = signFile(join(apkDir, apkName))
 
   const latestJsonPath = join(ROOT, 'src-tauri', 'latest.json')
   const PUBLIC_REPO_DIR = 'D:\\P_Projet\\amh-controle-releases'
@@ -156,6 +163,7 @@ async function main() {
         url: `https://raw.githubusercontent.com/elhaddadtech/amh-controle-releases/main/v${newVersion}/${encodeURIComponent(zipName)}`,
       },
       'android': {
+        signature: apkSignature,
         url: `https://raw.githubusercontent.com/elhaddadtech/amh-controle-releases/main/v${newVersion}/${apkName}`,
       },
     },
