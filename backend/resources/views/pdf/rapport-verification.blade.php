@@ -61,22 +61,41 @@
         .tdc {
             text-transform: uppercase;
         }
-        .foot { margin-top: 4pt; text-align: center; font-size: 6.8pt; line-height: 1.05; }
         .foot {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 20pt;
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 4pt;
+            text-align: center;
+            font-size: 6.8pt;
+            line-height: 1.05;
         }
-        .foot p { margin: 0 0 1px; }
-        .foot-lines { text-align: center; }
+        .foot td {
+            border: 0 !important;
+            padding: 0;
+            vertical-align: middle;
+        }
+        .foot p {
+            margin: 0 0 1px;
+            white-space: nowrap;
+        }
+        .foot-side {
+            width: 20%;
+        }
+        .foot-lines {
+            width: 60%;
+            text-align: center;
+        }
+        .foot-semac-cell {
+            padding-left: 8pt;
+            text-align: left;
+        }
         .foot-semac {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            flex-shrink: 0;
-            margin-left: 75pt;
+            display: inline-block;
+            width: 32mm;
+            text-align: center;
+        }
+        .foot-semac .semac-logo {
+            max-width: 100%;
         }
         .emt-col-active { background: #9eb4d9; font-weight: bold; text-align: center; color: #000; }
         .emt-col-muted { background: #ececec; color: #777; font-weight: bold; text-align: center; }
@@ -150,6 +169,7 @@
             font-size: 6.8pt;
             font-weight: normal;
             text-align: center;
+            line-height: 1.05;
             margin-top: 2pt;
         }
         .validation-cell {
@@ -376,7 +396,8 @@
     $footLine = fn (string $key, string $fallback): string => trim((string) ($foot[$key] ?? '')) ?: $fallback;
     $semac = is_array($p['semac'] ?? null) ? $p['semac'] : [];
     $semacEnabled = ! empty($semac['enabled']);
-    $semacText = trim((string) ($semac['text'] ?? '')) ?: 'AI 15/2025';
+    $semacText = \App\Models\CentreConfiguration::normalizeRapportSemacText(is_string($semac['text'] ?? null) ? $semac['text'] : null);
+    $semacTextColor = \App\Models\CentreConfiguration::normalizeRapportSemacColor(is_string($semac['text_color'] ?? null) ? $semac['text_color'] : null);
     $semacLogo = is_array($semac['logo'] ?? null) ? $semac['logo'] : [];
     $semacLogoPath = is_string($semacLogo['path'] ?? null) ? $semacLogo['path'] : null;
     $semacLogoOk = is_string($semacLogoPath) && $semacLogoPath !== '' && is_readable($semacLogoPath);
@@ -519,22 +540,29 @@
     </tr>
 </table>
 
-<div class="foot">
-    <div class="foot-lines">
+<table class="foot">
+    <tr>
+        <td class="foot-side">&nbsp;</td>
+        <td class="foot-lines">
         <p>{{ $footLine('ligne1', 'AMH CONTRÔLE, Z.I GENAYA LOT 435 RDC GZENAYA - Tanger - Maroc') }}</p>
         <p>{{ $footLine('ligne2', 'Tél: 08647402 / Email: amhcontroltanger@gmail.com') }}</p>
         <p>{{ $footLine('ligne3', 'ICE: 002616887000015 - RC: 108613 - Patente: 52901877') }}</p>
         <p>{{ $footLine('ligne4', 'IF: 45993444 - CNSS: 2806237') }}</p>
-    </div>
-    @if($semacEnabled)
-    <div class="foot-semac">
-        @if($semacLogoOk)
-            <img src="{{ $semacLogoSrc }}" alt="SEMAC" class="semac-logo">
-        @endif
-        <div class="semac-text">{{ $semacText }}</div>
-    </div>
-    @endif
-</div>
+        </td>
+        <td class="foot-side foot-semac-cell">
+            @if($semacEnabled)
+            <div class="foot-semac">
+                @if($semacLogoOk)
+                    <img src="{{ $semacLogoSrc }}" alt="SEMAC" class="semac-logo">
+                @endif
+                <div class="semac-text" style="color: {{ $semacTextColor }};">{!! nl2br(e($semacText)) !!}</div>
+            </div>
+            @else
+                &nbsp;
+            @endif
+        </td>
+    </tr>
+</table>
 
 </body>
 </html>

@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 class CentreConfiguration extends Model
 {
     public const SINGLETON_ID = 1;
+    public const DEFAULT_RAPPORT_VERIFICATION_SEMAC_TEXT = "MCI/CA AL AI 15/2025\nNM ISO/CEI 17020";
+    public const DEFAULT_RAPPORT_VERIFICATION_SEMAC_COLOR = '#00843D';
 
     private const DOCUMENT_FIELD_PREFIXES = [
         'ordre_service' => 'doc_ordre_service',
@@ -53,6 +55,7 @@ class CentreConfiguration extends Model
         'doc_certificat_vp_titre',
         'rapport_verification_semac_enabled',
         'rapport_verification_semac_text',
+        'rapport_verification_semac_text_color',
     ];
 
     /**
@@ -93,8 +96,33 @@ class CentreConfiguration extends Model
             'doc_certificat_vp_version' => 'V 01',
             'doc_certificat_vp_titre' => 'Vérification périodique des chronotachygraphe',
             'rapport_verification_semac_enabled' => false,
-            'rapport_verification_semac_text' => 'AI 15/2025',
+            'rapport_verification_semac_text' => self::DEFAULT_RAPPORT_VERIFICATION_SEMAC_TEXT,
+            'rapport_verification_semac_text_color' => self::DEFAULT_RAPPORT_VERIFICATION_SEMAC_COLOR,
         ];
+    }
+
+    public static function normalizeRapportSemacText(?string $value): string
+    {
+        $text = trim(str_replace(["\r\n", "\r"], "\n", (string) $value));
+        if ($text === '' || $text === 'AI 15/2025') {
+            return self::DEFAULT_RAPPORT_VERIFICATION_SEMAC_TEXT;
+        }
+
+        $singleLine = preg_replace('/\s+/', ' ', $text) ?: $text;
+        if (strcasecmp($singleLine, 'MCI/CA AL AI 15/2025 NM ISO/CEI 17020') === 0) {
+            return self::DEFAULT_RAPPORT_VERIFICATION_SEMAC_TEXT;
+        }
+
+        return $text;
+    }
+
+    public static function normalizeRapportSemacColor(?string $value): string
+    {
+        $color = trim((string) $value);
+
+        return preg_match('/^#[0-9A-Fa-f]{6}$/', $color) === 1
+            ? strtoupper($color)
+            : self::DEFAULT_RAPPORT_VERIFICATION_SEMAC_COLOR;
     }
 
     public static function current(): self

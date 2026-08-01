@@ -111,18 +111,35 @@
                 dense
               />
               <div class="text-caption text-grey-6 q-mt-xs">
-                Le logo et la référence « AI 15/2025 » apparaissent sous l'en-tête du rapport (aperçu, PDF et impression).
+                Le logo et la reference SEMAC apparaissent sous l'en-tete du rapport (apercu, PDF et impression).
               </div>
             </div>
             <div class="col-12 col-md-7">
-              <q-input
-                v-model="form.rapport_verification_semac_text"
-                label="Référence SEMAC affichée"
-                placeholder="AI 15/2025"
-                outlined
-                dense
-                :disable="!form.rapport_verification_semac_enabled"
-              />
+              <div class="row q-col-gutter-sm">
+                <div class="col-12 col-sm-8">
+                  <q-input
+                    v-model="form.rapport_verification_semac_text"
+                    label="Référence SEMAC affichée"
+                    :placeholder="DEFAULT_RAPPORT_VERIFICATION_SEMAC_TEXT"
+                    outlined
+                    dense
+                    type="textarea"
+                    autogrow
+                    hint="Premiere ligne: MCI/CA AL AI 15/2025; deuxieme ligne: NM ISO/CEI 17020"
+                    :disable="!form.rapport_verification_semac_enabled"
+                  />
+                </div>
+                <div class="col-12 col-sm-4">
+                  <q-input
+                    v-model="form.rapport_verification_semac_text_color"
+                    label="Couleur du texte"
+                    outlined
+                    dense
+                    type="color"
+                    :disable="!form.rapport_verification_semac_enabled"
+                  />
+                </div>
+              </div>
             </div>
           </div>
           <q-separator />
@@ -223,6 +240,12 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useQuasar } from 'quasar'
 import http, { getApiErrorMessage } from '../api/http'
 import { CENTRE_ASSET_KEYS, centreAssetUrl } from '../utils/centreAssets'
+import {
+  DEFAULT_RAPPORT_VERIFICATION_SEMAC_COLOR,
+  DEFAULT_RAPPORT_VERIFICATION_SEMAC_TEXT,
+  normalizeRapportVerificationSemacColor,
+  normalizeRapportVerificationSemacText,
+} from '../utils/rapportSemacText'
 
 const $q = useQuasar()
 const loading = ref(false)
@@ -266,7 +289,8 @@ const defaults = {
   doc_certificat_vp_version: 'V 01',
   doc_certificat_vp_titre: 'Vérification périodique des chronotachygraphe',
   rapport_verification_semac_enabled: false,
-  rapport_verification_semac_text: 'AI 15/2025',
+  rapport_verification_semac_text: DEFAULT_RAPPORT_VERIFICATION_SEMAC_TEXT,
+  rapport_verification_semac_text_color: DEFAULT_RAPPORT_VERIFICATION_SEMAC_COLOR,
 }
 
 const form = reactive({ ...defaults })
@@ -316,6 +340,8 @@ function applyData(data) {
     }
   }
   form.rapport_verification_semac_enabled = Boolean(form.rapport_verification_semac_enabled)
+  form.rapport_verification_semac_text = normalizeRapportVerificationSemacText(form.rapport_verification_semac_text)
+  form.rapport_verification_semac_text_color = normalizeRapportVerificationSemacColor(form.rapport_verification_semac_text_color)
 }
 
 function assetPreviewUrl(asset) {
@@ -363,9 +389,16 @@ async function save() {
   saving.value = true
   try {
     const payload = Object.fromEntries(
-      Object.entries(form).map(([key, value]) =>
-        typeof value === 'boolean' ? [key, value] : [key, String(value ?? '').trim()],
-      ),
+      Object.entries(form).map(([key, value]) => {
+        if (typeof value === 'boolean') return [key, value]
+        const normalizedValue =
+          key === 'rapport_verification_semac_text'
+            ? normalizeRapportVerificationSemacText(value)
+            : key === 'rapport_verification_semac_text_color'
+              ? normalizeRapportVerificationSemacColor(value)
+            : String(value ?? '').trim()
+        return [key, normalizedValue]
+      }),
     )
     const { data } = await http.put('/super-admin/centre-configuration', payload)
     applyData(data?.data)

@@ -2984,7 +2984,7 @@ class DemandeController extends Controller
      *    Équipements & compatibilité de la fiche d'intervention VAI.
      *
      * @param  array<string, mixed>  $ivMeta
-     * @return array{enabled: bool, text: string, logo: array{path: string|null, ok: bool, url: string, key: string}}
+     * @return array{enabled: bool, text: string, text_color: string, logo: array{path: string|null, ok: bool, url: string, key: string}}
      */
     private function rapportSemacPayload(CentreConfiguration $centre, array $ivMeta = []): array
     {
@@ -2993,7 +2993,8 @@ class DemandeController extends Controller
 
         return [
             'enabled' => $configEnabled && $inspectionSousAccreditation,
-            'text' => trim((string) ($centre->rapport_verification_semac_text ?? '')) ?: 'AI 15/2025',
+            'text' => CentreConfiguration::normalizeRapportSemacText($centre->rapport_verification_semac_text ?? null),
+            'text_color' => CentreConfiguration::normalizeRapportSemacColor($centre->rapport_verification_semac_text_color ?? null),
             'logo' => $this->centreAssetPayload(CentreAsset::KEY_SEMAC_LOGO),
         ];
     }

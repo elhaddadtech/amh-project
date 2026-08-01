@@ -29,6 +29,12 @@ class CentreConfigurationController extends Controller
         $payload = [];
         foreach ($data as $key => $value) {
             $payload[$key] = is_string($value) ? trim($value) : $value;
+            if ($key === 'rapport_verification_semac_text') {
+                $payload[$key] = CentreConfiguration::normalizeRapportSemacText(is_string($payload[$key]) ? $payload[$key] : null);
+            }
+            if ($key === 'rapport_verification_semac_text_color') {
+                $payload[$key] = CentreConfiguration::normalizeRapportSemacColor(is_string($payload[$key]) ? $payload[$key] : null);
+            }
             if ($payload[$key] === '') {
                 $payload[$key] = in_array($key, $this->nullableFields(), true) ? null : '';
             }
@@ -95,6 +101,7 @@ class CentreConfigurationController extends Controller
             'doc_certificat_vp_titre' => ['required', 'string', 'max:255'],
             'rapport_verification_semac_enabled' => ['nullable', 'boolean'],
             'rapport_verification_semac_text' => ['nullable', 'string', 'max:120'],
+            'rapport_verification_semac_text_color' => ['nullable', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/'],
         ];
     }
 

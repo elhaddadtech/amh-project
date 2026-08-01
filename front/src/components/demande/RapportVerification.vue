@@ -233,7 +233,7 @@
         </tbody>
       </table>
 
-      <footer class="rv-doc-footer">
+      <footer class="rv-doc-footer" :class="{ 'rv-doc-footer--semac': semacEnabled }">
         <div class="rv-doc-footer-lines">
           <p>{{ footerLine('ligne1', 'AMH CONTRÔLE, Z.I GENAYA LOT 435 RDC GZENAYA - Tanger - Maroc') }}</p>
           <p>{{ footerLine('ligne2', 'Tél: 08647402 / Email: amhcontroltanger@gmail.com') }}</p>
@@ -248,7 +248,9 @@
             class="rv-semac-logo"
             @error="semacLogoLoaded = false"
           />
-          <span class="rv-semac-text">{{ semacText }}</span>
+          <span class="rv-semac-text" :style="{ color: semacTextColor }">
+            <span v-for="line in semacTextLines" :key="line">{{ line }}</span>
+          </span>
         </div>
       </footer>
     </div>
@@ -271,6 +273,7 @@ import {
 } from '../../utils/rapportPisteBancLabel'
 import { formatDecimalField, formatSignedDecimalField } from '../../utils/decimalInput'
 import { CENTRE_ASSET_KEYS, centreAssetUrl } from '../../utils/centreAssets'
+import { normalizeRapportVerificationSemacColor, rapportVerificationSemacLines } from '../../utils/rapportSemacText'
 import SignatureImg from '../ui/SignatureImg.vue'
 
 const props = defineProps({
@@ -350,10 +353,8 @@ const rvDocPage = computed(() => {
 })
 
 const semacEnabled = computed(() => Boolean(p.value?.semac?.enabled))
-const semacText = computed(() => {
-  const t = String(p.value?.semac?.text ?? '').trim()
-  return t || 'AI 15/2025'
-})
+const semacTextLines = computed(() => rapportVerificationSemacLines(p.value?.semac?.text))
+const semacTextColor = computed(() => normalizeRapportVerificationSemacColor(p.value?.semac?.text_color))
 const semacLogoUrl = computed(() => centreAssetUrl(CENTRE_ASSET_KEYS.semacLogo))
 const semacLogoLoaded = ref(true)
 
@@ -554,11 +555,13 @@ watch(
 }
 
 .rv-semac-text {
-  display: block;
+  display: flex;
+  flex-direction: column;
   font-size: 8pt;
   font-weight: 400;
+  line-height: 1.05;
   margin-top: 3px;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .rv-header-title-col {
@@ -847,8 +850,20 @@ watch(
   color: #000;
 }
 
+.rv-doc-footer--semac {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  column-gap: clamp(14px, 7mm, 28px);
+  width: 100%;
+}
+
 .rv-doc-footer-lines {
+  justify-self: center;
   text-align: center;
+}
+
+.rv-doc-footer--semac .rv-doc-footer-lines {
+  grid-column: 2;
 }
 
 .rv-doc-footer-semac {
@@ -856,12 +871,15 @@ watch(
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  justify-self: start;
   flex-shrink: 0;
-  margin-left: 100px;
+  grid-column: 3;
+  margin-left: 0;
 }
 
 .rv-doc-footer p {
   margin: 0 0 2px;
+  white-space: nowrap;
 }
 
 .rv-doc-footer-last {
