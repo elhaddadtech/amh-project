@@ -1,6 +1,15 @@
 <template>
   <div :class="{ 'dark': isDark }">
     <router-view />
+
+    <q-dialog v-model="progressDialogVisible" persistent>
+      <UpdateProgressDialog
+        :progress="downloadProgress"
+        :status="downloadStatus"
+        :error="downloadError"
+        @close="progressDialogVisible = false"
+      />
+    </q-dialog>
   </div>
 </template>
 
@@ -9,10 +18,21 @@ import { ref, watch, provide, onMounted } from 'vue'
 import { useQuasar } from 'quasar'
 import { useAuthStore } from './stores/auth'
 import { useAppUpdate } from './composables/useAppUpdate'
+import UpdateProgressDialog from './components/UpdateProgressDialog.vue'
 
 const $q = useQuasar()
 const authStore = useAuthStore()
-const { updateAvailable, latestVersion, releaseNotes, download, check, checking } = useAppUpdate()
+const {
+  updateAvailable,
+  latestVersion,
+  releaseNotes,
+  download,
+  check,
+  downloading,
+  downloadProgress,
+  downloadStatus,
+  downloadError,
+} = useAppUpdate()
 
 function syncBodyThemeClass(active) {
   if (typeof document === 'undefined') return
@@ -29,6 +49,32 @@ watch(
     syncBodyThemeClass(val)
   },
   { immediate: true },
+)
+
+const progressDialogVisible = ref(false)
+
+watch(downloading, (active) => {
+  if (active) {
+    progressDialogVisible.value = true
+  } else if (downloadStatus.value !== 'error') {
+    progressDialogVisible.value = false
+  }
+})
+
+watch(
+  downloadStatus,
+  (status) => {
+    if (status === 'error') {
+      setTimeout(() => {
+        progressDialogVisible.value = false
+        $q.notify({
+          type: 'negative',
+          message: downloadError.value || 'Échec du téléchargement de la mise à jour.',
+          timeout: 6000,
+        })
+      }, 1500)
+    }
+  },
 )
 
 onMounted(async () => {

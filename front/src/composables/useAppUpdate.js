@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import { Capacitor } from '@capacitor/core'
+import { Capacitor, registerPlugin } from '@capacitor/core'
 import { App as CapacitorApp } from '@capacitor/app'
 import { Browser } from '@capacitor/browser'
 import pkg from '../../package.json'
@@ -30,9 +30,17 @@ function compareVersions(a, b) {
   return 0
 }
 
+const AmhUpdater = Capacitor.isNativePlatform()
+  ? registerPlugin('AmhUpdater', { android: true })
+  : null
+
 export function useAppUpdate() {
   const updateAvailable = ref(false)
   const checking = ref(false)
+  const downloading = ref(false)
+  const downloadProgress = ref(0)
+  const downloadStatus = ref('') // 'downloading' | 'installing' | 'error' | ''
+  const downloadError = ref('')
   const latestVersion = ref('')
   const releaseNotes = ref('')
   const downloadUrl = ref('')
@@ -79,23 +87,113 @@ export function useAppUpdate() {
     }
   }
 
+  function resetDownloadState() {
+    downloading.value = false
+    downloadProgress.value = 0
+    downloadStatus.value = ''
+    downloadError.value = ''
+  }
+
   function download() {
     if (!downloadUrl.value) return
+    resetDownloadState()
+    downloading.value = true
 
     if (isAndroid()) {
-      Browser.open({ url: downloadUrl.value })
+      downloadAndroid()
     } else if (isTauri()) {
-      import('@tauri-apps/plugin-updater').then(({ check: tauriCheck, install }) => {
-        tauriCheck().then((update) => {
-          if (update?.available) {
-            update.downloadAndInstall().then(() => {
-              window.location.reload()
-            })
-          }
-        })
-      })
+      downloadTauri()
     } else {
       window.open(downloadUrl.value, '_blank')
+      downloading.value = false
+    }
+  }
+
+  function downloadTauri() {
+    Promise.all([
+      import('@tauri-apps/plugin-updater'),
+      import('@tauri-apps/plugin-process'),
+    ])
+      .then(([{ check: tauriCheck }, { relaunch }]) => tauriCheck())
+      .then(async (update) => {
+        if (!update) {
+          downloadStatus.value = 'error'
+          downloadError.value = 'Aucune mise à jour trouvée'
+          downloading.value = false
+          return
+        }
+        try {
+          downloadStatus.value = 'downloading'
+          downloadProgress.value = 0
+          let totalBytes = 0
+          let downloadedBytes = 0
+          await update.downloadAndInstall((event) => {
+            if (event.event === 'Started') {
+              downloadStatus.value = 'downloading'
+              downloadProgress.value = 0
+              totalBytes = Number(event.data.contentLength || 0)
+              downloadedBytes = 0
+            } else if (event.event === 'Progress') {
+              downloadedBytes += Number(event.data.chunkLength || 0)
+              if (totalBytes > 0) {
+                downloadProgress.value = Math.min(100, Math.round((downloadedBytes / totalBytes) * 100))
+              }
+            } else if (event.event === 'Finished') {
+              downloadProgress.value = 100
+              downloadStatus.value = 'installing'
+            }
+          })
+          downloadStatus.value = 'installing'
+          downloadProgress.value = 100
+          await relaunch()
+        } catch (e) {
+          downloadStatus.value = 'error'
+          downloadError.value = e?.message || 'Erreur pendant l’installation'
+          downloading.value = false
+        }
+      })
+      .catch((e) => {
+        downloadStatus.value = 'error'
+        downloadError.value = e?.message || 'Erreur pendant l’installation'
+        downloading.value = false
+      })
+  }
+
+  function downloadAndroid() {
+    if (!AmhUpdater) {
+      Browser.open({ url: downloadUrl.value })
+      downloading.value = false
+      return
+    }
+    try {
+      AmhUpdater.addListener('amhUpdateProgress', (data) => {
+        const status = data?.status || ''
+        if (status === 'downloading') {
+          downloadStatus.value = 'downloading'
+          downloadProgress.value = Number(data.progress || 0)
+        } else if (status === 'installing') {
+          downloadStatus.value = 'installing'
+          downloadProgress.value = 100
+        } else if (status === 'error') {
+          downloadStatus.value = 'error'
+          downloadError.value = data?.error || 'Erreur de téléchargement'
+          downloading.value = false
+        }
+      })
+      AmhUpdater.downloadAndInstall({ url: downloadUrl.value })
+        .then(() => {
+          downloadStatus.value = 'installing'
+          downloadProgress.value = 100
+        })
+        .catch((e) => {
+          downloadStatus.value = 'error'
+          downloadError.value = e?.message || 'Erreur de téléchargement'
+          downloading.value = false
+        })
+    } catch (e) {
+      downloadStatus.value = 'error'
+      downloadError.value = e?.message || 'Erreur de téléchargement'
+      downloading.value = false
     }
   }
 
@@ -107,6 +205,10 @@ export function useAppUpdate() {
   return {
     updateAvailable,
     checking,
+    downloading,
+    downloadProgress,
+    downloadStatus,
+    downloadError,
     latestVersion,
     releaseNotes,
     downloadUrl,

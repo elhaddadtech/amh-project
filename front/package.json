@@ -1,7 +1,7 @@
 {
   "name": "vue-login",
   "private": true,
-  "version": "1.0.7",
+  "version": "1.0.8",
   "type": "module",
   "scripts": {
     "postinstall": "node scripts/generate-network-config.js",
@@ -25,6 +25,7 @@
     "@quasar/extras": "^1.18.0",
     "@tanstack/vue-query": "^5.100.1",
     "@tauri-apps/api": "2.11.0",
+    "@tauri-apps/plugin-process": "^2.3.1",
     "@tauri-apps/plugin-updater": "^2.10.1",
     "@vee-validate/yup": "^4.15.1",
     "axios": "^1.15.0",

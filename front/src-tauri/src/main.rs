@@ -144,6 +144,7 @@ fn print_pdf_posix(path: &PathBuf, printer_name: Option<&str>) -> Result<(), Str
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .invoke_handler(tauri::generate_handler![print_pdf_silent, list_printers])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
