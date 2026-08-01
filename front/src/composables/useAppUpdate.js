@@ -30,6 +30,18 @@ function compareVersions(a, b) {
   return 0
 }
 
+function formatError(e, fallback = 'Erreur pendant l’installation') {
+  if (typeof e === 'string' && e.trim()) return e
+  const msg = e?.message || e?.toString?.()
+  if (msg && msg !== '[object Object]') return msg
+  try {
+    const json = JSON.stringify(e)
+    if (json && json !== '{}' && json !== '"null"') return json
+  } catch {
+  }
+  return fallback
+}
+
 const AmhUpdater = Capacitor.isNativePlatform()
   ? registerPlugin('AmhUpdater', { android: true })
   : null
@@ -147,14 +159,16 @@ export function useAppUpdate() {
           downloadProgress.value = 100
           await relaunch()
         } catch (e) {
+          console.error('[AMH] Tauri update error:', e)
           downloadStatus.value = 'error'
-          downloadError.value = e?.message || 'Erreur pendant l’installation'
+          downloadError.value = formatError(e)
           downloading.value = false
         }
       })
       .catch((e) => {
+        console.error('[AMH] Tauri update failed:', e)
         downloadStatus.value = 'error'
-        downloadError.value = e?.message || 'Erreur pendant l’installation'
+        downloadError.value = formatError(e)
         downloading.value = false
       })
   }
@@ -176,7 +190,7 @@ export function useAppUpdate() {
           downloadProgress.value = 100
         } else if (status === 'error') {
           downloadStatus.value = 'error'
-          downloadError.value = data?.error || 'Erreur de téléchargement'
+          downloadError.value = formatError(data?.error, 'Erreur de téléchargement')
           downloading.value = false
         }
       })
@@ -187,12 +201,12 @@ export function useAppUpdate() {
         })
         .catch((e) => {
           downloadStatus.value = 'error'
-          downloadError.value = e?.message || 'Erreur de téléchargement'
+          downloadError.value = formatError(e, 'Erreur de téléchargement')
           downloading.value = false
         })
     } catch (e) {
       downloadStatus.value = 'error'
-      downloadError.value = e?.message || 'Erreur de téléchargement'
+      downloadError.value = formatError(e, 'Erreur de téléchargement')
       downloading.value = false
     }
   }
