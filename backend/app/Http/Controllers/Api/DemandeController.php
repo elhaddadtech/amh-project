@@ -5768,11 +5768,11 @@ class DemandeController extends Controller
 
     private function certificatVpEtatChronoLabel(?\App\Models\EssaisMetrologique $em): string
     {
-        if ($em === null || $em->compatible_etalonnage === null) {
+        if ($em === null) {
             return '—';
         }
 
-        return $em->compatible_etalonnage ? 'Conforme' : 'Non conforme';
+        return $em->compatible_etalonnage === false ? 'Non conforme' : 'Conforme';
     }
 
     private function certificatVpScellementsLabel(?\App\Models\PlombagesControle $p): string
@@ -5814,11 +5814,8 @@ class DemandeController extends Controller
         if (is_string($refus) && trim($refus) !== '') {
             return 'Non conforme';
         }
-        if ($em->compatible_etalonnage === null) {
-            return '—';
-        }
 
-        return $em->compatible_etalonnage ? 'Conforme' : 'Non conforme';
+        return $em->compatible_etalonnage === false ? 'Non conforme' : 'Conforme';
     }
 
     private function formatRapportActiviteDisque(?\App\Models\ControleDisque $cd): string

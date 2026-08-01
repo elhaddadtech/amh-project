@@ -87,6 +87,8 @@
             <div v-else class="spinner"></div>
           </button>
         </q-form>
+
+        <div class="login-version">v{{ pkg.version }}</div>
       </div>
     </div>
 
@@ -104,6 +106,7 @@ import { ref, reactive } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { CENTRE_ASSET_KEYS, centreAssetUrl } from '../utils/centreAssets'
+import pkg from '../../package.json'
 
 const router = useRouter()
 const route = useRoute()
@@ -538,6 +541,13 @@ const handleLogin = async () => {
 .login-btn:disabled {
   opacity: 0.7;
   cursor: not-allowed;
+}
+
+.login-version {
+  margin-top: 24px;
+  text-align: center;
+  color: #64748b;
+  font-size: 13px;
 }
 
 .spinner {
