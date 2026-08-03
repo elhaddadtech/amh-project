@@ -530,18 +530,17 @@ watch(
 .rv-header-logo {
   width: 34%;
   vertical-align: middle !important;
-  padding: 4px 8px;
+  padding: 2mm 4mm;
   text-align: center;
 }
 
 .rv-header-logo-img {
   display: block;
-  margin-left: auto;
-  margin-right: auto;
-  max-width: 100%;
-  width: auto;
+  margin: 0 auto;
+  width: 58mm;
+  max-width: 94%;
   height: auto;
-  max-height: 22mm;
+  max-height: 28mm;
   object-fit: contain;
 }
 

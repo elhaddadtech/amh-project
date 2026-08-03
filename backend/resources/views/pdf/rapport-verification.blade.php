@@ -39,9 +39,10 @@
         .mono { font-family: Helvetica, Arial, DejaVu Sans, sans-serif; font-size: 9.2pt; }
         .logo {
             display: block;
-            max-height: 16mm;
-            max-width: 48mm;
-            width: auto;
+            margin: 0 auto;
+            width: 58mm;
+            max-width: 94%;
+            max-height: 28mm;
             height: auto;
             object-fit: contain;
         }
@@ -406,7 +407,7 @@
 
 <table>
     <tr>
-        <td style="width:34%; vertical-align:middle; padding: 4px 8px;">
+        <td style="width:34%; vertical-align:middle; padding: 2mm 4mm; text-align:center;">
             @if($logoOk)
                 <img src="{{ $logoSrc }}" alt="AMH" class="logo">
             @else
