@@ -89,7 +89,7 @@ class DemandeListExportService
 
         return [
             $this->dateCell($this->interventionDate($demande) ?? $demande->date_demande),
-            $this->ordreInterventionColonne($demande),
+            $this->certificatNumeroColonne($demande),
             $this->prestationLabel($demande),
             $this->cell($demande->vehicule?->proprietaire),
             $this->cell($demande->vehicule?->immatriculation),
@@ -99,11 +99,17 @@ class DemandeListExportService
         ];
     }
 
-    private function ordreInterventionColonne(Demande $demande): string
+    private function certificatNumeroColonne(Demande $demande): string
     {
-        $raw = $demande->numero_ordre_service ?? $demande->numero_demande;
+        $raw = filled($demande->numero_certificat_provisoire)
+            ? $demande->numero_certificat_provisoire
+            : $demande->numero_certificat;
 
-        return mb_strtoupper(Demande::formatNumeroAnneeCourtePourAffichage($raw));
+        if ($raw === null || $raw === '') {
+            return '—';
+        }
+
+        return mb_strtoupper(Demande::formatCertificatNumeroPourAffichage($raw));
     }
 
     private function interventionDate(Demande $demande): mixed
