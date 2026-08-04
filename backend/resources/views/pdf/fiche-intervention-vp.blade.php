@@ -57,15 +57,15 @@
             font-weight: bold;
             text-align: center;
         }
-        .hdr-left { width: 34%; vertical-align: middle; text-align: center; padding: 2px 4px; }
+        .hdr-left { width: 34%; vertical-align: middle; text-align: center; padding: 1mm 3mm; }
         .hdr-center { width: 46%; padding: 0; vertical-align: top; }
         .hdr-right { width: 20%; padding: 0; vertical-align: top; }
         .logo {
             display: block;
-            width: auto;
+            width: 48mm;
+            max-width: 94%;
             height: auto;
-            max-width: 80%;
-            max-height: 10mm;
+            max-height: 22mm;
             object-fit: contain;
             margin: 0 auto;
         }

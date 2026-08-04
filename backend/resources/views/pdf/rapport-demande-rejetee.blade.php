@@ -11,7 +11,15 @@
         th, td { border: 1px solid #000; padding: 2px 4px; vertical-align: top; }
         .th-head { background: #e7ecf5; font-weight: bold; text-align: left; }
         .th-section { background: #4472c4; color: #fff; font-weight: bold; text-align: center; text-transform: uppercase; }
-        .logo { max-height: 30px; max-width: 100%; display: block; }
+        .logo {
+            display: block;
+            margin: 0 auto;
+            width: 38mm;
+            max-width: 94%;
+            height: auto;
+            max-height: 24mm;
+            object-fit: contain;
+        }
         .top-meta th, .top-meta td { font-size: 6.4pt; padding: 1px 3px; }
         .muted { color: #666; font-style: italic; }
         .sig { max-height: 72px; max-width: 100%; display: block; margin-top: 4px; }
@@ -77,7 +85,7 @@
 
 <table>
     <tr>
-        <td style="width:22%;">
+        <td style="width:22%; text-align:center; vertical-align:middle; padding:2mm 3mm;">
             @if(!empty($logoPdfSrc))
                 <img src="{{ $logoPdfSrc }}" alt="AMH" class="logo">
             @elseif($logoOk)

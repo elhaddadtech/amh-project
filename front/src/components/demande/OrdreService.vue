@@ -599,21 +599,22 @@ watch(
 .os-header-logo {
   vertical-align: middle !important;
   text-align: center;
+  padding: 2mm 3mm !important;
 }
 
 .os-header-logo-wrap {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 22mm;
+  min-height: 24mm;
 }
 
 .os-header-logo-img {
   display: block;
-  width: 35mm;
-  max-width: 100%;
+  width: 38mm;
+  max-width: 94%;
   height: auto;
-  max-height: 26mm;
+  max-height: 24mm;
   object-fit: contain;
   margin: 0 auto;
 }
@@ -1132,13 +1133,13 @@ watch(
   }
 
   .os-header-logo-img {
-    width: 30mm !important;
-    max-width: 100% !important;
-    max-height: 16mm !important;
+    width: 38mm !important;
+    max-width: 94% !important;
+    max-height: 24mm !important;
   }
 
   .os-header-logo-wrap {
-    min-height: 0 !important;
+    min-height: 22mm !important;
   }
 
   .os-id-lines {

@@ -440,12 +440,17 @@ watch(
 .fi-header-logo {
   width: 20%;
   vertical-align: middle !important;
+  padding: 2mm 3mm !important;
+  text-align: center;
 }
 
 .fi-header-logo-img {
   display: block;
-  max-width: 100%;
-  max-height: 48px;
+  margin: 0 auto;
+  width: 34mm;
+  max-width: 94%;
+  height: auto;
+  max-height: 22mm;
   object-fit: contain;
 }
 

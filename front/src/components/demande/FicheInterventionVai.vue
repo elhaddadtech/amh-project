@@ -337,7 +337,10 @@
               </template>
               <td class="fiai-td-mid">{{ row.duree_min ?? '3' }}</td>
               <td class="fiai-td-mid">{{ activiteFicheLabel(row) }}</td>
-              <td colspan="4" class="fiai-td-mid">&nbsp;</td>
+              <td class="fiai-td-mid"><span class="fiai-ul">{{ fieldUlUnit(row.valeur_mesuree, 'km/h') }}</span></td>
+              <td class="fiai-td-mid"><span class="fiai-ul">{{ activityEcartDisplay(row.ecart) }}</span></td>
+              <td class="fiai-td-check">{{ marksOuiNon(row.conforme).oui }}</td>
+              <td class="fiai-td-check">{{ marksOuiNon(row.conforme).non }}</td>
             </tr>
           </tbody>
         </table>
@@ -447,7 +450,7 @@ import http from '../../api/http'
 import { fetchDemandeReportDataCached, invalidateDemandeReportDataCache } from '../../utils/demandeReportDataCache'
 import { useNotificationStore } from '../../stores/notification'
 import { formatDateFr } from '../../utils/demandeListDisplay'
-import { formatDecimalField } from '../../utils/decimalInput'
+import { formatDecimalField, formatSignedDecimalField } from '../../utils/decimalInput'
 import { pneuUsureFicheRow } from '../../utils/usurePneus'
 import { normalizeChronoVoltageLabel } from '../../utils/chronoVoltage'
 import { CENTRE_ASSET_KEYS, centreAssetUrl } from '../../utils/centreAssets'
@@ -628,6 +631,12 @@ function fieldUlUnit(v, unit) {
   return `${s !== '' ? s : String(v)} ${unit}`
 }
 
+function activityEcartDisplay(v) {
+  if (v === null || v === undefined || v === '') return '\u00a0'
+  const s = formatSignedDecimalField(v)
+  return s ? `${s} km/h` : '\u00a0'
+}
+
 const chronoVoltageLabel = computed(() => normalizeChronoVoltageLabel(p.value?.chronotachygraphe?.voltage))
 const chronoVoltage12 = computed(() => (chronoVoltageLabel.value === '12V' ? '\u2612' : '\u2610'))
 const chronoVoltage24 = computed(() => (chronoVoltageLabel.value === '24V' ? '\u2612' : '\u2610'))
@@ -751,16 +760,16 @@ watch(() => [props.demandeId, props.refreshKey], () => load(), { immediate: true
   vertical-align: middle !important;
   text-align: center;
   line-height: 0;
-  padding: 4px 8px;
+  padding: 2mm 4mm;
 }
 
 .fiai-header-logo-img {
   display: block;
   margin: 0 auto;
-  width: auto;
+  width: 58mm;
+  max-width: 94%;
   height: auto;
-  max-width: 80%;
-  max-height: 18mm;
+  max-height: 28mm;
   object-fit: contain;
 }
 

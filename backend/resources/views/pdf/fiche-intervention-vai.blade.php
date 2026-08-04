@@ -82,15 +82,15 @@
             line-height: 0;
             font-size: 0;
         }
-        .hdr-left { width: 34%; vertical-align: middle; text-align: center; padding: 4px 8px; }
+        .hdr-left { width: 34%; vertical-align: middle; text-align: center; padding: 2mm 4mm; }
         .hdr-center { width: 46%; padding: 0; vertical-align: top; }
         .hdr-right { width: 20%; padding: 0; vertical-align: top; }
         .logo {
             display: block;
-            width: auto;
+            width: 58mm;
+            max-width: 94%;
             height: auto;
-            max-width: 80%;
-            max-height: 16mm;
+            max-height: 28mm;
             object-fit: contain;
             margin: 0 auto;
         }
@@ -217,6 +217,16 @@
         return e((string) $v).' '.e($unit);
     };
     $mark = fn ($v, $on) => $v === $on ? '☒' : '☐';
+    $ulSignedUnit = function ($v, $unit) {
+        $blankDash = html_entity_decode('&mdash;', ENT_QUOTES, 'UTF-8');
+        if ($v === null || $v === '' || trim((string) $v) === $blankDash) return '&nbsp;';
+        $n = is_numeric($v) ? (float) $v : null;
+        if ($n === null) return e((string) $v).' '.e($unit);
+        $body = str_replace('.', ',', (string) abs($n));
+        $signed = $n > 0 ? '+'.$body : ($n < 0 ? '-'.$body : $body);
+
+        return e($signed).' '.e($unit);
+    };
     $markOkNok = function ($ok) {
         if ($ok === true) return ['ok' => '☒', 'nok' => '☐'];
         if ($ok === false) return ['ok' => '☐', 'nok' => '☒'];
@@ -531,7 +541,11 @@
     $actLabel = ($actRaw === '' || $actRaw === '—') ? '' : (preg_match('/^repos$/i', $actRaw) || str_starts_with($actRaw, 'Repos') ? 'Repos' : 'Conduite');
 @endphp
 <td class="tdc">{!! $actLabel !== '' ? e($actLabel) : '&nbsp;' !!}</td>
-<td colspan="4">&nbsp;</td>
+@php $activityMarks = $markOkNok($row['conforme'] ?? null); @endphp
+<td class="tdc"><span class="ul">{!! $ulUnit($row['valeur_mesuree'] ?? null, 'km/h') !!}</span></td>
+<td class="tdc"><span class="ul">{!! $ulSignedUnit($row['ecart'] ?? null, 'km/h') !!}</span></td>
+<td class="chk">{{ $activityMarks['ok'] }}</td>
+<td class="chk">{{ $activityMarks['nok'] }}</td>
 </tr>
 @endforeach
 </table>

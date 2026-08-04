@@ -324,10 +324,18 @@ watch(
 }
 .rdr-header-logo {
   width: 22%;
+  text-align: center;
+  vertical-align: middle !important;
+  padding: 2mm 3mm !important;
 }
 .rdr-header-logo-img {
-  max-height: 40px;
   display: block;
+  margin: 0 auto;
+  width: 38mm;
+  max-width: 94%;
+  height: auto;
+  max-height: 24mm;
+  object-fit: contain;
 }
 .rdr-header-center {
   width: 48%;

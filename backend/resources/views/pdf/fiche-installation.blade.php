@@ -14,7 +14,15 @@
         .th-section { background: #4472c4; color: #fff; font-weight: bold; text-align: center; text-transform: uppercase; }
         .th-sub { background: #d9e2f3; font-weight: bold; text-align: center; }
         .mono { font-family: DejaVu Sans Mono, monospace; }
-        .logo { max-height: 30px; max-width: 100%; display: block; }
+        .logo {
+            display: block;
+            margin: 0 auto;
+            width: 34mm;
+            max-width: 94%;
+            height: auto;
+            max-height: 22mm;
+            object-fit: contain;
+        }
         .top-meta th, .top-meta td { font-size: 6.4pt; padding: 1px 3px; }
         .muted { color: #666; font-style: italic; }
         .tiny { font-size: 6.4pt; }
@@ -87,7 +95,7 @@
 
 <table>
     <tr>
-        <td style="width:22%;">
+        <td style="width:22%; text-align:center; vertical-align:middle; padding:2mm 3mm;">
             @if($logoOk)
                 <img src="{{ $logoSrc }}" alt="AMH" class="logo">
             @else

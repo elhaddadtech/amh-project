@@ -742,16 +742,16 @@ watch(() => [props.demandeId, props.refreshKey], () => load(), { immediate: true
   vertical-align: middle !important;
   text-align: center;
   line-height: 0;
-  padding: 4px 8px;
+  padding: 1mm 3mm;
 }
 
 .fiv-header-logo-img {
   display: block;
   margin: 0 auto;
-  width: auto;
+  width: 48mm;
+  max-width: 94%;
   height: auto;
-  max-width: 80%;
-  max-height: 12mm;
+  max-height: 22mm;
   object-fit: contain;
 }
 

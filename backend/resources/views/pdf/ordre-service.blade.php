@@ -76,10 +76,10 @@
         .td-val { font-size: 8.25pt; padding: 1px 4px; }
         .mono { font-family: DejaVu Sans Mono, 'Courier New', monospace; font-size: 8.25pt; }
         .header-logo-img {
-            width: 26mm;
-            max-width: 26mm;
+            width: 38mm;
+            max-width: 94%;
             height: auto;
-            max-height: 16mm;
+            max-height: 24mm;
             display: block;
             margin: 0 auto;
         }
@@ -130,7 +130,7 @@
         .os-pdf-logo-cell {
             text-align: center;
             vertical-align: middle !important;
-            padding: 2px 4px !important;
+            padding: 2mm 3mm !important;
         }
         .os-pdf-smq-cell {
             font-size: 8pt;
