@@ -10,10 +10,37 @@ class SystemAccessGate
 {
     public static function isConfigured(): bool
     {
-        $hasLicense = LicenseKey::query()->exists();
+        $license = LicenseKey::query()->first();
+        $hasActiveLicense = $license
+            && (bool) $license->is_activated
+            && $license->hasValidSerial()
+            && static::machineMacMatchesLicense();
         $hasActiveWhitelist = IpWhitelistEntry::query()->where('is_active', true)->exists();
 
-        return $hasLicense && $hasActiveWhitelist;
+        return $hasActiveLicense && $hasActiveWhitelist;
+    }
+
+    public static function machineMacMatchesLicense(): bool
+    {
+        $license = LicenseKey::query()->first();
+        if (! $license) {
+            return false;
+        }
+
+        $licensed = LicenseSerial::normalizeMac((string) $license->mac_address);
+        if ($licensed === '') {
+            return false;
+        }
+
+        return MachineFingerprint::hasMac($licensed);
+    }
+
+    /**
+     * @return list<string> normalized (uppercase, no separator) MAC addresses
+     */
+    public static function detectedMacAddresses(): array
+    {
+        return MachineFingerprint::macAddresses();
     }
 
     public static function isIpAllowed(Request $request): bool

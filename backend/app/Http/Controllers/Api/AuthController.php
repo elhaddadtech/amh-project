@@ -15,7 +15,6 @@ use App\Support\SystemAccessGate;
 class AuthController extends Controller
 {
     private const SUPER_ADMIN_EMAIL = 'a.elhaddad@uca.ac.ma';
-    private const SIGNATURE_CLIENT_EMAIL = 'signature@amh.ma';
 
     public function login(LoginRequest $request): JsonResponse
     {
@@ -35,10 +34,8 @@ class AuthController extends Controller
 
         $isSuperAdmin = (string) $user->role === 'super_admin'
             && strcasecmp((string) $user->email, self::SUPER_ADMIN_EMAIL) === 0;
-        $isSignatureClient = (string) $user->role === 'signature_client'
-            && strcasecmp((string) $user->email, self::SIGNATURE_CLIENT_EMAIL) === 0;
 
-        if (! $isSuperAdmin && ! $isSignatureClient && ! SystemAccessGate::isConfigured()) {
+        if (! $isSuperAdmin && ! SystemAccessGate::isConfigured()) {
             Auth::logout();
 
             return response()->json([
@@ -46,7 +43,7 @@ class AuthController extends Controller
             ], 503);
         }
 
-        if (! $isSuperAdmin && ! $isSignatureClient && ! SystemAccessGate::isIpAllowed($request)) {
+        if (! $isSuperAdmin && ! SystemAccessGate::isIpAllowed($request)) {
             Auth::logout();
 
             return response()->json([

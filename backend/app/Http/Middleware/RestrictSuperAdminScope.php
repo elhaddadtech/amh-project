@@ -23,6 +23,7 @@ class RestrictSuperAdminScope
             'api/user',
             'api/demandes-historique',
             'api/super-admin/license',
+            'api/super-admin/license/generate-serial',
             'api/super-admin/detected-ip',
             'api/super-admin/app-settings/terrain',
             'api/super-admin/centre-configuration',

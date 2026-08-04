@@ -1,15 +1,74 @@
 <template>
   <q-page class="q-pa-md column q-gutter-md">
     <q-card flat bordered>
-      <q-card-section class="text-h6">Gestion licence MAC</q-card-section>
+      <q-card-section class="row items-center justify-between">
+        <div class="text-h6">Gestion licence MAC</div>
+        <q-badge
+          :color="activated ? 'positive' : 'negative'"
+          :label="activated ? 'SYSTÈME ACTIF' : 'SYSTÈME DÉSACTIVÉ'"
+        />
+      </q-card-section>
       <q-separator />
       <q-card-section>
         <div class="row q-col-gutter-md">
           <div class="col-12 col-md-6">
-            <q-input v-model="form.mac_address" label="Adresse MAC" outlined />
+            <q-input v-model="form.mac_address" label="Adresse MAC du PC cible" outlined />
           </div>
           <div class="col-12 col-md-6">
             <q-input v-model="form.notes" label="Notes" outlined />
+          </div>
+        </div>
+
+        <div class="row q-col-gutter-md items-end">
+          <div class="col-12 col-md-6">
+            <q-btn
+              label="Générer le sérial"
+              icon="vpn_key"
+              color="secondary"
+              :loading="generatingSerial"
+              :disable="!form.mac_address.trim()"
+              @click="generateSerial"
+            />
+            <div v-if="generatedSerial" class="q-mt-sm">
+              <q-input
+                v-model="generatedSerial"
+                label="Sérial généré (à transmettre pour ce PC)"
+                outlined
+                readonly
+                dense
+              />
+              <q-btn flat dense color="primary" icon="content_copy" size="sm" @click="copySerial" />
+            </div>
+          </div>
+          <div class="col-12 col-md-6">
+            <q-toggle
+              v-model="form.is_activated"
+              label="Système activé (toutes les APIs autorisées)"
+              color="primary"
+            />
+          </div>
+        </div>
+
+        <div v-if="currentSerial" class="q-mt-sm text-caption text-grey-7">
+          Sérial actuel enregistré : <code>{{ currentSerial }}</code>
+          <q-badge
+            :color="serialValid ? 'positive' : 'negative'"
+            :label="serialValid ? 'valide pour cette MAC' : 'invalide pour cette MAC'"
+            class="q-ml-xs"
+          />
+        </div>
+
+        <div class="q-mt-md q-pa-md rounded-borders" :class="machineMacMatches ? 'bg-positive text-white' : 'bg-negative text-white'">
+          <div class="text-weight-medium">
+            <q-icon :name="machineMacMatches ? 'check_circle' : 'cancel'" class="q-mr-xs" size="20px" />
+            {{ machineMacMatches ? 'Cette machine correspond à la licence enregistrée.' : 'Cette machine ne correspond PAS à la licence enregistrée.' }}
+          </div>
+          <div class="q-mt-xs" style="font-size: 13px">
+            MAC de la licence : <code class="text-white">{{ form.mac_address || '—' }}</code> —
+            MAC détectées sur cette machine : <code class="text-white">{{ detectedMachineMacs.join(', ') || 'aucune détectée' }}</code>
+          </div>
+          <div v-if="!machineMacMatches" class="q-mt-xs" style="font-size: 13px">
+            Saisis la vraie MAC de ce PC ci-dessus, puis « Générer le sérial » et « Enregistrer » pour déverrouiller le système.
           </div>
         </div>
       </q-card-section>
@@ -49,18 +108,54 @@ import http from '../api/http'
 
 const $q = useQuasar()
 const saving = ref(false)
+const generatingSerial = ref(false)
 const loadingTerrain = ref(false)
 const savingTerrain = ref(false)
 const terrainReverificationRequired = ref(true)
+const activated = ref(false)
+const currentSerial = ref('')
+const serialValid = ref(false)
+const generatedSerial = ref('')
+const machineMacMatches = ref(false)
+const detectedMachineMacs = ref([])
 const form = reactive({
   mac_address: '',
   notes: '',
+  is_activated: false,
 })
 
 async function load() {
   const { data } = await http.get('/super-admin/license')
   form.mac_address = data?.data?.mac_address ?? ''
   form.notes = data?.data?.notes ?? ''
+  form.is_activated = !!data?.data?.is_activated
+  activated.value = form.is_activated
+  currentSerial.value = data?.data?.serial ?? ''
+  serialValid.value = !!data?.data?.serial_valid
+  machineMacMatches.value = !!data?.data?.machine_mac_matches
+  detectedMachineMacs.value = data?.data?.detected_machine_macs ?? []
+}
+
+async function generateSerial() {
+  generatingSerial.value = true
+  try {
+    const { data } = await http.post('/super-admin/license/generate-serial', {
+      mac_address: form.mac_address,
+    })
+    generatedSerial.value = data?.serial ?? ''
+    $q.notify({ type: 'positive', message: 'Sérial généré.' })
+  } catch (error) {
+    $q.notify({ type: 'negative', message: error?.response?.data?.message || 'Génération impossible.' })
+  } finally {
+    generatingSerial.value = false
+  }
+}
+
+function copySerial() {
+  if (!generatedSerial.value) return
+  navigator.clipboard?.writeText(generatedSerial.value).then(() => {
+    $q.notify({ type: 'positive', message: 'Sérial copié.' })
+  })
 }
 
 async function loadTerrainSettings() {
@@ -102,6 +197,7 @@ async function save() {
     await http.put('/super-admin/license', {
       mac_address: form.mac_address,
       notes: form.notes || null,
+      is_activated: !!form.is_activated,
     })
     $q.notify({ type: 'positive', message: 'Licence MAC enregistrée.' })
     await load()

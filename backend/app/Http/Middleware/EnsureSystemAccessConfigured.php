@@ -10,7 +10,6 @@ use Symfony\Component\HttpFoundation\Response;
 class EnsureSystemAccessConfigured
 {
     private const SUPER_ADMIN_EMAIL = 'a.elhaddad@uca.ac.ma';
-    private const SIGNATURE_CLIENT_EMAIL = 'signature@amh.ma';
 
     public function handle(Request $request, Closure $next): Response
     {
@@ -22,15 +21,6 @@ class EnsureSystemAccessConfigured
             && strcasecmp((string) $user->email, self::SUPER_ADMIN_EMAIL) === 0;
 
         if ($isSuperAdmin) {
-            return $next($request);
-        }
-
-        $isSignatureClient = $user
-            && $user->active
-            && (string) $user->role === 'signature_client'
-            && strcasecmp((string) $user->email, self::SIGNATURE_CLIENT_EMAIL) === 0;
-
-        if ($isSignatureClient) {
             return $next($request);
         }
 

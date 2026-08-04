@@ -158,6 +158,7 @@ Route::middleware(['auth:sanctum', 'active.user', 'session.fresh', 'system.guard
     Route::middleware('super.admin')->prefix('super-admin')->group(function () {
         Route::get('license', [LicenseAdminController::class, 'show']);
         Route::put('license', [LicenseAdminController::class, 'upsert']);
+        Route::post('license/generate-serial', [LicenseAdminController::class, 'generateSerial']);
         Route::get('detected-ip', [LicenseAdminController::class, 'detectedIp']);
 
         Route::get('app-settings/terrain', [AppTerrainSettingController::class, 'show']);
