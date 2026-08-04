@@ -96,6 +96,9 @@ class ConfiguredBackupService
         }
 
         $run->load('requester');
+        if ($run->status === 'success') {
+            BackupRun::pruneToLatestSuccessful(2);
+        }
         $this->sendNotification($setting, $run);
 
         return $run->toApiPayload();

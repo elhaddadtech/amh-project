@@ -43,6 +43,58 @@ class BackupRun extends Model
     }
 
     /**
+     * Garde uniquement les $keep backups réussis les plus récents :
+     * supprime les autres lignes backup_runs et leurs fichiers ZIP.
+     */
+    public static function pruneToLatestSuccessful(int $keep = 2): void
+    {
+        $latestSuccessIds = static::query()
+            ->where('status', 'success')
+            ->latest('started_at')
+            ->latest('id')
+            ->limit($keep)
+            ->pluck('id')
+            ->all();
+
+        $toDelete = static::query()
+            ->where('status', '!=', 'running')
+            ->when($latestSuccessIds !== [], fn ($q) => $q->whereNotIn('id', $latestSuccessIds))
+            ->get();
+
+        foreach ($toDelete as $run) {
+            $run->deleteStoredFile();
+            $run->delete();
+        }
+    }
+
+    public function deleteStoredFile(): void
+    {
+        $filename = $this->filename;
+        if ($filename === null || $filename === '') {
+            return;
+        }
+
+        if (is_array($this->metadata) && isset($this->metadata['local_path']) && is_file((string) $this->metadata['local_path'])) {
+            @unlink((string) $this->metadata['local_path']);
+
+            return;
+        }
+
+        foreach ([config('backup.destination_path'), storage_path('app/backups'), storage_path('app/backup-temp/configured-backups')] as $dir) {
+            $dir = (string) $dir;
+            if ($dir === '') {
+                continue;
+            }
+            $full = rtrim($dir, '\\/').DIRECTORY_SEPARATOR.$filename;
+            if (is_file($full)) {
+                @unlink($full);
+
+                return;
+            }
+        }
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function toApiPayload(): array

@@ -200,6 +200,8 @@ class BackupAdminController extends Controller
                 ],
             ]);
 
+            BackupRun::pruneToLatestSuccessful(2);
+
             return response()->json([
                 'message' => 'Backup local termine.',
                 'data' => $run->fresh(['requester'])->toApiPayload(),
