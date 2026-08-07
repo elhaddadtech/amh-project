@@ -1,4 +1,5 @@
 import http from '../api/http'
+import { createBlobFileSaver } from './saveBlobAsFile'
 
 /**
  * Télécharge l’export Excel des demandes avec les mêmes filtres que la liste.
@@ -6,6 +7,14 @@ import http from '../api/http'
  * @param {Record<string, unknown>} params tab, statut, date_from, date_to, q, scope
  */
 export async function downloadDemandesExcel(params = {}) {
+  const fallbackFilename = `demandes-export-${new Date().toISOString().slice(0, 10)}.xlsx`
+  const saver = await createBlobFileSaver(fallbackFilename, {
+    description: 'Fichier Excel',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    extensions: ['.xlsx'],
+  })
+  if (saver.cancelled) return saver
+
   const response = await http.get('/demandes/export/excel', {
     params,
     responseType: 'blob',
@@ -18,17 +27,6 @@ export async function downloadDemandesExcel(params = {}) {
         type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       })
 
-  const disposition = response.headers?.['content-disposition'] || ''
-  const match = /filename="?([^";\n]+)"?/i.exec(disposition)
-  const filename = match?.[1]?.trim() || `demandes-export-${new Date().toISOString().slice(0, 10)}.xlsx`
-
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename.endsWith('.xlsx') ? filename : `${filename}.xlsx`
-  a.rel = 'noopener'
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  URL.revokeObjectURL(url)
+  await saver.save(blob)
+  return { method: saver.method, filename: saver.filename }
 }

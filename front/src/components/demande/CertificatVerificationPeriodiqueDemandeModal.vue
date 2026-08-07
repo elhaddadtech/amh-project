@@ -58,10 +58,10 @@ import ReportPdfActionsBar from './ReportPdfActionsBar.vue'
 import http from '../../api/http'
 import { useNotificationStore } from '../../stores/notification'
 import {
+  createPdfFileSaver,
   fetchCertificatVerificationPeriodiquePdfBlob,
   listAvailablePrinters,
   printPdfBlobInHiddenFrame,
-  savePdfBlobAsFile,
 } from '../../utils/ordreServicePdfActions'
 
 const props = defineProps({
@@ -90,10 +90,15 @@ async function onDownloadPdf() {
   if (pdfDownloadLoading.value || pdfPrintLoading.value || props.demandeId == null || props.demandeId === '') return
   pdfDownloadLoading.value = true
   try {
-    const blob = await fetchCertificatVerificationPeriodiquePdfBlob(http, props.demandeId)
     const num = String(props.demandeId)
-    savePdfBlobAsFile(blob, `certificat-verification-periodique-${num}.pdf`)
-    notify.success('PDF téléchargé (1 page A4)')
+    const saver = await createPdfFileSaver(`certificat-verification-periodique-${num}.pdf`)
+    if (saver.cancelled) {
+      notify.info('Enregistrement annulé.')
+      return
+    }
+    const blob = await fetchCertificatVerificationPeriodiquePdfBlob(http, props.demandeId)
+    await saver.save(blob)
+    notify.success('PDF enregistré (1 page A4)')
   } catch (e) {
     notify.error(e?.message || e?.response?.data?.message || 'Impossible de générer le PDF')
   } finally {

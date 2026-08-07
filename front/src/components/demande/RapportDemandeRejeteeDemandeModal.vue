@@ -63,10 +63,10 @@ import ReportPdfActionsBar from './ReportPdfActionsBar.vue'
 import http from '../../api/http'
 import { useNotificationStore } from '../../stores/notification'
 import {
+  createPdfFileSaver,
   fetchRapportDemandeRejeteePdfBlob,
   listAvailablePrinters,
   printPdfBlobInHiddenFrame,
-  savePdfBlobAsFile,
 } from '../../utils/ordreServicePdfActions'
 
 const PRINT_HTML_CLASS = 'print-rapport-demande-rejetee-only'
@@ -160,10 +160,15 @@ async function onDownloadPdf() {
   if (pdfDownloadLoading.value || pdfPrintLoading.value || props.demandeId == null || props.demandeId === '') return
   pdfDownloadLoading.value = true
   try {
-    const blob = await fetchRapportDemandeRejeteePdfBlob(http, props.demandeId, { fresh: true })
     const num = String(props.demandeId)
-    savePdfBlobAsFile(blob, `rapport-demande-rejetee-${num}.pdf`)
-    notify.positive('PDF téléchargé.')
+    const saver = await createPdfFileSaver(`rapport-demande-rejetee-${num}.pdf`)
+    if (saver.cancelled) {
+      notify.info('Enregistrement annulé.')
+      return
+    }
+    const blob = await fetchRapportDemandeRejeteePdfBlob(http, props.demandeId, { fresh: true })
+    await saver.save(blob)
+    notify.success('PDF enregistré.')
   } catch (e) {
     notify.error(e?.message || 'Impossible de générer le PDF.')
   } finally {

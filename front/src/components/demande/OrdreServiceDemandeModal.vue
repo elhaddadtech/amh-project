@@ -58,10 +58,10 @@ import ReportPdfActionsBar from './ReportPdfActionsBar.vue'
 import http from '../../api/http'
 import { useNotificationStore } from '../../stores/notification'
 import {
+  createPdfFileSaver,
   fetchOrdreServicePdfBlob,
   listAvailablePrinters,
   printPdfBlobInHiddenFrame,
-  savePdfBlobAsFile,
 } from '../../utils/ordreServicePdfActions'
 
 const props = defineProps({
@@ -90,9 +90,14 @@ async function onDownloadPdf() {
   if (pdfDownloadLoading.value || pdfPrintLoading.value || props.demandeId == null || props.demandeId === '') return
   pdfDownloadLoading.value = true
   try {
+    const saver = await createPdfFileSaver(pdfFileName())
+    if (saver.cancelled) {
+      notify.info('Enregistrement annulé.')
+      return
+    }
     const blob = await fetchOrdreServicePdfBlob(http, props.demandeId)
-    savePdfBlobAsFile(blob, pdfFileName())
-    notify.success('PDF téléchargé')
+    await saver.save(blob)
+    notify.success('PDF enregistré')
   } catch (e) {
     notify.error(e?.message || e?.response?.data?.message || 'Impossible de générer le PDF')
   } finally {

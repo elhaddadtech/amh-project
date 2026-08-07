@@ -957,8 +957,12 @@ async function refresh(_opts = {}) {
 async function exportDemandesExcel() {
   exportLoading.value = true
   try {
-    await downloadDemandesExcel(buildListFilterParams())
-    $q.notify({ type: 'positive', message: 'Export Excel téléchargé.' })
+    const saved = await downloadDemandesExcel(buildListFilterParams())
+    if (saved?.cancelled) {
+      $q.notify({ type: 'info', message: 'Enregistrement annulé.' })
+      return
+    }
+    $q.notify({ type: 'positive', message: 'Export Excel enregistré.' })
   } catch (e) {
     $q.notify({ type: 'negative', message: getApiErrorMessage(e, 'Export Excel impossible.') })
   } finally {

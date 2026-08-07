@@ -1,3 +1,5 @@
+import { createBlobFileSaver, saveBlobAsFile } from './saveBlobAsFile'
+
 /**
  * @param {Blob} blob
  */
@@ -297,18 +299,19 @@ export function prefetchRapportDemandeRejeteePdfBlob(http, demandeId) {
 
 /** @param {Blob} blob */
 export function savePdfBlobAsFile(blob, filename) {
-  const url = URL.createObjectURL(blob)
-  try {
-    const a = document.createElement('a')
-    a.href = url
-    a.download = filename.endsWith('.pdf') ? filename : `${filename}.pdf`
-    a.rel = 'noopener'
-    document.body.appendChild(a)
-    a.click()
-    a.remove()
-  } finally {
-    setTimeout(() => URL.revokeObjectURL(url), 5000)
-  }
+  return saveBlobAsFile(blob, filename, {
+    description: 'Fichier PDF',
+    mimeType: 'application/pdf',
+    extensions: ['.pdf'],
+  })
+}
+
+export function createPdfFileSaver(filename) {
+  return createBlobFileSaver(filename, {
+    description: 'Fichier PDF',
+    mimeType: 'application/pdf',
+    extensions: ['.pdf'],
+  })
 }
 
 function isTauriRuntime() {

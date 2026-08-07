@@ -58,11 +58,11 @@ import ReportPdfActionsBar from './ReportPdfActionsBar.vue'
 import http from '../../api/http'
 import { useNotificationStore } from '../../stores/notification'
 import {
+  createPdfFileSaver,
   fetchRapportVerificationPdfBlob,
   listAvailablePrinters,
   prefetchRapportVerificationPdfBlob,
   printPdfBlobInHiddenFrame,
-  savePdfBlobAsFile,
 } from '../../utils/ordreServicePdfActions'
 import { invalidateDemandeReportDataCacheByDemandeId } from '../../utils/demandeReportDataCache'
 
@@ -89,10 +89,15 @@ async function onDownloadPdf() {
   if (pdfDownloadLoading.value || pdfPrintLoading.value || props.demandeId == null || props.demandeId === '') return
   pdfDownloadLoading.value = true
   try {
-    const blob = await fetchRapportVerificationPdfBlob(http, props.demandeId, { fresh: true })
     const num = String(props.demandeId)
-    savePdfBlobAsFile(blob, `rapport-verification-${num}.pdf`)
-    notify.success('PDF téléchargé')
+    const saver = await createPdfFileSaver(`rapport-verification-${num}.pdf`)
+    if (saver.cancelled) {
+      notify.info('Enregistrement annulé.')
+      return
+    }
+    const blob = await fetchRapportVerificationPdfBlob(http, props.demandeId, { fresh: true })
+    await saver.save(blob)
+    notify.success('PDF enregistré')
   } catch (e) {
     notify.error(e?.message || e?.response?.data?.message || 'Impossible de générer le PDF')
   } finally {

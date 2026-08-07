@@ -321,9 +321,9 @@ import http from '../../api/http'
 import { fetchDemandeReportDataCached } from '../../utils/demandeReportDataCache'
 import { useNotificationStore } from '../../stores/notification'
 import {
+  createPdfFileSaver,
   fetchOrdreServicePdfBlob,
   printPdfBlobInHiddenFrame,
-  savePdfBlobAsFile,
 } from '../../utils/ordreServicePdfActions'
 import { CENTRE_ASSET_KEYS, centreAssetUrl } from '../../utils/centreAssets'
 import SignatureImg from '../ui/SignatureImg.vue'
@@ -499,9 +499,14 @@ async function onDownloadPdf() {
   if (pdfDownloadLoading.value || pdfPrintLoading.value || !payload.value) return
   pdfDownloadLoading.value = true
   try {
+    const saver = await createPdfFileSaver(pdfFileName())
+    if (saver.cancelled) {
+      notify.info('Enregistrement annulé.')
+      return
+    }
     const blob = await fetchOrdreServicePdfBlob(http, props.demandeId)
-    savePdfBlobAsFile(blob, pdfFileName())
-    notify.success('PDF téléchargé')
+    await saver.save(blob)
+    notify.success('PDF enregistré')
   } catch (e) {
     notify.error(e?.message || e?.response?.data?.message || 'Impossible de générer le PDF')
   } finally {

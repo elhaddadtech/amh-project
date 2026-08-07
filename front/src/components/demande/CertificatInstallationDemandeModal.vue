@@ -57,7 +57,7 @@ import CertificatInstallation from './CertificatInstallation.vue'
 import ReportPdfActionsBar from './ReportPdfActionsBar.vue'
 import http from '../../api/http'
 import { useNotificationStore } from '../../stores/notification'
-import { fetchCertificatInstallationPdfBlob, listAvailablePrinters, printPdfBlobInHiddenFrame, savePdfBlobAsFile } from '../../utils/ordreServicePdfActions'
+import { createPdfFileSaver, fetchCertificatInstallationPdfBlob, listAvailablePrinters, printPdfBlobInHiddenFrame } from '../../utils/ordreServicePdfActions'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -80,10 +80,15 @@ async function onDownloadPdf() {
   if (pdfDownloadLoading.value || pdfPrintLoading.value || props.demandeId == null || props.demandeId === '') return
   pdfDownloadLoading.value = true
   try {
-    const blob = await fetchCertificatInstallationPdfBlob(http, props.demandeId)
     const num = String(props.demandeId)
-    savePdfBlobAsFile(blob, `certificat-installation-${num}.pdf`)
-    notify.success('PDF téléchargé')
+    const saver = await createPdfFileSaver(`certificat-installation-${num}.pdf`)
+    if (saver.cancelled) {
+      notify.info('Enregistrement annulé.')
+      return
+    }
+    const blob = await fetchCertificatInstallationPdfBlob(http, props.demandeId)
+    await saver.save(blob)
+    notify.success('PDF enregistré')
   } catch (e) {
     notify.error(e?.message || e?.response?.data?.message || 'Impossible de générer le PDF')
   } finally {
