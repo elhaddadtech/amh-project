@@ -156,8 +156,8 @@
         <tbody>
           <tr>
             <th class="fi-th-row">Dérive d'horloge (s)</th>
-            <td class="fi-td-mid">{{ fmtHorlogeValeur(h?.valeur) }}</td>
             <td class="fi-td-mid">-</td>
+            <td class="fi-td-mid">{{ fmtHorlogeEcart(h?.ecart) }}</td>
             <td class="fi-td-mid fi-mono">{{ mHorloge.oui }}</td>
             <td class="fi-td-mid fi-mono">{{ mHorloge.non }}</td>
           </tr>
@@ -352,7 +352,7 @@ function fmtKmPlain(v) {
   return s !== '' ? `${s} km` : '—'
 }
 
-function fmtHorlogeValeur(v) {
+function fmtHorlogeEcart(v) {
   if (v === null || v === undefined || v === '') return '—'
   return `${v} s/jr`
 }

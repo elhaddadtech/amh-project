@@ -173,8 +173,8 @@
     </tr>
     <tr>
         <th class="th-head">Dérive d'horloge (s)</th>
-        <td>{{ $fmt($cd['horloge']['valeur'] ?? null, ' s/jr') }}</td>
         <td>-</td>
+        <td>{{ $fmt($cd['horloge']['ecart'] ?? null, ' s/jr') }}</td>
         <td class="mono" style="text-align:center;">{{ $mark($cd['horloge']['conforme'] ?? null, true) }}</td>
         <td class="mono" style="text-align:center;">{{ $mark($cd['horloge']['conforme'] ?? null, false) }}</td>
     </tr>
