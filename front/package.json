@@ -1,7 +1,7 @@
 {
   "name": "vue-login",
   "private": true,
-  "version": "1.0.15",
+  "version": "1.0.16",
   "type": "module",
   "scripts": {
     "postinstall": "node scripts/generate-network-config.js",
