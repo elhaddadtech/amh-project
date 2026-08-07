@@ -70,30 +70,6 @@
 
           <q-card flat bordered class="col-12 q-pa-md">
             <div class="text-subtitle2 q-mb-sm">Mesures pneus</div>
-            <div class="text-body2 text-weight-medium q-mb-sm">Pression des pneus</div>
-            <div class="row q-col-gutter-sm">
-              <DecimalMeasureInput
-                v-model="conditions.pression_ag"
-                class="col-6 col-md-3"
-                label="Pression AG"
-              />
-              <DecimalMeasureInput
-                v-model="conditions.pression_ad"
-                class="col-6 col-md-3"
-                label="Pression AD"
-              />
-              <DecimalMeasureInput
-                v-model="conditions.pression_arg"
-                class="col-6 col-md-3"
-                label="Pression ARG"
-              />
-              <DecimalMeasureInput
-                v-model="conditions.pression_ard"
-                class="col-6 col-md-3"
-                label="Pression ARD"
-              />
-            </div>
-            <q-separator class="q-my-md" style="border-top: 1px dotted rgba(255, 255, 255, 0.35)" />
             <div class="row q-col-gutter-sm q-mb-md">
               <DecimalMeasureInput
                 v-model="conditions.ptac_kg"
@@ -104,75 +80,40 @@
                 {{ ptacUsureHint }}
               </div>
             </div>
-            <div class="text-body2 text-weight-medium q-mb-sm">Usure des pneus</div>
+            <div class="text-body2 text-weight-medium q-mb-sm">Pression et usure par pneu</div>
             <div class="text-caption text-grey-7 q-mb-sm">
-              16 mesures : <strong>DAG</strong> (gauche) et <strong>DAD</strong> (droite), 4 avant + 4 arrière par côté.
-              Conformité PTAC sur <strong>AG, AD, ARG, ARD</strong> (G1, D1, G5, D5).
+              4 mesures d'usure par pneu. Conformité PTAC sur <strong>AG, AD, ARG, ARD</strong> (G1, D1, G5, D5).
             </div>
 
-            <div class="text-caption text-weight-medium text-grey-6 q-mb-xs">Avant</div>
-            <div class="row q-col-gutter-md q-mb-md usure-pneus-grid">
-              <div class="col-12 col-md-6 usure-pneus-grid__side">
-                <div class="text-caption text-grey-6 q-mb-xs">DAG</div>
-                <div class="row q-col-gutter-sm">
-                  <DecimalMeasureInput
-                    v-for="idx in usurePneusAvantIndexes"
-                    :key="`usure-g-av-${idx}`"
-                    :model-value="conditions.usure_pneus.g[idx]"
-                    class="col-6 col-md-3"
-                    :label="`G ${idx + 1}`"
-                    :error="usureCornerPtacNok('g', idx)"
-                    :error-message="usureCornerPtacErrorMessage('g', idx)"
-                    @update:model-value="(v) => { conditions.usure_pneus.g[idx] = v }"
-                  />
+            <div class="pneu-measure-grid">
+              <div
+                v-for="group in pneuMesureGroups"
+                :key="group.key"
+                class="pneu-measure-card"
+              >
+                <div class="pneu-measure-card__head">
+                  <div>
+                    <div class="pneu-measure-card__title">{{ group.title }}</div>
+                    <div class="pneu-measure-card__subtitle">{{ group.usureCode }}</div>
+                  </div>
+                  <div class="pneu-measure-card__code">{{ group.code }}</div>
                 </div>
-              </div>
-              <div class="col-12 col-md-6 usure-pneus-grid__side">
-                <div class="text-caption text-grey-6 q-mb-xs">DAD</div>
+                <DecimalMeasureInput
+                  v-model="conditions[group.pressionKey]"
+                  class="q-mb-sm"
+                  :label="group.pressionLabel"
+                />
+                <div class="pneu-measure-card__section">Usure</div>
                 <div class="row q-col-gutter-sm">
                   <DecimalMeasureInput
-                    v-for="idx in usurePneusAvantIndexes"
-                    :key="`usure-d-av-${idx}`"
-                    :model-value="conditions.usure_pneus.d[idx]"
-                    class="col-6 col-md-3"
-                    :label="`D ${idx + 1}`"
-                    :error="usureCornerPtacNok('d', idx)"
-                    :error-message="usureCornerPtacErrorMessage('d', idx)"
-                    @update:model-value="(v) => { conditions.usure_pneus.d[idx] = v }"
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div class="text-caption text-weight-medium text-grey-6 q-mb-xs">Arrière</div>
-            <div class="row q-col-gutter-md usure-pneus-grid">
-              <div class="col-12 col-md-6 usure-pneus-grid__side">
-                <div class="text-caption text-grey-6 q-mb-xs">DAG</div>
-                <div class="row q-col-gutter-sm">
-                  <DecimalMeasureInput
-                    v-for="idx in usurePneusArriereIndexes"
-                    :key="`usure-g-ar-${idx}`"
-                    :model-value="conditions.usure_pneus.g[idx]"
-                    class="col-6 col-md-3"
-                    :label="`G ${idx + 1}`"
-                    :error="usureCornerPtacNok('g', idx)"
-                    :error-message="usureCornerPtacErrorMessage('g', idx)"
-                    @update:model-value="(v) => { conditions.usure_pneus.g[idx] = v }"
-                  />
-                </div>
-              </div>
-              <div class="col-12 col-md-6 usure-pneus-grid__side">
-                <div class="text-caption text-grey-6 q-mb-xs">DAD</div>
-                <div class="row q-col-gutter-sm">
-                  <DecimalMeasureInput
-                    v-for="idx in usurePneusArriereIndexes"
-                    :key="`usure-d-ar-${idx}`"
-                    :model-value="conditions.usure_pneus.d[idx]"
-                    class="col-6 col-md-3"
-                    :label="`D ${idx + 1}`"
-                    :error="usureCornerPtacNok('d', idx)"
-                    :error-message="usureCornerPtacErrorMessage('d', idx)"
-                    @update:model-value="(v) => { conditions.usure_pneus.d[idx] = v }"
+                    v-for="idx in group.usureIndexes"
+                    :key="`${group.key}-usure-${idx}`"
+                    :model-value="conditions.usure_pneus[group.usureSide][idx]"
+                    class="col-6 col-sm-3"
+                    :label="usureInputLabel(group, idx)"
+                    :error="usureCornerPtacNok(group.usureSide, idx)"
+                    :error-message="usureCornerPtacErrorMessage(group.usureSide, idx)"
+                    @update:model-value="(v) => { conditions.usure_pneus[group.usureSide][idx] = v }"
                   />
                 </div>
               </div>
@@ -782,9 +723,6 @@ import {
   normalizeUsurePneus,
   serializeUsurePneus,
   usurePneusIsComplete,
-  USURE_PNEUS_SIDE_COUNT,
-  usurePneusAvantIndexes,
-  usurePneusArriereIndexes,
   USURE_PNEUS_ARRIERE_OFFSET,
 } from '../../utils/usurePneus'
 import {
@@ -868,6 +806,57 @@ const okNokOptions = [
   { label: 'OK', value: true },
   { label: 'NOK', value: false },
 ]
+
+const pneuMesureGroups = [
+  {
+    key: 'ag',
+    title: 'Avant gauche',
+    code: 'AG',
+    pressionKey: 'pression_ag',
+    pressionLabel: 'Pression AG',
+    usureCode: 'Usure DAG - G1 à G4',
+    usureSide: 'g',
+    usurePrefix: 'G',
+    usureIndexes: [0, 1, 2, 3],
+  },
+  {
+    key: 'ad',
+    title: 'Avant droite',
+    code: 'AD',
+    pressionKey: 'pression_ad',
+    pressionLabel: 'Pression AD',
+    usureCode: 'Usure DAD - D1 à D4',
+    usureSide: 'd',
+    usurePrefix: 'D',
+    usureIndexes: [0, 1, 2, 3],
+  },
+  {
+    key: 'arg',
+    title: 'Arrière gauche',
+    code: 'ARG',
+    pressionKey: 'pression_arg',
+    pressionLabel: 'Pression ARG',
+    usureCode: 'Usure DAG - G5 à G8',
+    usureSide: 'g',
+    usurePrefix: 'G',
+    usureIndexes: [4, 5, 6, 7],
+  },
+  {
+    key: 'ard',
+    title: 'Arrière droite',
+    code: 'ARD',
+    pressionKey: 'pression_ard',
+    pressionLabel: 'Pression ARD',
+    usureCode: 'Usure DAD - D5 à D8',
+    usureSide: 'd',
+    usurePrefix: 'D',
+    usureIndexes: [4, 5, 6, 7],
+  },
+]
+
+function usureInputLabel(group, idx) {
+  return `${group.usurePrefix} ${idx + 1}`
+}
 
 const conditions = reactive({
   pression_ag: null,
@@ -2490,10 +2479,59 @@ watch(
   background: rgba(255, 90, 31, 0.12);
 }
 
-@media (min-width: 1024px) {
-  .usure-pneus-grid__side + .usure-pneus-grid__side {
-    border-left: 1px dotted rgba(255, 255, 255, 0.25);
-    padding-left: 12px;
+.pneu-measure-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.pneu-measure-card {
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  padding: 12px;
+}
+
+.pneu-measure-card__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.pneu-measure-card__title {
+  color: #fff;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.pneu-measure-card__subtitle {
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 12px;
+  line-height: 1.25;
+  margin-top: 2px;
+}
+
+.pneu-measure-card__code {
+  color: #ff8a47;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pneu-measure-card__section {
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 12px;
+  font-weight: 700;
+  margin: 2px 0 6px;
+  text-transform: uppercase;
+}
+
+@media (max-width: 767px) {
+  .pneu-measure-grid {
+    grid-template-columns: 1fr;
   }
 }
+
 </style>
