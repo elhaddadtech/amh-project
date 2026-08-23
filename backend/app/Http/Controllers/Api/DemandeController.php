@@ -6869,6 +6869,21 @@ class DemandeController extends Controller
             'motif' => ['nullable', 'string', 'max:2000'],
         ]);
 
+        $demande->loadMissing('assignedUser');
+        $assigneeRole = strtolower((string) ($demande->assignedUser?->role ?? ''));
+        $wouldResetInterventions = $demande->statut === 'en_cours'
+            && in_array($assigneeRole, ['installateur', 'verificateur'], true);
+
+        // Verrou : si le technicien a déjà enregistré des données d'intervention,
+        // l'annulation d'affectation est refusée pour ne jamais détruire ces saisies.
+        if ($wouldResetInterventions && $this->demandeHasRecordedInterventionSaisies($demande)) {
+            return response()->json([
+                'message' => "Annulation impossible : le technicien a déjà enregistré des données d'intervention "
+                    .'sur cette demande (contrôles, essais, photos ou questionnaire). '
+                    .'Une réaffectation les supprimerait définitivement.',
+            ], 422);
+        }
+
         DB::transaction(function () use ($demande, $request, $data): void {
             $old = $demande->statut;
             $userId = $request->user()->id;
@@ -6928,6 +6943,47 @@ class DemandeController extends Controller
         $demande->load(['demandeType', 'client', 'vehicule', 'chronotachygraphe', 'creator', 'assignedUser']);
 
         return new DemandeResource($demande->fresh());
+    }
+
+    /**
+     * Vrai si au moins une intervention de la demande contient des saisies enregistrées
+     * (contrôles, essais, questionnaire, photos ou champs terrain).
+     */
+    private function demandeHasRecordedInterventionSaisies(Demande $demande): bool
+    {
+        $interventions = Intervention::query()
+            ->where('demande_id', $demande->id)
+            ->with([
+                'conditionsPrealable',
+                'plombagesControle',
+                'controleDisque',
+                'essaisMetrologique',
+                'test1000m',
+                'reponsesQuestions',
+                'photosVehicule',
+            ])
+            ->get();
+
+        foreach ($interventions as $iv) {
+            if ($this->interventionHasFichePayloadData($iv, (string) $iv->type_intervention)) {
+                return true;
+            }
+
+            if ($iv->photosVehicule->isNotEmpty()) {
+                return true;
+            }
+
+            if ($iv->heure_debut !== null
+                || $iv->heure_fin !== null
+                || $iv->temperature_controle !== null
+                || filled($iv->lieu_controle)
+                || filled($iv->observations_generales)
+            ) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function generateNextOrdreService(): string
