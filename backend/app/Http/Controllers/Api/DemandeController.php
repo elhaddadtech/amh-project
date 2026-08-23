@@ -3723,7 +3723,7 @@ class DemandeController extends Controller
             'date_installation' => $instIv?->date_intervention?->format('d/m/Y') ?? '',
             'date_verification' => $verifIv?->date_intervention?->format('d/m/Y') ?? '',
             'marque_vehicule' => $marqueVeh,
-            'marque_ligne' => 'AMH',
+            'marque_ligne' => $s($centre->marque_identification) ?: 'AMH',
             'centre_nom' => $centre->centre_nom,
             'centre_adresse' => $centre->adresse,
             'centre_ville' => $centre->ville,
