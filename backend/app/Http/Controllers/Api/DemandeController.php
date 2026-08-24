@@ -854,6 +854,8 @@ class DemandeController extends Controller
             $demande->date_acceptation_client = null;
 
             if ($requeueForSignature) {
+                // Mémorise la décision d'origine pour la restaurer après re-signature client.
+                $meta['statut_avant_renvoi_signature'] = $ancien;
                 $demande->statut = 'brouillon';
                 $demande->rejet_categorie = null;
                 $demande->date_fin_traitement = null;

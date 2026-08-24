@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Demande;
+use App\Models\HistoriqueDemande;
 use App\Models\Validation;
 use App\Services\DemandeRefusClientService;
 use Illuminate\Http\JsonResponse;
@@ -130,7 +131,30 @@ class PublicSignatureController extends Controller
 
             $demande->wizard_metadata = $meta;
             $demande->date_acceptation_client = now();
+
+            /* Renvoi signature : restaurer la décision précédente (validee/rejetee)
+             * après re-signature, sinon la demande reste bloquée en brouillon. */
+            $statutRestaure = null;
+            if ((bool) $data['validation_accord'] && $demande->statut === 'brouillon') {
+                $avant = $meta['statut_avant_renvoi_signature'] ?? null;
+                if (in_array($avant, ['validee', 'rejetee'], true)) {
+                    $demande->statut = $avant;
+                    $statutRestaure = $avant;
+                }
+            }
+            $meta['statut_avant_renvoi_signature'] = null;
+            $demande->wizard_metadata = $meta;
             $demande->save();
+
+            if ($statutRestaure !== null) {
+                HistoriqueDemande::query()->create([
+                    'demande_id' => $demande->id,
+                    'ancien_statut' => 'brouillon',
+                    'nouveau_statut' => $statutRestaure,
+                    'utilisateur_id' => $request->user()->id,
+                    'commentaire' => "Signature client renouvelée — statut d'origine restauré ({$statutRestaure}).",
+                ]);
+            }
 
             if (! $data['validation_accord'] && $motifRefus !== '') {
                 app(DemandeRefusClientService::class)->applyClosure($demande->fresh(), $request->user(), $motifRefus);
