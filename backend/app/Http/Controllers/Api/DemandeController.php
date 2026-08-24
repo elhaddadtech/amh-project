@@ -6795,6 +6795,31 @@ class DemandeController extends Controller
 
         $demande->refresh();
         $demande->ensureInterventionPhases($actor->id);
+        $this->syncInterventionTechnicienForRole($demande, $assignee);
+    }
+
+    /**
+     * Attribue les interventions du stade correspondant au rôle du technicien affecté :
+     * installateur -> type « installation », vérificateur -> types « vai » / « vp ».
+     * Sans cela, les interventions créées lors de la première affectation conservent
+     * indéfiniment le premier technicien, même après passage au rôle suivant.
+     */
+    private function syncInterventionTechnicienForRole(Demande $demande, User $assignee): void
+    {
+        $types = match (strtolower((string) $assignee->role)) {
+            'installateur' => ['installation'],
+            'verificateur' => ['vai', 'vp'],
+            default => [],
+        };
+
+        if ($types === []) {
+            return;
+        }
+
+        Intervention::query()
+            ->where('demande_id', $demande->id)
+            ->whereIn('type_intervention', $types)
+            ->update(['technicien_id' => $assignee->id]);
     }
 
     /**
@@ -7084,6 +7109,10 @@ class DemandeController extends Controller
         $demande->save();
 
         $this->recordHistorique($demande, $old, $demande->statut, $request->user()->id, 'Réaffectation après rejet');
+
+        if (! empty($data['assigned_to'])) {
+            $this->syncInterventionTechnicienForRole($demande->refresh(), User::query()->findOrFail($data['assigned_to']));
+        }
 
         $this->syncDefaultMessengerParticipants($demande);
 

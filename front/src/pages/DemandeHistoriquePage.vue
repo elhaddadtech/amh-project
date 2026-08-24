@@ -29,7 +29,35 @@
             >
               <template #prepend>
                 <q-icon name="manage_search" />
-              </template>
+  <q-dialog v-model="viewer.open" maximized transition-show="fade" transition-hide="fade">
+    <div
+      class="pv-stage"
+      @wheel.prevent="onViewerWheel"
+      @pointerdown="startViewerDrag"
+      @pointermove="moveViewerDrag"
+      @pointerup="endViewerDrag"
+      @pointercancel="endViewerDrag"
+    >
+      <img :src="viewer.src" class="pv-img" draggable="false" alt="Aperçu" />
+      <div class="pv-toolbar">
+        <q-btn round dense color="white" text-color="dark" icon="zoom_in" @click.stop="zoomStep(1.25)">
+          <q-tooltip>Zoom avant (+)</q-tooltip>
+        </q-btn>
+        <q-btn round dense color="white" text-color="dark" icon="zoom_out" @click.stop="zoomStep(0.8)">
+          <q-tooltip>Zoom arrière (-)</q-tooltip>
+        </q-btn>
+        <q-btn round dense color="white" text-color="dark" icon="restart_alt" @click.stop="resetViewerTransform">
+          <q-tooltip>Réinitialiser (0)</q-tooltip>
+        </q-btn>
+        <q-badge color="dark" class="pv-scale">{{ Math.round(viewer.scale * 100) }}%</q-badge>
+        <q-btn round dense color="red-7" icon="close" @click.stop="viewer.open = false">
+          <q-tooltip>Fermer (Échap)</q-tooltip>
+        </q-btn>
+      </div>
+      <div class="pv-hint">Molette : zoom · Glisser : déplacer</div>
+    </div>
+  </q-dialog>
+</template>
             </q-input>
           </div>
           <div class="col-12 col-md-auto">
@@ -59,7 +87,7 @@
           <div class="text-h6">Demande {{ demande.numero_demande }}</div>
           <div class="text-body2 text-grey-7">
             ODS {{ valueOrDash(demande.numero_ordre_service) }} ·
-            {{ demande.demande_type?.libelle || demande.demande_type?.code || 'Type non defini' }}
+            {{ prestationsLabel }}
           </div>
         </div>
         <q-chip square color="blue-grey-8" text-color="white" :label="demande.statut || '—'" />
@@ -80,6 +108,45 @@
       </q-card-section>
     </q-card>
 
+    <q-banner v-if="demande && nonConformInfo" rounded class="history-nonconform q-mb-md">
+      <template #avatar>
+        <q-icon :name="nonConformInfo.icon" size="30px" />
+      </template>
+      <div class="text-weight-bold text-subtitle1">{{ nonConformInfo.title }}</div>
+      <div class="text-body2 q-mt-xs">
+        <strong>Cause :</strong> {{ nonConformInfo.motif || '—' }}
+      </div>
+      <div v-if="nonConformInfo.par || nonConformInfo.date" class="text-caption q-mt-xs">
+        {{ nonConformInfo.par ? `Par ${nonConformInfo.par}` : '' }}{{ nonConformInfo.role ? ` (${nonConformInfo.role})` : ''
+        }}{{ nonConformInfo.date ? ` · ${nonConformInfo.date}` : '' }}
+      </div>
+    </q-banner>
+
+    <q-card v-if="demande" flat bordered class="q-mb-md">
+      <q-card-section>
+        <div class="row items-center">
+          <div class="col">
+            <div class="text-subtitle1 text-weight-medium">Scénario / Parcours de la demande</div>
+            <div class="text-caption text-grey-6">{{ prestationsLabel }}</div>
+          </div>
+        </div>
+        <div class="row wrap items-center q-gutter-xs q-mt-sm">
+          <template v-for="(step, i) in scenarioSteps" :key="step.key">
+            <q-icon v-if="i > 0" name="chevron_right" size="18px" color="grey-5" />
+            <q-chip
+              square
+              :icon="step.icon"
+              :color="step.fail ? 'red-2' : step.done ? 'green-2' : 'grey-3'"
+              :text-color="step.fail ? 'red-10' : step.done ? 'green-10' : 'grey-8'"
+            >
+              {{ step.label }}
+              <span v-if="step.date" class="text-weight-regular">&nbsp;· {{ step.date }}</span>
+            </q-chip>
+          </template>
+        </div>
+      </q-card-section>
+    </q-card>
+
     <q-card v-if="demande && photosDocuments.length" flat bordered class="q-mb-md">
       <q-card-section>
         <div class="text-subtitle1 text-weight-medium">Photos et documents</div>
@@ -94,20 +161,30 @@
             :href="ph.url"
             target="_blank"
             class="history-photo-card"
+            @click="onPhotoClick($event, ph)"
           >
             <q-img
               v-if="photoBlobUrls[ph.id]"
               :src="photoBlobUrls[ph.id]"
-              :alt="ph.description || ph.type_document || ph.type_photo || 'Photo'"
+              :alt="photoLabel(ph)"
               fit="cover"
               class="history-photo-img"
-            />
+              @error="onPhotoImgError(ph)"
+            >
+              <q-badge color="dark" class="history-photo-zoom-hint">
+                <q-icon name="zoom_in" size="14px" class="q-mr-xs" />Zoom
+              </q-badge>
+            </q-img>
+            <div v-else-if="nonImagePhotoIds.has(ph.id)" class="history-photo-placeholder column flex-center">
+              <q-icon :name="photoFileIcon(ph)" size="32px" />
+              <div class="text-caption q-mt-xs">{{ photoFileExt(ph) || 'Fichier' }}</div>
+            </div>
             <div v-else class="history-photo-placeholder column flex-center">
               <q-icon name="image" size="32px" />
               <div class="text-caption q-mt-xs">Chargement...</div>
             </div>
             <div class="history-photo-label">
-              {{ ph.description || ph.type_document || ph.type_photo || 'Fichier' }}
+              {{ photoLabel(ph) }}
             </div>
           </a>
         </div>
@@ -120,15 +197,24 @@
           <q-card-section class="row items-center">
             <div class="col">
               <div class="text-subtitle1 text-weight-medium">Timeline historique</div>
-              <div class="text-caption text-grey-6">{{ historiqueItems.length }} evenement(s)</div>
+              <div class="text-caption text-grey-6">{{ filteredHistoriqueItems.length }} / {{ historiqueItems.length }} evenement(s)</div>
             </div>
-            <q-chip dense square color="primary" text-color="white" :label="meta?.searched || search" />
+            <q-select
+              v-model="actionFilter"
+              :options="actionFilterOptions"
+              outlined
+              dense
+              emit-value
+              map-options
+              style="min-width: 180px"
+            />
+            <q-chip dense square color="primary" text-color="white" :label="meta?.searched || search" class="q-ml-sm" />
           </q-card-section>
           <q-separator />
           <q-card-section>
-            <q-timeline v-if="historiqueItems.length" color="primary" layout="dense">
+            <q-timeline v-if="filteredHistoriqueItems.length" color="primary" layout="dense">
               <q-timeline-entry
-                v-for="entry in historiqueItems"
+                v-for="entry in filteredHistoriqueItems"
                 :key="entry.id"
                 :title="historyTitle(entry)"
                 :subtitle="formatDate(entry.date_changement)"
@@ -136,6 +222,9 @@
                 :icon="historyIcon(entry)"
               >
                 <div class="history-entry-meta">
+                  <q-chip dense square :color="historyCategory(entry).chipBg" :text-color="historyCategory(entry).chipFg" :icon="historyCategory(entry).icon">
+                    {{ historyCategory(entry).label }}
+                  </q-chip>
                   <q-chip dense square color="blue-grey-1" text-color="blue-grey-9" icon="person">
                     {{ entry.utilisateur?.nom || 'Utilisateur inconnu' }}
                   </q-chip>
@@ -195,26 +284,32 @@
           </q-card-section>
           <q-separator />
 
-          <template v-for="(group, roleKey) in groupedInterventions" :key="roleKey">
-            <q-card-section class="bg-grey-2">
-              <div class="text-weight-medium text-grey-8">{{ roleLabel(roleKey) }}</div>
+          <div v-for="wSection in interventionWorkflowSections" :key="'wf-' + wSection.key">
+            <q-card-section class="history-workflow-head row items-center">
+              <q-icon
+                :name="wSection.icon"
+                size="20px"
+                class="q-mr-sm"
+                :class="wSection.key === 'installateur' ? 'workflow-icon--installer' : 'workflow-icon--verificateur'"
+              />
+              <div class="workflow-title">{{ wSection.label }}</div>
+              <span class="workflow-count q-ml-sm">{{ wSection.items.length }} intervention(s)</span>
             </q-card-section>
             <q-list bordered separator>
               <q-expansion-item
-                v-for="iv in group"
+                v-for="iv in wSection.items"
                 :key="iv.id"
                 expand-separator
-                default-opened
                 :icon="interventionIcon(iv)"
                 :label="interventionTitle(iv)"
-                :caption="interventionCaption(iv)"
+                :caption="interventionCaption(iv, wSection.key)"
               >
                 <div class="q-pa-md">
                   <div class="history-grid history-grid--compact">
-                    <section v-for="section in interventionSections(iv)" :key="section.title" class="history-section">
-                      <div class="history-section__title">{{ section.title }}</div>
-                      <div v-if="section.rows.length">
-                        <div class="history-kv" v-for="row in section.rows" :key="row.label">
+                    <section v-for="sec in interventionSections(iv)" :key="sec.title" class="history-section">
+                      <div class="history-section__title">{{ sec.title }}</div>
+                      <div v-if="sec.rows.length">
+                        <div class="history-kv" v-for="row in sec.rows" :key="row.label">
                           <span>{{ row.label }}</span>
                           <strong>{{ valueOrDash(row.value) }}</strong>
                         </div>
@@ -222,10 +317,61 @@
                       <div v-else class="text-caption text-grey-6">Aucune donnee.</div>
                     </section>
                   </div>
+
+                  <q-expansion-item
+                    v-if="(iv.reponses_questions || []).length"
+                    icon="quiz"
+                    :label="`Questions & réponses (${iv.reponses_questions.length})`"
+                    caption="Questionnaire de contrôle"
+                    class="history-qa-expansion q-mt-md"
+                    header-class="history-qa-header"
+                  >
+                    <q-separator />
+                    <div class="history-qa q-pa-sm">
+                      <div
+                        v-for="qa in iv.reponses_questions"
+                        :key="qa.id || qa.question_id"
+                        class="history-qa-row"
+                        :class="`history-qa-row--${qaState(qa)}`"
+                      >
+                        <div class="history-qa-top">
+                          <span class="history-qa-q">
+                            <q-badge
+                              v-if="qa.question_categorie"
+                              outline
+                              :label="qa.question_categorie"
+                              class="q-mr-xs"
+                            />
+                            {{ qa.question_text || `Question #${qa.question_id}` }}
+                          </span>
+                          <q-badge :color="qaBadge(qa).color" :label="qaBadge(qa).label" />
+                        </div>
+                        <div v-if="hasQaDetails(qa)" class="history-qa-details">
+                          <span v-if="qa.reponse_valeur !== null && qa.reponse_valeur !== ''">
+                            <strong>Valeur :</strong> {{ valueOrDash(qa.reponse_valeur) }}
+                          </span>
+                          <span v-if="qa.reponse_texte">
+                            <strong>Réponse :</strong> {{ qa.reponse_texte }}
+                          </span>
+                          <span v-if="qa.observation">
+                            <strong>Observation :</strong> {{ qa.observation }}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </q-expansion-item>
                 </div>
               </q-expansion-item>
             </q-list>
-          </template>
+          </div>
+
+          <q-banner
+            v-if="interventions.length && !interventionWorkflowSections.length"
+            rounded
+            class="bg-orange-2 text-orange-10 q-ma-md"
+          >
+            {{ interventions.length }} intervention(s) detectee(s) mais aucune section affichable (type inconnu).
+          </q-banner>
         </q-card>
 
         <q-card flat bordered class="history-panel">
@@ -242,7 +388,7 @@
 </template>
 
 <script setup>
-import { computed, ref, onBeforeUnmount, watch } from 'vue'
+import { computed, reactive, ref, onBeforeUnmount, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import http, { getApiErrorMessage } from '../api/http'
 import { useAuthStore } from '../stores/auth'
@@ -280,6 +426,199 @@ const interventions = computed(() => {
   return all.filter((iv) => hasInterventionData(iv))
 })
 
+/** Libellé complet des prestations : « Installation + VAI », « Vérification périodique (VP) »… */
+const PRESTATION_LABELS = {
+  installation: 'Installation',
+  vai: 'VAI',
+  vp: 'Vérification périodique (VP)',
+}
+
+const prestationsLabel = computed(() => {
+  const d = demande.value || {}
+  let codes = Array.isArray(d.wizard_metadata?.prestation_codes)
+    ? d.wizard_metadata.prestation_codes.map((c) => String(c).toLowerCase())
+    : []
+  if (!codes.length) {
+    codes = [...new Set((d.interventions || []).map((iv) => String(iv.type_intervention || '').toLowerCase()))]
+  }
+  codes = codes.filter((c) => PRESTATION_LABELS[c])
+  if (!codes.length) return d.demande_type?.libelle || d.demande_type?.code || 'Type non defini'
+  return codes.map((c) => PRESTATION_LABELS[c]).join(' + ')
+})
+
+/** Sections par étape du workflow : Installateur (type installation) PUIS Vérificateur (vai/vp).
+ * Le technicien réel de chaque saisie est affiché dans la légende (nom + rôle). */
+const WORKFLOW_SECTIONS = [
+  { key: 'installateur', label: 'Installateur', icon: 'build', stageTypes: ['installation'] },
+  { key: 'verificateur', label: 'Vérificateur', icon: 'fact_check', stageTypes: ['vai', 'vp'] },
+]
+
+const interventionWorkflowSections = computed(() =>
+  WORKFLOW_SECTIONS.map((section) => ({
+    ...section,
+    items: interventions.value.filter((iv) =>
+      section.stageTypes.includes(String(iv.type_intervention || '').trim().toLowerCase()),
+    ),
+  })).filter((section) => section.items.length > 0),
+)
+
+function interventionRoleMismatch(iv, sectionKey) {
+  const techRole = String(iv.technicien?.role || '').toLowerCase()
+  return techRole !== '' && techRole !== sectionKey
+}
+
+/** Non-conformité / refus client : titre, cause, auteur et date du rejet. */
+const nonConformInfo = computed(() => {
+  const d = demande.value
+  if (!d || d.statut !== 'rejetee') return null
+  const isRefus = String(d.rejet_categorie || '') === 'refus_client'
+  const hist = [...(d.historique || [])].sort(
+    (a, b) => new Date(b.date_changement || 0) - new Date(a.date_changement || 0),
+  )
+  const rejEntry = hist.find((h) => /rejet/i.test(String(h.commentaire || '')))
+  return {
+    title: isRefus ? 'Demande refusée par le client' : 'Demande NON CONFORME',
+    icon: isRefus ? 'pan_tool' : 'report',
+    motif: d.motif_rejet || rejEntry?.commentaire || '',
+    par: rejEntry?.utilisateur?.nom || '',
+    role: rejEntry?.utilisateur?.role_label || rejEntry?.utilisateur?.role || '',
+    date: rejEntry ? formatDate(rejEntry.date_changement) : '',
+  }
+})
+
+/** Questions & réponses : état conforme / non conforme / sans réponse. */
+function qaState(qa) {
+  if (qa.reponse_ok_nok === true) return 'ok'
+  if (qa.reponse_ok_nok === false) return 'nok'
+  return 'none'
+}
+
+function qaBadge(qa) {
+  const state = qaState(qa)
+  if (state === 'ok') return { color: 'green-7', label: 'Conforme' }
+  if (state === 'nok') return { color: 'red-7', label: 'Non conforme' }
+  return { color: 'grey-6', label: 'Sans réponse' }
+}
+
+function hasQaDetails(qa) {
+  return (qa.reponse_valeur !== null && qa.reponse_valeur !== undefined && qa.reponse_valeur !== '')
+    || !!qa.reponse_texte
+    || !!qa.observation
+}
+
+const actionFilter = ref('all')
+
+const ACTION_CATEGORIES = [
+  { value: 'all', label: 'Toutes les actions' },
+  { value: 'creation', label: 'Création' },
+  { value: 'affectation', label: 'Affectations' },
+  { value: 'terrain', label: 'Traitement terrain' },
+  { value: 'rtc', label: 'RTC / Validation' },
+  { value: 'rejet', label: 'Rejets' },
+  { value: 'correction', label: 'Corrections admin' },
+]
+
+const actionFilterOptions = ACTION_CATEGORIES
+
+function historyCategory(entry) {
+  const c = String(entry.commentaire || '').toLowerCase()
+  if (entry.nouveau_statut === 'rejetee' || c.includes('rejet')) {
+    return { key: 'rejet', label: 'Rejet', icon: 'block', chipBg: 'red-1', chipFg: 'red-10' }
+  }
+  if (c.includes('correction')) {
+    return { key: 'correction', label: 'Correction admin', icon: 'edit_note', chipBg: 'orange-1', chipFg: 'orange-10' }
+  }
+  if (c.includes('validation rtc') || c.includes('soumission') || entry.nouveau_statut === 'validee') {
+    return { key: 'rtc', label: 'RTC / Validation', icon: 'verified', chipBg: 'green-1', chipFg: 'green-10' }
+  }
+  if (c.includes('intervention terminée')) {
+    return { key: 'terrain', label: 'Traitement terrain', icon: 'engineering', chipBg: 'deep-purple-1', chipFg: 'deep-purple-10' }
+  }
+  if (c.includes('création')) {
+    return { key: 'creation', label: 'Création', icon: 'add_circle', chipBg: 'blue-1', chipFg: 'blue-10' }
+  }
+  if (c.includes('affectation') || c.includes('réaffectation')) {
+    return { key: 'affectation', label: 'Affectation', icon: 'assignment_ind', chipBg: 'teal-1', chipFg: 'teal-10' }
+  }
+  return { key: 'autre', label: 'Autre action', icon: 'history', chipBg: 'grey-2', chipFg: 'grey-9' }
+}
+
+const filteredHistoriqueItems = computed(() => {
+  if (actionFilter.value === 'all') return historiqueItems.value
+  return historiqueItems.value.filter((entry) => historyCategory(entry).key === actionFilter.value)
+})
+
+/** Étapes du scénario dans l'ordre chronologique du workflow. */
+const scenarioSteps = computed(() => {
+  const d = demande.value || {}
+  const hist = [...(d.historique || [])].sort((a, b) => new Date(a.date_changement || 0) - new Date(b.date_changement || 0))
+  const findDate = (predicate) => {
+    const hit = hist.find(predicate)
+    return hit ? formatDateShort(hit.date_changement) : ''
+  }
+
+  const instIv = interventions.value.find((iv) => String(iv.type_intervention).toLowerCase() === 'installation')
+  const verifIv = interventions.value.find((iv) => ['vai', 'vp'].includes(String(iv.type_intervention).toLowerCase()))
+  const typeLabel = String(d.demande_type?.libelle || d.demande_type?.code || '').toLowerCase()
+
+  const steps = [
+    {
+      key: 'creation',
+      label: 'Création',
+      icon: 'add_circle',
+      done: !!d.date_demande || hist.some((h) => String(h.commentaire || '').toLowerCase().includes('création')),
+      date: d.date_demande ? formatDateShort(d.date_demande) : findDate((h) => String(h.commentaire || '').toLowerCase().includes('création')),
+    },
+    {
+      key: 'affectation',
+      label: 'Affectation technicien',
+      icon: 'assignment_ind',
+      done: !!d.assigned_user || hist.some((h) => String(h.commentaire || '').toLowerCase().includes('affectation')),
+      date: findDate((h) => String(h.commentaire || '').toLowerCase().includes('affectation')),
+    },
+  ]
+
+  if (instIv || typeLabel.includes('install')) {
+    steps.push({
+      key: 'saisie_installateur',
+      label: 'Saisie installateur',
+      icon: 'build',
+      done: !!instIv,
+      date: instIv ? formatDateShort(instIv.date_intervention) : '',
+    })
+  }
+
+  if (verifIv || typeLabel.includes('vai') || typeLabel.includes('vp') || typeLabel.includes('périodique')) {
+    steps.push({
+      key: 'saisie_verificateur',
+      label: 'Saisie vérificateur',
+      icon: 'fact_check',
+      done: !!verifIv,
+      date: verifIv ? formatDateShort(verifIv.date_intervention) : '',
+    })
+  }
+
+  steps.push(
+    {
+      key: 'soumission_rtc',
+      label: 'Soumission RTC',
+      icon: 'send',
+      done: hist.some((h) => String(h.commentaire || '').toLowerCase().includes('soumission')),
+      date: findDate((h) => String(h.commentaire || '').toLowerCase().includes('soumission')),
+    },
+    {
+      key: 'decision_finale',
+      label: d.statut === 'validee' ? 'Validée RTC' : d.statut === 'rejetee' ? 'Rejetée' : `Statut : ${d.statut || '—'}`,
+      icon: d.statut === 'validee' ? 'verified' : d.statut === 'rejetee' ? 'block' : 'pending_actions',
+      done: d.statut === 'validee',
+      fail: d.statut === 'rejetee',
+      date: findDate((h) => h.nouveau_statut === d.statut && h.nouveau_statut),
+    },
+  )
+
+  return steps
+})
+
 const photosDocuments = computed(() => {
   const docs = demande.value?.photos_documents || []
   const vehiclePhotos = (demande.value?.interventions || [])
@@ -287,18 +626,34 @@ const photosDocuments = computed(() => {
   return [...docs, ...vehiclePhotos]
 })
 
-const groupedInterventions = computed(() => {
-  const groups = {}
-  for (const iv of interventions.value) {
-    const role = iv.technicien?.role || 'technicien'
-    if (!groups[role]) groups[role] = []
-    groups[role].push(iv)
-  }
-  return groups
-})
-
 const photoBlobUrls = ref({})
+const nonImagePhotoIds = ref(new Set())
 let photoBlobGen = 0
+
+function photoLabel(ph) {
+  return ph.description || ph.type_document || ph.type_photo || 'Fichier'
+}
+
+function photoFileExt(ph) {
+  const src = String(ph.url || '')
+  const m = src.match(/\.([a-z0-9]{2,5})(?:\?|$)/i)
+  return m ? m[1].toUpperCase() : ''
+}
+
+function photoFileIcon(ph) {
+  return /\.pdf(?:\?|$)/i.test(String(ph.url || '')) ? 'picture_as_pdf' : 'insert_drive_file'
+}
+
+function onPhotoImgError(ph) {
+  if (!photoBlobUrls.value[ph.id]) return
+  const url = photoBlobUrls.value[ph.id]
+  delete photoBlobUrls.value[ph.id]
+  photoBlobUrls.value = { ...photoBlobUrls.value }
+  if (url.startsWith('blob:')) URL.revokeObjectURL(url)
+  const next = new Set(nonImagePhotoIds.value)
+  next.add(ph.id)
+  nonImagePhotoIds.value = next
+}
 
 function revokePhotoBlobs() {
   Object.values(photoBlobUrls.value).forEach((url) => {
@@ -307,6 +662,7 @@ function revokePhotoBlobs() {
     }
   })
   photoBlobUrls.value = {}
+  nonImagePhotoIds.value = new Set()
 }
 
 async function loadPhotoBlobs() {
@@ -315,6 +671,7 @@ async function loadPhotoBlobs() {
   const gen = ++photoBlobGen
   revokePhotoBlobs()
   const map = {}
+  const files = new Set()
   await Promise.all(
     all.map(async (ph) => {
       try {
@@ -328,16 +685,79 @@ async function loadPhotoBlobs() {
         })
         if (gen !== photoBlobGen) return
         const mime = String(data?.type || '').toLowerCase()
-        if (!mime.startsWith('image/')) return
-        map[ph.id] = URL.createObjectURL(data)
+        const size = Number(data?.size || 0)
+        // On tente l'affichage image dès qu'il y a des octets, même sans Content-Type fiable ;
+        // le <img> @error basculera la carte en mode « fichier » si ce n'est pas une image.
+        if (size > 0 && (mime.startsWith('image/') || mime === '' || mime === 'application/octet-stream')) {
+          map[ph.id] = URL.createObjectURL(new Blob([data], { type: mime.startsWith('image/') ? mime : 'image/jpeg' }))
+        } else {
+          files.add(ph.id)
+        }
       } catch {
-        // fichier inaccessible
+        // fichier inaccessible -> affiche une carte fichier au lieu d'un chargement infini
+        if (gen === photoBlobGen) files.add(ph.id)
       }
     }),
   )
   if (gen === photoBlobGen) {
     photoBlobUrls.value = map
+    nonImagePhotoIds.value = files
   }
+}
+
+/** Visionneuse intégrée : zoom +/-, molette, déplacement — sans quitter la page. */
+const viewer = reactive({ open: false, src: '', scale: 1, tx: 0, ty: 0 })
+let viewerDrag = null
+
+function clampScale(v) {
+  return Math.min(8, Math.max(0.2, v))
+}
+
+function resetViewerTransform() {
+  viewer.scale = 1
+  viewer.tx = 0
+  viewer.ty = 0
+}
+
+function openPhoto(event, ph) {
+  const blobSrc = photoBlobUrls.value[ph.id]
+  if (!blobSrc) return // fichier non-image ou inaccessible : lien natif (nouvel onglet)
+  event.preventDefault()
+  viewer.src = blobSrc
+  resetViewerTransform()
+  viewer.open = true
+}
+
+function zoomStep(factor) {
+  viewer.scale = clampScale(viewer.scale * factor)
+}
+
+function onViewerWheel(e) {
+  const rect = e.currentTarget.getBoundingClientRect()
+  const cx = e.clientX - rect.left - rect.width / 2
+  const cy = e.clientY - rect.top - rect.height / 2
+  const old = viewer.scale
+  const next = clampScale(old * (e.deltaY < 0 ? 1.15 : 1 / 1.15))
+  const k = next / old
+  viewer.tx = cx - k * (cx - viewer.tx)
+  viewer.ty = cy - k * (cy - viewer.ty)
+  viewer.scale = next
+}
+
+function startViewerDrag(e) {
+  if (e.button !== 0) return
+  viewerDrag = { x: e.clientX - viewer.tx, y: e.clientY - viewer.ty }
+  e.currentTarget.setPointerCapture?.(e.pointerId)
+}
+
+function moveViewerDrag(e) {
+  if (!viewerDrag) return
+  viewer.tx = e.clientX - viewerDrag.x
+  viewer.ty = e.clientY - viewerDrag.y
+}
+
+function endViewerDrag() {
+  viewerDrag = null
 }
 
 watch(demande, () => {
@@ -452,6 +872,13 @@ function formatDate(value) {
   const d = new Date(value)
   if (Number.isNaN(d.getTime())) return String(value)
   return d.toLocaleString('fr-FR')
+}
+
+function formatDateShort(value) {
+  if (!value) return ''
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return String(value)
+  return d.toLocaleDateString('fr-FR')
 }
 
 function formatKey(key) {
@@ -616,19 +1043,6 @@ function hasInterventionData(iv) {
   return false
 }
 
-const roleLabels = {
-  installateur: 'Installateur',
-  verificateur: 'Vérificateur',
-  rts: 'RTC',
-  sous_rts: 'S-RTC',
-  admin: 'Administrateur',
-  dv: 'ADV',
-}
-
-function roleLabel(role) {
-  return roleLabels[role] || role || 'Technicien'
-}
-
 function interventionIcon(iv) {
   const t = String(iv.type_intervention || '').toLowerCase()
   if (t === 'installation') return 'build'
@@ -636,13 +1050,41 @@ function interventionIcon(iv) {
   return 'fact_check'
 }
 
-function interventionTitle(iv) {
-  const role = iv.technicien?.role_label || iv.technicien?.role || ''
-  return `Intervention #${iv.id} · ${String(iv.type_intervention || '').toUpperCase()} · phase ${iv.phase ?? '—'}${role ? ` · ${role}` : ''}`
+const TECH_ROLE_LABELS = {
+  installateur: 'Installateur',
+  verificateur: 'Vérificateur',
+  rts: 'RTC',
+  sous_rts: 'S-RTC',
+  admin: 'Administrateur',
+  dv: 'ADV',
+  super_admin: 'Super Admin',
+  signature_client: 'Signature client',
 }
 
-function interventionCaption(iv) {
-  return `${iv.technicien?.nom || 'Technicien non defini'} · ${formatDate(iv.date_intervention)}`
+function techRoleLabel(iv) {
+  const raw = iv.technicien?.role_label || iv.technicien?.role
+  if (!raw) return ''
+  const key = String(raw).toLowerCase()
+  return TECH_ROLE_LABELS[key] || String(raw)
+}
+
+function interventionTitle(iv) {
+  return `Intervention #${iv.id} · ${String(iv.type_intervention || '').toUpperCase()} · phase ${iv.phase ?? '—'}`
+}
+
+function interventionCaption(iv, sectionKey) {
+  const tech = iv.technicien?.nom || 'Technicien non defini'
+  const role = techRoleLabel(iv)
+  let when = formatDateShort(iv.date_intervention)
+  if (iv.heure_debut && iv.heure_fin) {
+    when += ` · ${iv.heure_debut} → ${iv.heure_fin}`
+  } else if (iv.heure_debut) {
+    when += ` · dès ${iv.heure_debut}`
+  } else if (iv.heure_fin) {
+    when += ` · jusqu'à ${iv.heure_fin}`
+  }
+  const mismatch = sectionKey && interventionRoleMismatch(iv, sectionKey) ? '⚠ ' : ''
+  return `${mismatch}${tech}${role ? ` (${role})` : ''} · ${when}`
 }
 
 function interventionSections(iv) {
@@ -735,6 +1177,164 @@ function interventionSections(iv) {
   color: white;
   font-weight: 700;
   padding: 8px 10px;
+}
+
+.history-workflow-head {
+  background: #eef2f7;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.workflow-title {
+  font-weight: 600;
+  color: #334155;
+}
+
+.workflow-count {
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 23, 42, 0.25);
+  color: #475569;
+}
+
+.workflow-icon--installer {
+  color: #6d28d9;
+}
+
+.workflow-icon--verificateur {
+  color: #0f766e;
+}
+
+.history-nonconform {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+}
+
+.history-qa {
+  display: grid;
+  gap: 8px;
+}
+
+.history-qa-row {
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  border-left-width: 4px;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 8px 10px;
+}
+
+.history-qa-row--ok {
+  border-left-color: #16a34a;
+}
+
+.history-qa-row--nok {
+  border-left-color: #dc2626;
+  background: #fef2f2;
+}
+
+.history-qa-row--none {
+  border-left-color: #94a3b8;
+}
+
+.history-qa-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.history-qa-q {
+  font-size: 13px;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.history-qa-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 6px;
+  font-size: 12.5px;
+  color: #475569;
+}
+
+.history-qa-expansion {
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.history-qa-header {
+  background: #f1f5f9;
+  font-weight: 600;
+}
+
+body.body--dark .history-qa-expansion {
+  border-color: rgba(148, 163, 184, 0.25);
+}
+
+body.body--dark .history-qa-header {
+  background: #1f2937;
+}
+
+/* --- Visionneuse zoom --- */
+.pv-stage {
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  background: #0b1220;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  cursor: grab;
+}
+
+.pv-stage:active {
+  cursor: grabbing;
+}
+
+.pv-img {
+  max-width: 94%;
+  max-height: 92%;
+  transform-origin: center center;
+  user-select: none;
+  box-shadow: 0 10px 50px rgba(0, 0, 0, 0.55);
+  border-radius: 4px;
+}
+
+.pv-toolbar {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 10;
+}
+
+.pv-scale {
+  font-size: 12px;
+  padding: 4px 8px;
+}
+
+.pv-hint {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 12px;
+  pointer-events: none;
+}
+
+.history-photo-zoom-hint {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  opacity: 0.85;
+  font-size: 11px;
 }
 
 .history-kv {
@@ -914,6 +1514,51 @@ body.body--dark .history-panel {
 
 body.body--dark .history-section {
   border-color: rgba(148, 163, 184, 0.25);
+}
+
+body.body--dark .history-workflow-head {
+  background: rgba(148, 163, 184, 0.1);
+  border-bottom-color: rgba(148, 163, 184, 0.2);
+}
+
+body.body--dark .workflow-title {
+  color: #cbd5e1;
+}
+
+body.body--dark .workflow-count {
+  border-color: rgba(148, 163, 184, 0.45);
+  color: #94a3b8;
+}
+
+body.body--dark .workflow-icon--installer {
+  color: #c4b5fd;
+}
+
+body.body--dark .workflow-icon--verificateur {
+  color: #5eead4;
+}
+
+body.body--dark .history-nonconform {
+  background: rgba(127, 29, 29, 0.28);
+  border-color: rgba(248, 113, 113, 0.35);
+  color: #fecaca;
+}
+
+body.body--dark .history-qa-row {
+  background: #111827;
+  border-color: rgba(148, 163, 184, 0.25);
+}
+
+body.body--dark .history-qa-q {
+  color: #e2e8f0;
+}
+
+body.body--dark .history-qa-details {
+  color: #94a3b8;
+}
+
+body.body--dark .history-qa-row--nok {
+  background: rgba(127, 29, 29, 0.22);
 }
 
 body.body--dark .history-kv {

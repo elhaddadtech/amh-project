@@ -27,6 +27,7 @@ class PhotoDocumentController extends Controller
         return response()->file(
             Storage::disk('public')->path($photoDocument->chemin_fichier),
             [
+                'Content-Type' => (string) Storage::disk('public')->mimeType($photoDocument->chemin_fichier),
                 'Cache-Control' => 'public, max-age=86400',
             ]
         );
@@ -124,6 +125,11 @@ class PhotoDocumentController extends Controller
     private function authorizePhotoDocumentAccess(Request $request, PhotoDocument $photoDocument): void
     {
         $user = $request->user();
+
+        /* Super admin : audit complet (page historique demandes) — accès fichiers autorisé. */
+        if ($user->active && $user->hasRole('super_admin')) {
+            return;
+        }
 
         if (PhotoDocument::isClientScopedType($photoDocument->type_document) && $photoDocument->client_id) {
             $client = Client::query()->find($photoDocument->client_id);

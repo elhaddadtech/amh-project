@@ -38,6 +38,7 @@ class InterventionResource extends JsonResource
                         'id' => $r->id,
                         'question_id' => $r->question_id,
                         'question_text' => $r->question?->question_text,
+                        'question_categorie' => $r->question?->categorie,
                         'reponse_ok_nok' => $r->reponse_ok_nok,
                         'reponse_valeur' => $r->reponse_valeur,
                         'reponse_texte' => $r->reponse_texte,

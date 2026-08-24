@@ -1,0 +1,1405 @@
+{
+    "id": 171,
+    "numero_demande": "0171\/2026",
+    "statut": "validee",
+    "prestation_codes": [
+        "installation",
+        "vai"
+    ],
+    "workflow_stage": null,
+    "current_phase": 1,
+    "chauffeur_nom": null,
+    "chauffeur_cin": null,
+    "chauffeur_tel": null,
+    "numero_ordre_service": "1486\/2026",
+    "numero_rapport_verification": "RV- 1213 \/2026",
+    "numero_fiche_intervention": "RV- 1408 \/2026",
+    "numero_certificat": "CERT- 1115 \/2026",
+    "numero_certificat_provisoire": null,
+    "date_demande": "2026-08-22T07:58:20.000000Z",
+    "date_acceptation_client": "2026-08-22T07:58:20.000000Z",
+    "date_debut_traitement": "2026-08-22T07:58:20.000000Z",
+    "date_fin_traitement": "2026-08-22T08:23:49.000000Z",
+    "created_at": "2026-08-22T07:58:20.000000Z",
+    "updated_at": "2026-08-22T08:23:49.000000Z",
+    "demande_type": {
+        "id": 1,
+        "code": "installation",
+        "libelle": "Installation",
+        "description": null,
+        "actif": true
+    },
+    "client": {
+        "id": 159,
+        "nom": "abdolekhalk",
+        "ice": null,
+        "cin": "zt2920",
+        "adresse": null,
+        "telephone": "0677526554",
+        "email": null,
+        "contact_personne": null,
+        "vehicules_count": 0,
+        "demandes_count": 0,
+        "created_at": "2026-08-22T07:55:26.000000Z",
+        "updated_at": "2026-08-22T07:55:26.000000Z"
+    },
+    "vehicule": {
+        "id": 171,
+        "client_id": 159,
+        "immatriculation": "4872-d-40",
+        "numero_chassis": "vf611a36xnd032812",
+        "marque": "renault",
+        "type_vehicule": "RAS",
+        "date_mec": "2022-08-01T23:00:00.000000Z",
+        "kilometrage_actuel": "496273.30",
+        "proprietaire": "ste ocarali trans sarl",
+        "client": {
+            "id": 159,
+            "nom": "abdolekhalk",
+            "ice": null,
+            "cin": "zt2920",
+            "adresse": null,
+            "telephone": "0677526554",
+            "email": null,
+            "contact_personne": null,
+            "vehicules_count": 0,
+            "demandes_count": 0,
+            "created_at": "2026-08-22T07:55:26.000000Z",
+            "updated_at": "2026-08-22T07:55:26.000000Z"
+        },
+        "created_at": "2026-08-22T07:58:20.000000Z",
+        "updated_at": "2026-08-22T08:06:39.000000Z"
+    },
+    "chronotachygraphe": {
+        "id": 171,
+        "marque": "KIENZLE",
+        "type_modele": "1324",
+        "numero_serie": "10298521",
+        "annee_fabrication": 2021,
+        "numero_homologation": "MA1014\/2.86.20",
+        "v_max": 125,
+        "voltage": null,
+        "circonference_installee": null,
+        "circonference_corrigee": null,
+        "coefficient_w_installe": null,
+        "coefficient_w_corrige": null,
+        "constante_k_installe": null,
+        "constante_k_corrige": null,
+        "date_installation": null,
+        "date_dernier_controle": null,
+        "created_at": "2026-08-22T07:58:20.000000Z",
+        "updated_at": "2026-08-22T07:58:20.000000Z"
+    },
+    "created_by_user": {
+        "id": 2,
+        "nom": "hanane",
+        "email": "dv@amh.ma",
+        "role": "dv",
+        "role_label": "ADV",
+        "telephone": null,
+        "active": true,
+        "created_by": null,
+        "signature_image_path": "signatures\/users\/2\/4e18d50be80bc1d02bc5d53a0e072a18636ad00f.png"
+    },
+    "assigned_to": 5,
+    "assigned_user": {
+        "id": 5,
+        "nom": "RTC 1",
+        "email": "rtc1@amh.ma",
+        "role": "rts",
+        "role_label": "RTC",
+        "telephone": null,
+        "active": true,
+        "created_by": null,
+        "signature_image_path": "signatures\/users\/5\/1133de12661926b7a378f9829c42a99ae77bb290.png"
+    },
+    "workflow_affectations": [
+        {
+            "id": 457,
+            "etape": "assignation",
+            "role_cible": "installateur",
+            "date_debut": "2026-08-22T07:58:20.000000Z",
+            "date_fin": null,
+            "statut": "en_cours",
+            "commentaire": null,
+            "created_at": "2026-08-22T07:58:20.000000Z",
+            "assigne_a": {
+                "id": 3,
+                "nom": "Ahmed",
+                "email": "Ahmed@amh.ma",
+                "role": "installateur",
+                "role_label": "Installateur",
+                "telephone": null,
+                "active": true,
+                "created_by": null,
+                "signature_image_path": "signatures\/users\/3\/VKOZ6kx0VkQJA1U7wIemBrLfQnC3PxjgiXhr9i42.png"
+            },
+            "assigne_par": {
+                "id": 2,
+                "nom": "hanane",
+                "email": "dv@amh.ma",
+                "role": "dv",
+                "role_label": "ADV",
+                "telephone": null,
+                "active": true,
+                "created_by": null,
+                "signature_image_path": "signatures\/users\/2\/4e18d50be80bc1d02bc5d53a0e072a18636ad00f.png"
+            }
+        },
+        {
+            "id": 458,
+            "etape": "assignation",
+            "role_cible": "verificateur",
+            "date_debut": "2026-08-22T08:09:40.000000Z",
+            "date_fin": null,
+            "statut": "en_cours",
+            "commentaire": null,
+            "created_at": "2026-08-22T08:09:40.000000Z",
+            "assigne_a": {
+                "id": 8,
+                "nom": "aziz",
+                "email": "aziz@amh.ma",
+                "role": "verificateur",
+                "role_label": "Vérificateur",
+                "telephone": "0658971277",
+                "active": true,
+                "created_by": 1,
+                "signature_image_path": "signatures\/users\/8\/e300c2ca543072f833c67c2a989b2b474fb3e8f1.png"
+            },
+            "assigne_par": {
+                "id": 2,
+                "nom": "hanane",
+                "email": "dv@amh.ma",
+                "role": "dv",
+                "role_label": "ADV",
+                "telephone": null,
+                "active": true,
+                "created_by": null,
+                "signature_image_path": "signatures\/users\/2\/4e18d50be80bc1d02bc5d53a0e072a18636ad00f.png"
+            }
+        },
+        {
+            "id": 459,
+            "etape": "assignation",
+            "role_cible": "rts",
+            "date_debut": "2026-08-22T08:22:56.000000Z",
+            "date_fin": null,
+            "statut": "en_cours",
+            "commentaire": null,
+            "created_at": "2026-08-22T08:22:56.000000Z",
+            "assigne_a": {
+                "id": 5,
+                "nom": "RTC 1",
+                "email": "rtc1@amh.ma",
+                "role": "rts",
+                "role_label": "RTC",
+                "telephone": null,
+                "active": true,
+                "created_by": null,
+                "signature_image_path": "signatures\/users\/5\/1133de12661926b7a378f9829c42a99ae77bb290.png"
+            },
+            "assigne_par": {
+                "id": 2,
+                "nom": "hanane",
+                "email": "dv@amh.ma",
+                "role": "dv",
+                "role_label": "ADV",
+                "telephone": null,
+                "active": true,
+                "created_by": null,
+                "signature_image_path": "signatures\/users\/2\/4e18d50be80bc1d02bc5d53a0e072a18636ad00f.png"
+            }
+        }
+    ],
+    "historique": [
+        {
+            "id": 1275,
+            "ancien_statut": null,
+            "nouveau_statut": "brouillon",
+            "commentaire": "Création de la demande",
+            "changements": [
+                {
+                    "type": "statut",
+                    "champ": "statut",
+                    "champ_libelle": "Statut",
+                    "ancienne_valeur": "Vide",
+                    "nouvelle_valeur": "brouillon"
+                }
+            ],
+            "context_label": null,
+            "date_changement": "2026-08-22T07:58:20.000000Z",
+            "utilisateur": {
+                "id": 2,
+                "nom": "hanane",
+                "email": "dv@amh.ma",
+                "role": "dv",
+                "role_label": "ADV",
+                "telephone": null,
+                "active": true,
+                "created_by": null,
+                "signature_image_path": "signatures\/users\/2\/4e18d50be80bc1d02bc5d53a0e072a18636ad00f.png"
+            }
+        },
+        {
+            "id": 1276,
+            "ancien_statut": "brouillon",
+            "nouveau_statut": "en_cours",
+            "commentaire": "Affectation technicien",
+            "changements": [
+                {
+                    "type": "statut",
+                    "champ": "statut",
+                    "champ_libelle": "Statut",
+                    "ancienne_valeur": "brouillon",
+                    "nouvelle_valeur": "en_cours"
+                }
+            ],
+            "context_label": null,
+            "date_changement": "2026-08-22T07:58:20.000000Z",
+            "utilisateur": {
+                "id": 2,
+                "nom": "hanane",
+                "email": "dv@amh.ma",
+                "role": "dv",
+                "role_label": "ADV",
+                "telephone": null,
+                "active": true,
+                "created_by": null,
+                "signature_image_path": "signatures\/users\/2\/4e18d50be80bc1d02bc5d53a0e072a18636ad00f.png"
+            }
+        },
+        {
+            "id": 1278,
+            "ancien_statut": "en_cours",
+            "nouveau_statut": "terminee_technicien",
+            "commentaire": "Intervention terminée (phase 3)",
+            "changements": [
+                {
+                    "type": "statut",
+                    "champ": "statut",
+                    "champ_libelle": "Statut",
+                    "ancienne_valeur": "en_cours",
+                    "nouvelle_valeur": "terminee_technicien"
+                }
+            ],
+            "context_label": null,
+            "date_changement": "2026-08-22T08:08:33.000000Z",
+            "utilisateur": {
+                "id": 3,
+                "nom": "Ahmed",
+                "email": "Ahmed@amh.ma",
+                "role": "installateur",
+                "role_label": "Installateur",
+                "telephone": null,
+                "active": true,
+                "created_by": null,
+                "signature_image_path": "signatures\/users\/3\/VKOZ6kx0VkQJA1U7wIemBrLfQnC3PxjgiXhr9i42.png"
+            }
+        },
+        {
+            "id": 1279,
+            "ancien_statut": "terminee_technicien",
+            "nouveau_statut": "en_cours",
+            "commentaire": "Affectation technicien",
+            "changements": [
+                {
+                    "type": "statut",
+                    "champ": "statut",
+                    "champ_libelle": "Statut",
+                    "ancienne_valeur": "terminee_technicien",
+                    "nouvelle_valeur": "en_cours"
+                }
+            ],
+            "context_label": null,
+            "date_changement": "2026-08-22T08:09:40.000000Z",
+            "utilisateur": {
+                "id": 2,
+                "nom": "hanane",
+                "email": "dv@amh.ma",
+                "role": "dv",
+                "role_label": "ADV",
+                "telephone": null,
+                "active": true,
+                "created_by": null,
+                "signature_image_path": "signatures\/users\/2\/4e18d50be80bc1d02bc5d53a0e072a18636ad00f.png"
+            }
+        },
+        {
+            "id": 1280,
+            "ancien_statut": "en_cours",
+            "nouveau_statut": "terminee_technicien",
+            "commentaire": "Intervention terminée (phase 3)",
+            "changements": [
+                {
+                    "type": "statut",
+                    "champ": "statut",
+                    "champ_libelle": "Statut",
+                    "ancienne_valeur": "en_cours",
+                    "nouvelle_valeur": "terminee_technicien"
+                }
+            ],
+            "context_label": null,
+            "date_changement": "2026-08-22T08:22:08.000000Z",
+            "utilisateur": {
+                "id": 8,
+                "nom": "aziz",
+                "email": "aziz@amh.ma",
+                "role": "verificateur",
+                "role_label": "Vérificateur",
+                "telephone": "0658971277",
+                "active": true,
+                "created_by": 1,
+                "signature_image_path": "signatures\/users\/8\/e300c2ca543072f833c67c2a989b2b474fb3e8f1.png"
+            }
+        },
+        {
+            "id": 1281,
+            "ancien_statut": "terminee_technicien",
+            "nouveau_statut": "terminee_technicien",
+            "commentaire": "Affectation technicien",
+            "changements": [
+                {
+                    "type": "statut",
+                    "champ": "statut",
+                    "champ_libelle": "Statut",
+                    "ancienne_valeur": "terminee_technicien",
+                    "nouvelle_valeur": "terminee_technicien"
+                }
+            ],
+            "context_label": null,
+            "date_changement": "2026-08-22T08:22:57.000000Z",
+            "utilisateur": {
+                "id": 2,
+                "nom": "hanane",
+                "email": "dv@amh.ma",
+                "role": "dv",
+                "role_label": "ADV",
+                "telephone": null,
+                "active": true,
+                "created_by": null,
+                "signature_image_path": "signatures\/users\/2\/4e18d50be80bc1d02bc5d53a0e072a18636ad00f.png"
+            }
+        },
+        {
+            "id": 1282,
+            "ancien_statut": "terminee_technicien",
+            "nouveau_statut": "en_attente_validation_rts",
+            "commentaire": "Soumission au RTC",
+            "changements": [
+                {
+                    "type": "statut",
+                    "champ": "statut",
+                    "champ_libelle": "Statut",
+                    "ancienne_valeur": "terminee_technicien",
+                    "nouvelle_valeur": "en_attente_validation_rts"
+                }
+            ],
+            "context_label": null,
+            "date_changement": "2026-08-22T08:22:57.000000Z",
+            "utilisateur": {
+                "id": 2,
+                "nom": "hanane",
+                "email": "dv@amh.ma",
+                "role": "dv",
+                "role_label": "ADV",
+                "telephone": null,
+                "active": true,
+                "created_by": null,
+                "signature_image_path": "signatures\/users\/2\/4e18d50be80bc1d02bc5d53a0e072a18636ad00f.png"
+            }
+        },
+        {
+            "id": 1283,
+            "ancien_statut": "en_attente_validation_rts",
+            "nouveau_statut": "validee",
+            "commentaire": "Validation RTC — toutes les étapes du contrôle sont conformes",
+            "changements": [
+                {
+                    "type": "statut",
+                    "champ": "statut",
+                    "champ_libelle": "Statut",
+                    "ancienne_valeur": "en_attente_validation_rts",
+                    "nouvelle_valeur": "validee"
+                }
+            ],
+            "context_label": null,
+            "date_changement": "2026-08-22T08:23:49.000000Z",
+            "utilisateur": {
+                "id": 5,
+                "nom": "RTC 1",
+                "email": "rtc1@amh.ma",
+                "role": "rts",
+                "role_label": "RTC",
+                "telephone": null,
+                "active": true,
+                "created_by": null,
+                "signature_image_path": "signatures\/users\/5\/1133de12661926b7a378f9829c42a99ae77bb290.png"
+            }
+        }
+    ],
+    "interventions": [
+        {
+            "id": 931,
+            "demande_id": 171,
+            "phase": 1,
+            "type_intervention": "installation",
+            "technicien_id": 3,
+            "date_intervention": "2026-08-21T23:00:00.000000Z",
+            "heure_debut": null,
+            "heure_fin": null,
+            "temperature_controle": null,
+            "lieu_controle": null,
+            "observations_generales": null,
+            "metadata_vai": null,
+            "technicien": {
+                "id": 3,
+                "nom": "Ahmed",
+                "email": "Ahmed@amh.ma",
+                "role": "installateur",
+                "role_label": "Installateur",
+                "telephone": null,
+                "active": true,
+                "created_by": null,
+                "signature_image_path": "signatures\/users\/3\/VKOZ6kx0VkQJA1U7wIemBrLfQnC3PxjgiXhr9i42.png"
+            },
+            "conditions_prealable": null,
+            "plombages_controle": null,
+            "controle_disque": null,
+            "essais_metrologique": null,
+            "test_1000m": null,
+            "reponses_questions": [],
+            "photos_vehicule": []
+        },
+        {
+            "id": 932,
+            "demande_id": 171,
+            "phase": 2,
+            "type_intervention": "installation",
+            "technicien_id": 3,
+            "date_intervention": "2026-08-21T23:00:00.000000Z",
+            "heure_debut": null,
+            "heure_fin": null,
+            "temperature_controle": null,
+            "lieu_controle": null,
+            "observations_generales": null,
+            "metadata_vai": null,
+            "technicien": {
+                "id": 3,
+                "nom": "Ahmed",
+                "email": "Ahmed@amh.ma",
+                "role": "installateur",
+                "role_label": "Installateur",
+                "telephone": null,
+                "active": true,
+                "created_by": null,
+                "signature_image_path": "signatures\/users\/3\/VKOZ6kx0VkQJA1U7wIemBrLfQnC3PxjgiXhr9i42.png"
+            },
+            "conditions_prealable": null,
+            "plombages_controle": null,
+            "controle_disque": null,
+            "essais_metrologique": null,
+            "test_1000m": null,
+            "reponses_questions": [],
+            "photos_vehicule": []
+        },
+        {
+            "id": 933,
+            "demande_id": 171,
+            "phase": 3,
+            "type_intervention": "installation",
+            "technicien_id": 3,
+            "date_intervention": "2026-08-21T23:00:00.000000Z",
+            "heure_debut": null,
+            "heure_fin": null,
+            "temperature_controle": null,
+            "lieu_controle": null,
+            "observations_generales": null,
+            "metadata_vai": {
+                "horloge_ecart": 0.4,
+                "conflit_interet": false,
+                "installation_l_mm": 2964,
+                "controle_disque_horloge_ecart": 0.4,
+                "controle_disque_distance_ecart": -0.54
+            },
+            "technicien": {
+                "id": 3,
+                "nom": "Ahmed",
+                "email": "Ahmed@amh.ma",
+                "role": "installateur",
+                "role_label": "Installateur",
+                "telephone": null,
+                "active": true,
+                "created_by": null,
+                "signature_image_path": "signatures\/users\/3\/VKOZ6kx0VkQJA1U7wIemBrLfQnC3PxjgiXhr9i42.png"
+            },
+            "conditions_prealable": {
+                "id": 292,
+                "intervention_id": 933,
+                "vehicule_a_vide": null,
+                "vehicule_en_bon_etat": null,
+                "pression_ag": null,
+                "pression_ad": null,
+                "pression_arg": null,
+                "pression_ard": null,
+                "ptac_kg": null,
+                "usure_ag": null,
+                "usure_ad": null,
+                "usure_arg": null,
+                "usure_ard": null,
+                "usure_pneus": null,
+                "marque_pneu": "Goodyear",
+                "reference_pneu": "315\/60R22.5"
+            },
+            "plombages_controle": {
+                "id": 122,
+                "intervention_id": 933,
+                "plombage_tachygraphe": true,
+                "plombage_capteur": true,
+                "plombage_connexions": true,
+                "plaque_installation_presente": true,
+                "plaque_installation_plombee": true,
+                "observations": null
+            },
+            "controle_disque": {
+                "id": 292,
+                "intervention_id": 933,
+                "kilometrage_avant": "496273.30",
+                "kilometrage_apres": "496282.50",
+                "distance_parcourue": "496273.30",
+                "horloge_valeur": "0.40",
+                "horloge_valeur_2": null,
+                "horloge_conforme": true,
+                "distance_valeur": "9.20",
+                "distance_conforme": true,
+                "tests_activite": [
+                    {
+                        "cible": "125",
+                        "duree": null,
+                        "ecart": 0,
+                        "vitesse": 125,
+                        "activite": "Vitesse max — point 125 km\/h",
+                        "conforme": true,
+                        "test_type": "Vitesse max",
+                        "point_test": "125",
+                        "matrix_slot": 0,
+                        "vitesse_cible": 125,
+                        "vitesse_label": "125 km\/h",
+                        "valeur_mesuree": 125
+                    },
+                    {
+                        "cible": "125",
+                        "duree": null,
+                        "ecart": 0,
+                        "vitesse": 60,
+                        "activite": "Conduite — point 60 km\/h",
+                        "conforme": true,
+                        "test_type": "Conduite",
+                        "point_test": "60",
+                        "matrix_slot": 1,
+                        "vitesse_cible": 125,
+                        "vitesse_label": "60 km\/h",
+                        "valeur_mesuree": 60
+                    }
+                ]
+            },
+            "essais_metrologique": {
+                "id": 292,
+                "intervention_id": 933,
+                "l_moyen_mm": "2964.00",
+                "l_ins_mm": null,
+                "l_cor_mm": null,
+                "w1": "4958.00",
+                "w2": "4957.00",
+                "w3": "4959.00",
+                "w_moyen": "4958.00",
+                "w_ins": null,
+                "w_cor": null,
+                "k_ins": "4958.00",
+                "k_cor": "4958.00",
+                "compatible_etalonnage": null,
+                "refus_incompatibilite": null
+            },
+            "test_1000m": null,
+            "reponses_questions": [],
+            "photos_vehicule": []
+        },
+        {
+            "id": 934,
+            "demande_id": 171,
+            "phase": 1,
+            "type_intervention": "vai",
+            "technicien_id": 8,
+            "date_intervention": "2026-08-21T23:00:00.000000Z",
+            "heure_debut": null,
+            "heure_fin": null,
+            "temperature_controle": null,
+            "lieu_controle": null,
+            "observations_generales": null,
+            "metadata_vai": null,
+            "technicien": {
+                "id": 8,
+                "nom": "aziz",
+                "email": "aziz@amh.ma",
+                "role": "verificateur",
+                "role_label": "Vérificateur",
+                "telephone": "0658971277",
+                "active": true,
+                "created_by": 1,
+                "signature_image_path": "signatures\/users\/8\/e300c2ca543072f833c67c2a989b2b474fb3e8f1.png"
+            },
+            "conditions_prealable": null,
+            "plombages_controle": null,
+            "controle_disque": null,
+            "essais_metrologique": null,
+            "test_1000m": null,
+            "reponses_questions": [],
+            "photos_vehicule": []
+        },
+        {
+            "id": 935,
+            "demande_id": 171,
+            "phase": 2,
+            "type_intervention": "vai",
+            "technicien_id": 8,
+            "date_intervention": "2026-08-21T23:00:00.000000Z",
+            "heure_debut": null,
+            "heure_fin": null,
+            "temperature_controle": null,
+            "lieu_controle": null,
+            "observations_generales": null,
+            "metadata_vai": null,
+            "technicien": {
+                "id": 8,
+                "nom": "aziz",
+                "email": "aziz@amh.ma",
+                "role": "verificateur",
+                "role_label": "Vérificateur",
+                "telephone": "0658971277",
+                "active": true,
+                "created_by": 1,
+                "signature_image_path": "signatures\/users\/8\/e300c2ca543072f833c67c2a989b2b474fb3e8f1.png"
+            },
+            "conditions_prealable": null,
+            "plombages_controle": null,
+            "controle_disque": null,
+            "essais_metrologique": null,
+            "test_1000m": null,
+            "reponses_questions": [],
+            "photos_vehicule": []
+        },
+        {
+            "id": 936,
+            "demande_id": 171,
+            "phase": 3,
+            "type_intervention": "vai",
+            "technicien_id": 8,
+            "date_intervention": "2026-08-21T23:00:00.000000Z",
+            "heure_debut": null,
+            "heure_fin": null,
+            "temperature_controle": "28.60",
+            "lieu_controle": null,
+            "observations_generales": null,
+            "metadata_vai": {
+                "voltage": "24V",
+                "metrologie_l": 2968,
+                "horloge_ecart": 0.6,
+                "distance_ecart": -0.3,
+                "conflit_interet": false,
+                "equipements_codes": [
+                    "AMH:001",
+                    "AMH:002",
+                    "AMH:014",
+                    "AMH:015",
+                    "AMH:006"
+                ],
+                "conflit_observation": null,
+                "depose_echange_standard": false,
+                "controle_disque_horloge_ecart": 0.6,
+                "inspection_sous_accreditation": true
+            },
+            "technicien": {
+                "id": 8,
+                "nom": "aziz",
+                "email": "aziz@amh.ma",
+                "role": "verificateur",
+                "role_label": "Vérificateur",
+                "telephone": "0658971277",
+                "active": true,
+                "created_by": 1,
+                "signature_image_path": "signatures\/users\/8\/e300c2ca543072f833c67c2a989b2b474fb3e8f1.png"
+            },
+            "conditions_prealable": {
+                "id": 293,
+                "intervention_id": 936,
+                "vehicule_a_vide": null,
+                "vehicule_en_bon_etat": null,
+                "pression_ag": "7.50",
+                "pression_ad": "7.50",
+                "pression_arg": "7.50",
+                "pression_ard": "7.50",
+                "ptac_kg": "8567.00",
+                "usure_ag": "10.45",
+                "usure_ad": "11.33",
+                "usure_arg": "8.78",
+                "usure_ard": "11.78",
+                "usure_pneus": {
+                    "d": [
+                        11.33,
+                        11.7,
+                        11.39,
+                        11.29,
+                        11.78,
+                        11.67,
+                        12.08,
+                        11.55
+                    ],
+                    "g": [
+                        10.45,
+                        10.23,
+                        10.44,
+                        10.9,
+                        8.78,
+                        8.67,
+                        8.29,
+                        8.9
+                    ]
+                },
+                "marque_pneu": "Goodyear",
+                "reference_pneu": "315\/60R22.5"
+            },
+            "plombages_controle": null,
+            "controle_disque": {
+                "id": 293,
+                "intervention_id": 936,
+                "kilometrage_avant": "496282.50",
+                "kilometrage_apres": "496299.20",
+                "distance_parcourue": "496273.30",
+                "horloge_valeur": "0.60",
+                "horloge_valeur_2": null,
+                "horloge_conforme": true,
+                "distance_valeur": "16.70",
+                "distance_conforme": true,
+                "tests_activite": [
+                    {
+                        "cible": "125",
+                        "duree": null,
+                        "ecart": 0,
+                        "vitesse": 125,
+                        "activite": "Vitesse max — cible 125 km\/h, point 125 km\/h",
+                        "conforme": true,
+                        "test_type": "Vitesse max",
+                        "point_test": "125",
+                        "matrix_slot": 0,
+                        "vitesse_cible": 125,
+                        "vitesse_label": "125 km\/h (cible), étape 1\/6 @ point test 125 km\/h",
+                        "valeur_mesuree": 125
+                    },
+                    {
+                        "cible": "125",
+                        "duree": null,
+                        "ecart": 0,
+                        "vitesse": 0,
+                        "activite": "Conduite — cible 125 km\/h, point 0 km\/h",
+                        "conforme": true,
+                        "test_type": "Conduite",
+                        "point_test": "0",
+                        "matrix_slot": 1,
+                        "vitesse_cible": 125,
+                        "vitesse_label": "125 km\/h (cible), étape 2\/6 @ point test 0 km\/h",
+                        "valeur_mesuree": 0
+                    },
+                    {
+                        "cible": "125",
+                        "duree": null,
+                        "ecart": 0,
+                        "vitesse": 40,
+                        "activite": "Conduite — cible 125 km\/h, point 40 km\/h",
+                        "conforme": true,
+                        "test_type": "Conduite",
+                        "point_test": "40",
+                        "matrix_slot": 2,
+                        "vitesse_cible": 125,
+                        "vitesse_label": "125 km\/h (cible), étape 3\/6 @ point test 40 km\/h",
+                        "valeur_mesuree": 40
+                    },
+                    {
+                        "cible": "125",
+                        "duree": null,
+                        "ecart": 0,
+                        "vitesse": 70,
+                        "activite": "Conduite — cible 125 km\/h, point 70 km\/h",
+                        "conforme": true,
+                        "test_type": "Conduite",
+                        "point_test": "70",
+                        "matrix_slot": 3,
+                        "vitesse_cible": 125,
+                        "vitesse_label": "125 km\/h (cible), étape 4\/6 @ point test 70 km\/h",
+                        "valeur_mesuree": 70
+                    },
+                    {
+                        "cible": "125",
+                        "duree": null,
+                        "ecart": 0,
+                        "vitesse": 100,
+                        "activite": "Conduite — cible 125 km\/h, point 100 km\/h",
+                        "conforme": true,
+                        "test_type": "Conduite",
+                        "point_test": "100",
+                        "matrix_slot": 4,
+                        "vitesse_cible": 125,
+                        "vitesse_label": "125 km\/h (cible), étape 5\/6 @ point test 100 km\/h",
+                        "valeur_mesuree": 100
+                    },
+                    {
+                        "cible": "125",
+                        "duree": null,
+                        "ecart": 0,
+                        "vitesse": 0,
+                        "activite": "Arrêt — cible 125 km\/h, point 0 km\/h",
+                        "conforme": true,
+                        "test_type": "Arrêt",
+                        "point_test": "0",
+                        "matrix_slot": 5,
+                        "vitesse_cible": 125,
+                        "vitesse_label": "125 km\/h (cible), étape 6\/6 @ point test 0 km\/h",
+                        "valeur_mesuree": 0
+                    },
+                    {
+                        "cible": "125",
+                        "duree": null,
+                        "ecart": 0,
+                        "vitesse": 0,
+                        "activite": "Test — cible 125 km\/h, point 0 km\/h",
+                        "conforme": true,
+                        "test_type": null,
+                        "point_test": "0",
+                        "matrix_slot": 6,
+                        "vitesse_cible": 125,
+                        "vitesse_label": "125 km\/h (cible), étape 7\/7 @ point test 0 km\/h",
+                        "valeur_mesuree": 0
+                    }
+                ]
+            },
+            "essais_metrologique": {
+                "id": 293,
+                "intervention_id": 936,
+                "l_moyen_mm": "2968.00",
+                "l_ins_mm": null,
+                "l_cor_mm": null,
+                "w1": "4960.00",
+                "w2": "4961.00",
+                "w3": "4960.00",
+                "w_moyen": "4960.00",
+                "w_ins": null,
+                "w_cor": null,
+                "k_ins": "4959.00",
+                "k_cor": "4959.00",
+                "compatible_etalonnage": true,
+                "refus_incompatibilite": null
+            },
+            "test_1000m": {
+                "id": 171,
+                "intervention_id": 936,
+                "vitesse_banc_kmh": "50.00",
+                "vitesse_chrono_kmh": "50.60",
+                "ecart_vitesse_kmh": "0.60",
+                "distance_banc_m": "1032.00",
+                "distance_chrono_m": "1034.00",
+                "ecart_distance_pct": "0.20",
+                "conforme": true
+            },
+            "reponses_questions": [
+                {
+                    "id": 2706,
+                    "question_id": 1,
+                    "question_text": "VEHICULE A VIDE",
+                    "question_categorie": "VAI",
+                    "reponse_ok_nok": true,
+                    "reponse_valeur": null,
+                    "reponse_texte": null,
+                    "observation": null
+                },
+                {
+                    "id": 2707,
+                    "question_id": 2,
+                    "question_text": "VEHICULE EN BON ETAT DE MARCHE",
+                    "question_categorie": "VAI",
+                    "reponse_ok_nok": true,
+                    "reponse_valeur": null,
+                    "reponse_texte": null,
+                    "observation": null
+                },
+                {
+                    "id": 2708,
+                    "question_id": 3,
+                    "question_text": "PRESSION DES PNEUS",
+                    "question_categorie": "VAI",
+                    "reponse_ok_nok": true,
+                    "reponse_valeur": null,
+                    "reponse_texte": null,
+                    "observation": null
+                },
+                {
+                    "id": 2709,
+                    "question_id": 4,
+                    "question_text": "USURE DES PNEUS",
+                    "question_categorie": "VAI",
+                    "reponse_ok_nok": true,
+                    "reponse_valeur": null,
+                    "reponse_texte": null,
+                    "observation": null
+                },
+                {
+                    "id": 2710,
+                    "question_id": 5,
+                    "question_text": "ETAT GENERAL DU CHRONOTACHYGRAPHE",
+                    "question_categorie": "VAI",
+                    "reponse_ok_nok": true,
+                    "reponse_valeur": null,
+                    "reponse_texte": null,
+                    "observation": null
+                },
+                {
+                    "id": 2711,
+                    "question_id": 6,
+                    "question_text": "CONCORDANCE DES INFORMATIONS DU CARNET AVEC LA PLAQUE SIGNALETIQUE",
+                    "question_categorie": "VAI",
+                    "reponse_ok_nok": true,
+                    "reponse_valeur": null,
+                    "reponse_texte": null,
+                    "observation": null
+                },
+                {
+                    "id": 2712,
+                    "question_id": 7,
+                    "question_text": "FONCTIONNEMENT DES TOUCHES",
+                    "question_categorie": "VAI",
+                    "reponse_ok_nok": true,
+                    "reponse_valeur": null,
+                    "reponse_texte": null,
+                    "observation": null
+                },
+                {
+                    "id": 2713,
+                    "question_id": 8,
+                    "question_text": "AUTHENTICITE DU N° DE SERIE",
+                    "question_categorie": "VAI",
+                    "reponse_ok_nok": true,
+                    "reponse_valeur": null,
+                    "reponse_texte": null,
+                    "observation": null
+                },
+                {
+                    "id": 2714,
+                    "question_id": 9,
+                    "question_text": "FAISCEAU ALIMENTATION ET FAISCEAU DE VITESSE",
+                    "question_categorie": "VAI",
+                    "reponse_ok_nok": true,
+                    "reponse_valeur": null,
+                    "reponse_texte": null,
+                    "observation": null
+                },
+                {
+                    "id": 2715,
+                    "question_id": 10,
+                    "question_text": "PRESENCE DE MARQUE VP1",
+                    "question_categorie": "VAI",
+                    "reponse_ok_nok": true,
+                    "reponse_valeur": null,
+                    "reponse_texte": null,
+                    "observation": null
+                },
+                {
+                    "id": 2716,
+                    "question_id": 11,
+                    "question_text": "CONTROLE DES SCELLEMENTS",
+                    "question_categorie": "VAI",
+                    "reponse_ok_nok": true,
+                    "reponse_valeur": null,
+                    "reponse_texte": null,
+                    "observation": null
+                },
+                {
+                    "id": 2717,
+                    "question_id": 12,
+                    "question_text": "ECRAN D'AFFICHAGE DU CHRONOTACHYGRAPHE",
+                    "question_categorie": "VAI",
+                    "reponse_ok_nok": true,
+                    "reponse_valeur": null,
+                    "reponse_texte": null,
+                    "observation": null
+                },
+                {
+                    "id": 2718,
+                    "question_id": 38,
+                    "question_text": "Contrôle des conditions normales d'essai",
+                    "question_categorie": "RTC",
+                    "reponse_ok_nok": true,
+                    "reponse_valeur": null,
+                    "reponse_texte": null,
+                    "observation": null
+                },
+                {
+                    "id": 2719,
+                    "question_id": 39,
+                    "question_text": "Contrôle  administratif",
+                    "question_categorie": "RTC",
+                    "reponse_ok_nok": true,
+                    "reponse_valeur": null,
+                    "reponse_texte": null,
+                    "observation": null
+                },
+                {
+                    "id": 2720,
+                    "question_id": 40,
+                    "question_text": "Contrôle des plombages de l'installation et du tachygraphe",
+                    "question_categorie": "RTC",
+                    "reponse_ok_nok": true,
+                    "reponse_valeur": null,
+                    "reponse_texte": null,
+                    "observation": null
+                },
+                {
+                    "id": 2721,
+                    "question_id": 41,
+                    "question_text": "Contrôle de la plaquette d'installation et de son plombage",
+                    "question_categorie": "RTC",
+                    "reponse_ok_nok": true,
+                    "reponse_valeur": null,
+                    "reponse_texte": null,
+                    "observation": null
+                }
+            ],
+            "photos_vehicule": [
+                {
+                    "id": 1080,
+                    "intervention_id": 936,
+                    "type_photo": "carnet_metrologique",
+                    "description": "Carnet métrologique — intervention 936",
+                    "chemin_fichier": "photos\/vehicule\/936\/rIhgDALjRvcbbZjqLlZaqevysuJaq5tu6D59hzOD.jpg",
+                    "url": "http:\/\/localhost\/api\/photos-vehicule\/1080\/fichier",
+                    "date_prise": "2026-08-22T00:17:21.000000Z",
+                    "prise_par": 8,
+                    "prise_par_role": "verificateur"
+                },
+                {
+                    "id": 1081,
+                    "intervention_id": 936,
+                    "type_photo": "carnet_metrologique",
+                    "description": "Carnet métrologique — intervention 936",
+                    "chemin_fichier": "photos\/vehicule\/936\/3InGh8quih9MN15mnFmn21KNWq6pR1BsKgxAoYZ4.jpg",
+                    "url": "http:\/\/localhost\/api\/photos-vehicule\/1081\/fichier",
+                    "date_prise": "2026-08-22T00:17:30.000000Z",
+                    "prise_par": 8,
+                    "prise_par_role": "verificateur"
+                },
+                {
+                    "id": 1082,
+                    "intervention_id": 936,
+                    "type_photo": "vehicule",
+                    "description": "Photo du véhicule — intervention 936",
+                    "chemin_fichier": "photos\/vehicule\/936\/LYODtGeFjwvyb8Nn9n8LKiE2lXXHDS6qQ9qi940u.jpg",
+                    "url": "http:\/\/localhost\/api\/photos-vehicule\/1082\/fichier",
+                    "date_prise": "2026-08-22T00:17:49.000000Z",
+                    "prise_par": 8,
+                    "prise_par_role": "verificateur"
+                },
+                {
+                    "id": 1083,
+                    "intervention_id": 936,
+                    "type_photo": "vehicule",
+                    "description": "Photo du véhicule — intervention 936",
+                    "chemin_fichier": "photos\/vehicule\/936\/faRxJuBiuMCXNEsH1ZXFNdgoLpwmpvIXPeJoSrMY.jpg",
+                    "url": "http:\/\/localhost\/api\/photos-vehicule\/1083\/fichier",
+                    "date_prise": "2026-08-22T00:18:04.000000Z",
+                    "prise_par": 8,
+                    "prise_par_role": "verificateur"
+                },
+                {
+                    "id": 1084,
+                    "intervention_id": 936,
+                    "type_photo": "plaquette_chrono",
+                    "description": "Plaquette signalétique de Chrono — intervention 936",
+                    "chemin_fichier": "photos\/vehicule\/936\/TcI5RpsYhSQbAXAOOgtszFfZCT7qeRx6SBoYcGQX.jpg",
+                    "url": "http:\/\/localhost\/api\/photos-vehicule\/1084\/fichier",
+                    "date_prise": "2026-08-22T00:19:12.000000Z",
+                    "prise_par": 8,
+                    "prise_par_role": "verificateur"
+                },
+                {
+                    "id": 1085,
+                    "intervention_id": 936,
+                    "type_photo": "plombage_manogenerateur",
+                    "description": "Plombage du Manogénérateur — intervention 936",
+                    "chemin_fichier": "photos\/vehicule\/936\/a14eQ3cwbkTMmTLtv6oVvkhHusX868vp04IFtJ9m.jpg",
+                    "url": "http:\/\/localhost\/api\/photos-vehicule\/1085\/fichier",
+                    "date_prise": "2026-08-22T00:20:23.000000Z",
+                    "prise_par": 8,
+                    "prise_par_role": "verificateur"
+                },
+                {
+                    "id": 1086,
+                    "intervention_id": 936,
+                    "type_photo": "plaquette_installation_controle",
+                    "description": "Plaquette (installation\/contrôle) — intervention 936",
+                    "chemin_fichier": "photos\/vehicule\/936\/uTyH6qVz7G3Hzq0vkyz0Kj0bDxPdAwnpg3a7TqCj.jpg",
+                    "url": "http:\/\/localhost\/api\/photos-vehicule\/1086\/fichier",
+                    "date_prise": "2026-08-22T00:22:04.000000Z",
+                    "prise_par": 8,
+                    "prise_par_role": "verificateur"
+                }
+            ]
+        }
+    ],
+    "photos_documents": [
+        {
+            "id": 355,
+            "client_id": 159,
+            "demande_id": 171,
+            "type_document": "carte_grise_vehicule",
+            "chemin_fichier": "photos\/documents\/clients\/159\/3MUDOtf43auE6hi1HFyD9yvxplVRkqvOCsUnWJKd.jpg",
+            "url": "http:\/\/localhost\/api\/photos-documents\/355\/fichier",
+            "description": "Carte grise — photo 1\/2",
+            "date_scan": "2026-08-21T23:58:21.000000Z"
+        },
+        {
+            "id": 356,
+            "client_id": 159,
+            "demande_id": 171,
+            "type_document": "carte_grise_vehicule",
+            "chemin_fichier": "photos\/documents\/clients\/159\/lrXYlejBNTRFSCxwpMSa6Re5FcSdMyjFpFYq5ifK.jpg",
+            "url": "http:\/\/localhost\/api\/photos-documents\/356\/fichier",
+            "description": "Carte grise — photo 2\/2",
+            "date_scan": "2026-08-21T23:58:21.000000Z"
+        }
+    ],
+    "validations": [
+        {
+            "id": 1133,
+            "demande_id": 171,
+            "intervention_id": null,
+            "type_validation": "client",
+            "nom_externe": "abdolekhalk",
+            "signature_data": null,
+            "signature_path": "signatures\/validations\/171\/b2b750ab5f1070f5a4e4aa95dd3cafc3815645b3.png",
+            "signature_url": "http:\/\/localhost\/storage\/signatures\/validations\/171\/b2b750ab5f1070f5a4e4aa95dd3cafc3815645b3.png",
+            "date_validation": "2026-08-21T23:58:20.000000Z",
+            "commentaire": null,
+            "utilisateur": {
+                "id": 2,
+                "nom": "hanane",
+                "email": "dv@amh.ma",
+                "role": "dv",
+                "role_label": "ADV",
+                "telephone": null,
+                "active": true,
+                "created_by": null,
+                "signature_image_path": "signatures\/users\/2\/4e18d50be80bc1d02bc5d53a0e072a18636ad00f.png"
+            }
+        },
+        {
+            "id": 1134,
+            "demande_id": 171,
+            "intervention_id": null,
+            "type_validation": "rts_step_creation_ok",
+            "nom_externe": null,
+            "signature_data": null,
+            "signature_path": null,
+            "signature_url": null,
+            "date_validation": "2026-08-22T00:23:36.000000Z",
+            "commentaire": "Audit RTC \/ S-RTC - étape validée: Étape 1 — Information client",
+            "utilisateur": {
+                "id": 5,
+                "nom": "RTC 1",
+                "email": "rtc1@amh.ma",
+                "role": "rts",
+                "role_label": "RTC",
+                "telephone": null,
+                "active": true,
+                "created_by": null,
+                "signature_image_path": "signatures\/users\/5\/1133de12661926b7a378f9829c42a99ae77bb290.png"
+            }
+        },
+        {
+            "id": 1135,
+            "demande_id": 171,
+            "intervention_id": null,
+            "type_validation": "rts_step_vehicule_ok",
+            "nom_externe": null,
+            "signature_data": null,
+            "signature_path": null,
+            "signature_url": null,
+            "date_validation": "2026-08-22T00:23:38.000000Z",
+            "commentaire": "Audit RTC \/ S-RTC - étape validée: Étape 2 — Information véhicule",
+            "utilisateur": {
+                "id": 5,
+                "nom": "RTC 1",
+                "email": "rtc1@amh.ma",
+                "role": "rts",
+                "role_label": "RTC",
+                "telephone": null,
+                "active": true,
+                "created_by": null,
+                "signature_image_path": "signatures\/users\/5\/1133de12661926b7a378f9829c42a99ae77bb290.png"
+            }
+        },
+        {
+            "id": 1136,
+            "demande_id": 171,
+            "intervention_id": null,
+            "type_validation": "rts_step_chronotachygraphe_ok",
+            "nom_externe": null,
+            "signature_data": null,
+            "signature_path": null,
+            "signature_url": null,
+            "date_validation": "2026-08-22T00:23:40.000000Z",
+            "commentaire": "Audit RTC \/ S-RTC - étape validée: Étape 3 — Information chrono",
+            "utilisateur": {
+                "id": 5,
+                "nom": "RTC 1",
+                "email": "rtc1@amh.ma",
+                "role": "rts",
+                "role_label": "RTC",
+                "telephone": null,
+                "active": true,
+                "created_by": null,
+                "signature_image_path": "signatures\/users\/5\/1133de12661926b7a378f9829c42a99ae77bb290.png"
+            }
+        },
+        {
+            "id": 1137,
+            "demande_id": 171,
+            "intervention_id": null,
+            "type_validation": "rts_step_traitement_verificateur_ok",
+            "nom_externe": null,
+            "signature_data": null,
+            "signature_path": null,
+            "signature_url": null,
+            "date_validation": "2026-08-22T00:23:41.000000Z",
+            "commentaire": "Audit RTC \/ S-RTC - étape validée: Étape 4 — Saisies par rôle",
+            "utilisateur": {
+                "id": 5,
+                "nom": "RTC 1",
+                "email": "rtc1@amh.ma",
+                "role": "rts",
+                "role_label": "RTC",
+                "telephone": null,
+                "active": true,
+                "created_by": null,
+                "signature_image_path": "signatures\/users\/5\/1133de12661926b7a378f9829c42a99ae77bb290.png"
+            }
+        },
+        {
+            "id": 1138,
+            "demande_id": 171,
+            "intervention_id": null,
+            "type_validation": "rts_step_questions_rtc_ok",
+            "nom_externe": null,
+            "signature_data": null,
+            "signature_path": null,
+            "signature_url": null,
+            "date_validation": "2026-08-22T00:23:47.000000Z",
+            "commentaire": "Audit RTC \/ S-RTC - étape validée: Étape 5 — Questions conformité RTC",
+            "utilisateur": {
+                "id": 5,
+                "nom": "RTC 1",
+                "email": "rtc1@amh.ma",
+                "role": "rts",
+                "role_label": "RTC",
+                "telephone": null,
+                "active": true,
+                "created_by": null,
+                "signature_image_path": "signatures\/users\/5\/1133de12661926b7a378f9829c42a99ae77bb290.png"
+            }
+        },
+        {
+            "id": 1139,
+            "demande_id": 171,
+            "intervention_id": null,
+            "type_validation": "rts_step_photos_vehicule_ok",
+            "nom_externe": null,
+            "signature_data": null,
+            "signature_path": null,
+            "signature_url": null,
+            "date_validation": "2026-08-22T00:23:49.000000Z",
+            "commentaire": "Audit RTC \/ S-RTC - étape validée: Étape 6 — Photos obligatoires",
+            "utilisateur": {
+                "id": 5,
+                "nom": "RTC 1",
+                "email": "rtc1@amh.ma",
+                "role": "rts",
+                "role_label": "RTC",
+                "telephone": null,
+                "active": true,
+                "created_by": null,
+                "signature_image_path": "signatures\/users\/5\/1133de12661926b7a378f9829c42a99ae77bb290.png"
+            }
+        }
+    ],
+    "wizard_metadata": {
+        "client": {
+            "cin": "zt2920",
+            "nom": "abdolekhalk",
+            "email": "RAS",
+            "adresse": "RAS",
+            "telephone": "0677526554",
+            "personne_contact": "RAS"
+        },
+        "vehicule": {
+            "marque": "renault",
+            "date_mec": "2022-08-02",
+            "proprietaire": "ste ocarali trans sarl",
+            "type_vehicule": "ras",
+            "numero_chassis": "vf611a36xnd032812",
+            "immatriculation": "4872-d-40"
+        },
+        "prestation": "Installation + VAI",
+        "affectation": {
+            "role": "installateur",
+            "user_id": 3
+        },
+        "date_demande": "2026-08-22",
+        "ordre_service": null,
+        "conflit_interet": false,
+        "exigences_client": "RAS",
+        "prestation_codes": [
+            "installation",
+            "vai"
+        ],
+        "chronotachygraphe": {
+            "type": "1324",
+            "v_max": 125,
+            "marque": "KIENZLE",
+            "numero_serie": "10298521",
+            "annee_fabrication": 2021,
+            "numero_homologation": "MA1014\/2.86.20"
+        },
+        "etude_faisabilite": {
+            "file_attente": false,
+            "mode_paiement": "Espèce",
+            "modalites_paiement": "Comptant",
+            "file_attente_nombre": null,
+            "ressources_disponibles": true
+        },
+        "refus_commentaire": "",
+        "validation_accord": true,
+        "distance_parcourue": 496273.3,
+        "client_signature_data": null,
+        "commentaire_validation": "",
+        "refus_motif_attente_dv": false,
+        "client_signature_status": "signee",
+        "conditions_contractuelles": {
+            "procedure_appliquee": "Inst+VAI",
+            "transmission_rapport": false
+        },
+        "client_signature_signed_at": "2026-08-22T08:58:20+01:00",
+        "client_signature_preview_url": "http:\/\/192.168.100.100:8000\/storage\/signatures\/validations\/171\/b2b750ab5f1070f5a4e4aa95dd3cafc3815645b3.png"
+    },
+    "reverification_fiche_terrain": false,
+    "rejet_categorie": null,
+    "motif_rejet": null,
+    "signalement_reaffectation_at": null,
+    "signalement_reaffectation_motif": null,
+    "a_signalement_reaffectation": false,
+    "can_resend_signature": false
+}
