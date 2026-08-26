@@ -192,22 +192,6 @@
           </q-badge>
         </q-td>
       </template>
-      <template #body-cell-etape="props">
-        <q-td :props="props" :title="demandeRowHoverTitle(props.row)">
-          <span class="text-weight-medium">{{ etapeAffichage(props.row) }}</span>
-        </q-td>
-      </template>
-      <template #body-cell-assigne="props">
-        <q-td :props="props" :title="demandeRowHoverTitle(props.row)">
-          <div class="demandes-table__cell-inline">
-            <q-icon name="person_outline" size="18px" class="demandes-table__ico" aria-hidden="true" />
-            <div class="demandes-table__cell-text-block">
-              <div class="text-weight-medium">{{ props.row.assigned_user?.nom || 'N/A' }}</div>
-              <div class="text-caption demandes-table__muted">{{ roleLabelFr(props.row.assigned_user?.role) }}</div>
-            </div>
-          </div>
-        </q-td>
-      </template>
       <template #body-cell-installation="props">
         <q-td :props="props" :title="demandeRowHoverTitle(props.row)">
           <q-badge
@@ -242,14 +226,6 @@
           >
             {{ decisionRtsColonne(props.row) }}
           </q-badge>
-        </q-td>
-      </template>
-      <template #body-cell-accepte_par="props">
-        <q-td :props="props" :title="demandeRowHoverTitle(props.row)">
-          <div class="demandes-table__cell-inline">
-            <q-icon name="how_to_reg" size="18px" class="demandes-table__ico" aria-hidden="true" />
-            <span class="demandes-table__cell-text">{{ accepteParColonne(props.row) }}</span>
-          </div>
         </q-td>
       </template>
       <template #body-cell-motif_rejet="props">
@@ -307,12 +283,18 @@
             <template v-else-if="isRtsRole">
               <q-btn
                 dense
-                unelevated
-                color="primary"
-                icon="fact_check"
-                :label="props.row?.statut === 'validee' ? 'Voir la demande' : 'Vérifier la demande'"
+                flat
+                round
+                :color="props.row?.statut === 'validee' ? 'grey-7' : 'primary'"
+                :icon="props.row?.statut === 'validee' ? 'visibility' : 'fact_check'"
+                class="demandes-table__action-btn"
+                :aria-label="props.row?.statut === 'validee' ? 'Voir la demande' : 'Vérifier la demande'"
                 @click.stop="openPrimaryAction(props.row.id)"
-              />
+              >
+                <q-tooltip anchor="center left" self="center right">
+                  {{ props.row?.statut === 'validee' ? 'Voir la demande' : 'Vérifier la demande' }}
+                </q-tooltip>
+              </q-btn>
               <q-btn
                 v-if="isAdminRole"
                 dense
@@ -649,12 +631,9 @@ import {
   displayUpperText,
   proprietaireColonneListe,
   typeBadgeCode,
-  roleLabelFr,
-  etapeAffichage,
   installationColonne,
   verificationColonne,
   decisionRtsColonne,
-  accepteParColonne,
   demandeSupportsRapportVerification,
   demandeRapportVerificationAccessible,
   demandeSupportsFicheInstallation,
@@ -830,12 +809,9 @@ const fullColumns = [
   { name: 'immatr', label: 'Immatr', field: (r) => displayUpperText(r.vehicule?.immatriculation), align: 'left' },
   { name: 'proprietaire', label: 'Propriétaire', field: (r) => displayUpperText(proprietaireColonneListe(r)), align: 'left' },
   { name: 'type', label: 'Type', field: (r) => r.demande_type?.code, align: 'left' },
-  { name: 'etape', label: 'Étape', field: (r) => etapeAffichage(r), align: 'left' },
-  { name: 'assigne', label: 'Assigné à', field: (r) => r.assigned_user?.nom, align: 'left' },
   { name: 'installation', label: 'Installation', field: (r) => installationColonne(r), align: 'left' },
   { name: 'verification', label: 'Vérification', field: (r) => verificationColonne(r), align: 'left' },
   { name: 'decision_rts', label: 'Décision RTC', field: (r) => decisionRtsColonne(r), align: 'left' },
-  { name: 'accepte_par', label: 'Accepté par', field: (r) => accepteParColonne(r), align: 'left' },
   { name: 'actions', label: 'Actions', field: 'id', align: 'right' },
 ]
 
