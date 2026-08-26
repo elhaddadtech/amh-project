@@ -208,6 +208,17 @@
 
         <q-card flat bordered class="q-pa-md">
           <div class="text-subtitle2 q-mb-sm">Essais métrologiques</div>
+          <q-banner v-if="lwkReworkBannerActive" rounded dense class="bg-deep-purple-1 text-deep-purple-10 q-mb-md">
+            <template #avatar>
+              <q-icon name="history_edu" color="deep-purple-8" />
+            </template>
+            <strong>Retraitement après TEST 1000 m non conforme.</strong>
+            Toutes les valeurs précédemment saisies ont été réinitialisées :
+            refaites le traitement complet (conditions, contrôles, essais L/W/K).
+            Les anciennes valeurs restent conservées dans l'historique de la demande
+            et vos nouvelles valeurs deviendront les valeurs de référence
+            après validation du nouveau test.
+          </q-banner>
           <div class="text-caption text-grey-7 q-mb-sm">
             Saisir d’abord <strong>L (mm)</strong> : obligatoire <strong>strictement</strong> entre
             {{ L_UNIQUE_MIN_MM }} et {{ L_UNIQUE_MAX_MM }} mm. Si L ≥ {{ L_METRO_SEUIL_MM }} : ensuite
@@ -534,6 +545,11 @@ const metadataInstallation = reactive({
   distance_ecart: null,
   l_mm: null,
 })
+
+/** Bandeau retraitement L/W/K : visible uniquement pour le traitement Installateur. */
+const lwkReworkBannerActive = computed(
+  () => !props.adminCorrectionMode && iv.value?.lwk_retraitement_en_cours === true,
+)
 
 const effectivePrestationCodes = computed(() =>
   Array.isArray(props.prestationCodes) ? props.prestationCodes : [],
@@ -1033,9 +1049,32 @@ function removeSelectedPhoto(index) {
   rebuildSelectedPhotoPreviews()
 }
 
+/** Renvoi après TEST 1000 m non conforme : TOUTES les saisies repartent de zéro
+ * pour l'Installateur (les anciennes valeurs restent dans essais_lwk_historiques). */
+function installateurRetraitementActif(row) {
+  return !!row && !props.adminCorrectionMode && row.lwk_retraitement_en_cours === true
+}
+
 function hydrateFromIntervention() {
   const row = iv.value
   if (!row) return
+
+  if (installateurRetraitementActif(row)) {
+    // Réinitialisation complète : formulaire comme au premier traitement.
+    Object.assign(conditions, initialState.conditions)
+    Object.assign(disque, initialState.disque)
+    Object.assign(essais, initialState.essais)
+    Object.assign(metadataInstallation, initialState.metadataInstallation)
+    Object.assign(plombages, initialState.plombages)
+    kilometrageDraft.avant = undefined
+    kilometrageDraft.apres = undefined
+    syncDistanceValeurFromKilometrage()
+    recomputeHorlogeDerive85p7()
+    recomputeDistanceConformite()
+    activityTests.value = normalizeActivityTestsFromApi([], effectiveActiviteKmh.value)
+    return
+  }
+
   Object.assign(conditions, row.conditions_prealable || {})
   Object.assign(disque, row.controle_disque || {})
   kilometrageDraft.avant = undefined
@@ -1070,8 +1109,22 @@ function hydrateFromIntervention() {
   activityTests.value = normalizeActivityTestsFromApi(tests, effectiveActiviteKmh.value)
 }
 
+/** Instantané des valeurs par défaut du formulaire, capturé à l'initialisation. */
+const initialState = {
+  conditions: { ...conditions },
+  disque: { ...disque },
+  essais: { ...essais },
+  metadataInstallation: { ...metadataInstallation },
+  plombages: { ...plombages },
+}
+
 function applyDraftIfExists() {
   if (props.adminCorrectionMode) return
+  if (iv.value && installateurRetraitementActif(iv.value)) {
+    // Brouillon périmé après renvoi : on le purge, tout repart de zéro.
+    localStorage.removeItem(draftKey.value)
+    return
+  }
   const raw = localStorage.getItem(draftKey.value)
   if (!raw) return
   try {

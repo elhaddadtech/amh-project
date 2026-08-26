@@ -318,6 +318,34 @@
                     </section>
                   </div>
 
+                  <div v-if="(iv.lwk_historiques || []).length" class="q-mt-md">
+                    <div class="text-weight-medium q-mb-xs">
+                      <q-icon name="history_edu" size="18px" class="q-mr-xs" />Historique L/W/K — retraitements
+                      <span class="text-caption text-grey-6">({{ iv.lwk_historiques.length }})</span>
+                    </div>
+                    <div class="history-lwk">
+                      <div v-for="h in [...iv.lwk_historiques].reverse()" :key="h.id" class="history-lwk-row">
+                        <div class="history-lwk-head row items-center justify-between">
+                          <q-badge color="deep-purple-7" :label="`Tentative ${h.tentative}`" />
+                          <span class="text-caption text-grey-6">
+                            {{ formatDate(h.created_at) }} · par {{ h.modificateur_nom || '—' }}{{ h.modificateur_role ? ` (${h.modificateur_role})` : '' }}
+                          </span>
+                        </div>
+                        <div class="history-lwk-values">
+                          <div class="history-lwk-box history-lwk-box--old">
+                            <span>Anciennes valeurs</span>
+                            <strong>{{ lwkCompact(h.anciennes) }}</strong>
+                          </div>
+                          <q-icon name="arrow_forward" color="grey-6" />
+                          <div class="history-lwk-box history-lwk-box--new">
+                            <span>Nouvelles valeurs</span>
+                            <strong>{{ lwkCompact(h.nouvelles) }}</strong>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
                   <q-expansion-item
                     v-if="(iv.reponses_questions || []).length"
                     icon="quiz"
@@ -504,6 +532,19 @@ function hasQaDetails(qa) {
   return (qa.reponse_valeur !== null && qa.reponse_valeur !== undefined && qa.reponse_valeur !== '')
     || !!qa.reponse_texte
     || !!qa.observation
+}
+
+/** Résumé compact L/W/K pour une entrée d'historique de retraitement. */
+function lwkCompact(v) {
+  if (!v) return '—'
+  let l = v.l_moyen_mm
+  if (l === null || l === undefined) {
+    const parts = [v.l_ins_mm, v.l_cor_mm].filter((x) => x !== null && x !== undefined)
+    l = parts.length ? parts.join(' / ') : null
+  }
+  const w = v.w_moyen ?? v.w_cor ?? v.w_ins
+  const k = v.k_cor ?? v.k_ins
+  return `L=${valueOrDash(l)} · W=${valueOrDash(w)} · K=${valueOrDash(k)}`
 }
 
 const actionFilter = ref('all')
@@ -1259,6 +1300,56 @@ function interventionSections(iv) {
   color: #475569;
 }
 
+.history-lwk {
+  display: grid;
+  gap: 8px;
+}
+
+.history-lwk-row {
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  border-left-width: 4px;
+  border-left-color: #6d28d9;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 8px 10px;
+}
+
+.history-lwk-head {
+  margin-bottom: 6px;
+}
+
+.history-lwk-values {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.history-lwk-box {
+  min-width: 0;
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+
+.history-lwk-box span {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  margin-bottom: 2px;
+}
+
+.history-lwk-box--old {
+  background: #fff1f2;
+  color: #9f1239;
+}
+
+.history-lwk-box--new {
+  background: #ecfdf5;
+  color: #166534;
+}
+
 .history-qa-expansion {
   border: 1px solid rgba(15, 23, 42, 0.1);
   border-radius: 8px;
@@ -1559,6 +1650,21 @@ body.body--dark .history-qa-details {
 
 body.body--dark .history-qa-row--nok {
   background: rgba(127, 29, 29, 0.22);
+}
+
+body.body--dark .history-lwk-row {
+  background: #111827;
+  border-color: rgba(148, 163, 184, 0.25);
+}
+
+body.body--dark .history-lwk-box--old {
+  background: rgba(127, 29, 29, 0.32);
+  color: #fecaca;
+}
+
+body.body--dark .history-lwk-box--new {
+  background: rgba(20, 83, 45, 0.32);
+  color: #bbf7d0;
 }
 
 body.body--dark .history-kv {

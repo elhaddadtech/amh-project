@@ -28,12 +28,16 @@ export const useInterventionStore = defineStore('intervention', {
       const { data } = await http.post(`/interventions/${id}/terminer`)
       return data
     },
-    async rejeterDemande(id, payload) {
-      const { data } = await http.post(`/interventions/${id}/rejeter-demande`, payload)
-      const body = data.data ?? data
-      this.current = body
-      return body
-    },
+  async rejeterDemande(id, payload) {
+    const { data } = await http.post(`/interventions/${id}/rejeter-demande`, payload)
+    const body = data.data ?? data
+    this.current = body
+    return body
+  },
+  async renvoyerTest1000m(id) {
+    const { data } = await http.post(`/interventions/${id}/renvoyer-test-1000m`)
+    return data
+  },
     async uploadPhoto(interventionId, formData) {
       const { data } = await http.post(`/interventions/${interventionId}/photos`, formData, {
         skipLoadingBar: true,

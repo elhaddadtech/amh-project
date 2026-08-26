@@ -126,14 +126,13 @@ class DemandeController extends Controller
 
         $query = Demande::query()
             ->with(['demandeType', 'client', 'vehicule', 'assignedUser', 'latestRejet'])
-            ->when(
-                $useFifoOrdering,
-                fn (Builder $q) => $q
-                    // FIFO: anciennes demandes d'abord pour traitement prioritaire.
-                    ->orderByRaw('COALESCE(date_demande, created_at) ASC')
-                    ->orderBy('id'),
-                fn (Builder $q) => $q->orderByDesc('id'),
-            );
+            /* Ordre des onglets :
+             *   1. Demandes NON validées d'abord (à traiter), la plus ancienne affectation en tête ;
+             *   2. Puis les clôturées (validées / rejetées), les plus récentes en premier. */
+            ->orderByRaw("CASE WHEN statut IN ('validee', 'rejetee') THEN 1 ELSE 0 END ASC")
+            ->orderByRaw("CASE WHEN statut IN ('validee', 'rejetee') THEN NULL ELSE COALESCE(date_demande, created_at) END ASC")
+            ->orderByRaw('COALESCE(date_demande, created_at) DESC')
+            ->orderByDesc('id');
 
         $this->applyDemandeIndexFilters($query, $request);
 
@@ -279,6 +278,9 @@ class DemandeController extends Controller
             }
         }
 
+        /* RTC / S-RTC : uniquement les demandes qui leur sont assignées
+         * (l'ADV/administrateur affecte le RTC avant la soumission à validation).
+         * L'onglet « Toutes » liste donc leurs propres demandes, pas tout le parc. */
         if ($user->hasRole(['rts', 'sous_rts']) && ! $user->hasRole(['admin', 'dv'])) {
             $query->where('assigned_to', $user->id);
         }
@@ -350,7 +352,9 @@ class DemandeController extends Controller
             && $scope === ''
             && ! $hasDateFilter
             && ! $hasSearchFilter
-            && ! $hasStatusFilter;
+            && ! $hasStatusFilter
+            // RTC : l'onglet « Toutes » doit lister tout l'historique, pas seulement aujourd'hui.
+            && ! $user->hasRole(['rts', 'sous_rts']);
 
         if ($shouldApplyTodayDefault) {
             $query->whereDate('date_demande', now()->toDateString());
@@ -3333,15 +3337,22 @@ class DemandeController extends Controller
         }
         $interventionInstall = $this->pickInstallationIntervention($demande);
         if ($interventionInstall !== null) {
-            $interventionInstall->loadMissing(['conditionsPrealable', 'technicien']);
+            $interventionInstall->loadMissing(['conditionsPrealable', 'technicien', 'essaisMetrologique']);
         }
 
+        /* Règle retraitement L/W/K : les valeurs de référence dans les documents sont les
+         * DERNIÈRES valeurs saisies par l'Installateur (après TEST 1000 m conforme),
+         * avec repli sur les essais du rapport/vérificateur si l'installateur n'en a pas. */
+        $emInstall = $interventionInstall?->essaisMetrologique;
         $em = $interventionRapport?->essaisMetrologique;
         $cp = $interventionRapport?->conditionsPrealable ?? $interventionInstall?->conditionsPrealable;
 
-        $w = $em?->w_moyen ?? $em?->w_cor ?? $em?->w_ins;
-        $l = $em?->l_cor_mm ?? $em?->l_moyen_mm ?? $em?->l_ins_mm;
-        $k = $em?->k_cor ?? $em?->k_ins;
+        $w = $emInstall?->w_moyen ?? $emInstall?->w_cor ?? $emInstall?->w_ins
+            ?? $em?->w_moyen ?? $em?->w_cor ?? $em?->w_ins;
+        $l = $emInstall?->l_cor_mm ?? $emInstall?->l_moyen_mm ?? $emInstall?->l_ins_mm
+            ?? $em?->l_cor_mm ?? $em?->l_moyen_mm ?? $em?->l_ins_mm;
+        $k = $emInstall?->k_cor ?? $emInstall?->k_ins
+            ?? $em?->k_cor ?? $em?->k_ins;
 
         $tech = $this->resolveInstallateurForFiche($demande, $interventionInstall);
         if (! $tech?->hasRole('installateur')) {
@@ -3671,7 +3682,7 @@ class DemandeController extends Controller
         $verifIv = $this->pickVerifierInterventionForFiche($demande);
 
         if ($instIv !== null) {
-            $instIv->loadMissing(['conditionsPrealable']);
+            $instIv->loadMissing(['conditionsPrealable', 'essaisMetrologique']);
         }
         if ($verifIv !== null) {
             $verifIv->loadMissing(['conditionsPrealable', 'essaisMetrologique']);
@@ -3680,22 +3691,27 @@ class DemandeController extends Controller
         $v = $demande->vehicule;
         $ch = $demande->chronotachygraphe;
 
-        $em = $verifIv?->essaisMetrologique;
+        /* Règle retraitement L/W/K : priorité aux DERNIÈRES valeurs de l'Installateur
+         * (installation), repli sur les essais du Vérificateur puis la méta. */
+        $emVerif = $verifIv?->essaisMetrologique;
+        $emInst = $instIv?->essaisMetrologique;
         $verifMeta = is_array($verifIv?->metadata_vai) ? $verifIv->metadata_vai : [];
 
-        // W / K : champs corrigés / moyens du vérificateur uniquement (pas w_ins / k_ins installateur).
-        $w = $em?->w_moyen ?? $em?->w_cor;
-        $k = $em?->k_cor ?? $em?->k_ins;
+        // W / K : champs corrigés / moyens — Installateur d'abord, puis Vérificateur.
+        $w = $emInst?->w_moyen ?? $emInst?->w_cor ?? $emInst?->w_ins
+            ?? $emVerif?->w_moyen ?? $emVerif?->w_cor;
+        $k = $emInst?->k_cor ?? $emInst?->k_ins
+            ?? $emVerif?->k_cor ?? $emVerif?->k_ins;
 
-        // L : métrologie vérificateur (saisie L / Lm), jamais installation_l_mm ni essais installateur.
-        $l = null;
-        if (isset($verifMeta['metrologie_l']) && is_numeric($verifMeta['metrologie_l'])) {
+        // L : Installateur d'abord (cor/moyen/ins), puis méta vérificateur, puis essais vérificateur.
+        $l = $emInst?->l_cor_mm ?? $emInst?->l_moyen_mm ?? $emInst?->l_ins_mm;
+        if ($l === null && isset($verifMeta['metrologie_l']) && is_numeric($verifMeta['metrologie_l'])) {
             $l = (float) $verifMeta['metrologie_l'];
-        } elseif ($em?->l_moyen_mm !== null) {
-            $l = (float) $em->l_moyen_mm;
-        } else {
-            $ld = $em?->l_ins_mm !== null ? (float) $em->l_ins_mm : null;
-            $lg = $em?->l_cor_mm !== null ? (float) $em->l_cor_mm : null;
+        } elseif ($l === null && $emVerif?->l_moyen_mm !== null) {
+            $l = (float) $emVerif->l_moyen_mm;
+        } elseif ($l === null) {
+            $ld = $emVerif?->l_ins_mm !== null ? (float) $emVerif->l_ins_mm : null;
+            $lg = $emVerif?->l_cor_mm !== null ? (float) $emVerif->l_cor_mm : null;
             $l = $this->resolveLmAfficheMm($ld, $lg);
         }
 

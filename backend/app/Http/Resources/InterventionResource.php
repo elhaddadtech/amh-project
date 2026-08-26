@@ -16,6 +16,10 @@ class InterventionResource extends JsonResource
             'id' => $this->id,
             'demande_id' => $this->demande_id,
             'prestation_codes' => $this->whenLoaded('demande', fn () => $this->demande->effectivePrestationCodes()),
+            'lwk_retraitement_en_cours' => $this->whenLoaded('demande', fn () => (bool) (
+                is_array($this->demande->wizard_metadata)
+                    && ($this->demande->wizard_metadata['lwk_retraitement_en_cours'] ?? false) === true
+            )),
             'phase' => $this->phase,
             'type_intervention' => $this->type_intervention,
             'technicien_id' => $this->technicien_id,
@@ -47,6 +51,20 @@ class InterventionResource extends JsonResource
                 })->values();
             }),
             'photos_vehicule' => PhotoVehiculeResource::collection($this->whenLoaded('photosVehicule')),
+            'lwk_historiques' => $this->whenLoaded('lwkHistoriques', function () {
+                return $this->lwkHistoriques->map(function ($h) {
+                    return [
+                        'id' => $h->id,
+                        'tentative' => $h->tentative,
+                        'anciennes' => $h->anciennes,
+                        'nouvelles' => $h->nouvelles,
+                        'modifie_par' => $h->modifie_par,
+                        'modificateur_nom' => $h->modificateur?->nom,
+                        'modificateur_role' => $h->modificateur?->role_label ?? $h->modificateur?->role,
+                        'created_at' => $h->created_at?->toIso8601String(),
+                    ];
+                })->values();
+            }),
         ];
     }
 }

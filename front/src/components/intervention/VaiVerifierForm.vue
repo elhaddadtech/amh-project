@@ -646,6 +646,36 @@
         </q-card-actions>
       </q-card>
     </q-dialog>
+
+    <q-dialog v-model="test1000RenvoiDialogOpen" persistent>
+      <q-card style="min-width: 420px; max-width: 95vw">
+        <q-card-section class="bg-negative text-white row items-center q-gutter-sm">
+          <q-icon name="report" size="26px" />
+          <div class="text-h6">TEST 1000 m NON CONFORME</div>
+        </q-card-section>
+        <q-card-section class="text-body2">
+          Le TEST 1000 m (banc à rouleaux 50 km/h ±5 km/h) est <strong>non conforme</strong>.
+          La demande doit être <strong>renvoyée à l'Installateur</strong> pour retraitement des
+          valeurs L/W/K. Aucune photo de motif n'est nécessaire.
+          <div class="text-caption text-grey-7 q-mt-sm">
+            Les valeurs actuelles seront conservées dans l'historique, et les nouvelles valeurs
+            saisies par l'Installateur deviendront les valeurs de référence.
+          </div>
+        </q-card-section>
+        <q-separator />
+        <q-card-actions align="right">
+          <q-btn flat color="grey-8" label="Continuer la saisie" :disable="renvoiSubmitting" @click="test1000RenvoiDialogOpen = false" />
+          <q-btn
+            unelevated
+            color="negative"
+            icon="send"
+            label="Enregistrer & Renvoyer à l'Installateur"
+            :loading="renvoiSubmitting"
+            @click="confirmRenvoiTest1000m"
+          />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
   </div>
 </template>
 
@@ -2310,6 +2340,20 @@ async function goNext() {
     if (!currentStepValid.value) return
 
     const logical = logicalStepAtDisplay(currentStep.value)
+
+    /* Sortie de l'onglet 5 : si le TEST 1000 m est NON CONFORME, proposer
+     * d'abord le renvoi automatique à l'Installateur (sans photos de motif).
+     * « Continuer la saisie » referme et laisse corriger les valeurs sur place. */
+    if (
+      logical === 5 &&
+      !props.adminCorrectionMode &&
+      test1000.conforme === false
+    ) {
+      await persistCurrentDraft()
+      test1000RenvoiDialogOpen.value = true
+      return
+    }
+
     const redirectedForNonConformite = checkSaisieNonConformiteOnStepLeave(logical)
     await persistCurrentDraft()
     if (redirectedForNonConformite) return
@@ -2439,6 +2483,29 @@ watch(
     recomputeTest1000Conforme()
   },
 )
+
+/** Renvoi automatique à l'Installateur quand le TEST 1000 m est NON CONFORME :
+ * contrôle déclenché à la sortie de l'onglet 5 (clic « Suivant »), après que
+ * le technicien a pu saisir librement toutes les valeurs du test. */
+const test1000RenvoiDialogOpen = ref(false)
+const renvoiSubmitting = ref(false)
+
+async function confirmRenvoiTest1000m() {
+  renvoiSubmitting.value = true
+  try {
+    const payload = buildPayload()
+    await ivStore.save(props.interventionId, payload)
+    await ivStore.renvoyerTest1000m(props.interventionId)
+    localStorage.removeItem(draftKey.value)
+    toast.success("Demande renvoyée à l'Installateur pour retraitement L/W/K.")
+    test1000RenvoiDialogOpen.value = false
+    emit('finished', iv.value)
+  } catch (e) {
+    toast.error(e?.response?.data?.message || 'Renvoi impossible.')
+  } finally {
+    renvoiSubmitting.value = false
+  }
+}
 
 watch(
   [effectiveActiviteKmh, activityConformeEcartMin, activityConformeEcartMax],

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\DemandeResource;
 use App\Http\Resources\InterventionResource;
+use App\Models\EssaisLwkHistorique;
 use App\Models\ConditionsPrealable;
 use App\Models\ControleDisque;
 use App\Models\Demande;
@@ -16,6 +17,8 @@ use App\Models\QuestionControle;
 use App\Models\ReponseQuestion;
 use App\Models\RejetDemande;
 use App\Models\Test1000m;
+use App\Models\User;
+use App\Models\WorkflowAffectation;
 use App\Services\DemandeDefaultConversationSyncService;
 use App\Services\InterventionReportCacheService;
 use Illuminate\Http\JsonResponse;
@@ -164,7 +167,14 @@ class InterventionController extends Controller
             ? $this->captureInterventionPayloadSnapshot($intervention, $data)
             : [];
 
-        DB::transaction(function () use ($intervention, $data) {
+        /* Traçabilité L/W/K : snapshot AVANT écrasement pour les interventions d'installation. */
+        $lwkAvant = null;
+        if ($intervention->type_intervention === 'installation' && ! empty($data['essais_metrologique'])) {
+            $intervention->loadMissing('essaisMetrologique');
+            $lwkAvant = $this->lwkSnapshot($intervention->essaisMetrologique);
+        }
+
+        DB::transaction(function () use ($intervention, $data, $request, $lwkAvant) {
             $scalarKeys = [
                 'date_intervention', 'heure_debut', 'heure_fin', 'temperature_controle',
                 'lieu_controle', 'observations_generales',
@@ -205,6 +215,21 @@ class InterventionController extends Controller
                     ['intervention_id' => $intervention->id],
                     $data['essais_metrologique'],
                 );
+
+                if ($intervention->type_intervention === 'installation') {
+                    $this->traceLwkHistorique($intervention, $data['essais_metrologique'], $lwkAvant, $request);
+
+                    /* Nouvelles valeurs enregistrées : le retraitement L/W/K est consommé. */
+                    $demandeRel = $intervention->demande;
+                    if ($demandeRel !== null) {
+                        $metaDemande = is_array($demandeRel->wizard_metadata) ? $demandeRel->wizard_metadata : [];
+                        if (! empty($metaDemande['lwk_retraitement_en_cours'])) {
+                            unset($metaDemande['lwk_retraitement_en_cours']);
+                            $demandeRel->wizard_metadata = $metaDemande;
+                            $demandeRel->save();
+                        }
+                    }
+                }
             }
 
             if (! empty($data['test_1000m'])) {
@@ -272,6 +297,71 @@ class InterventionController extends Controller
         $intervention->load($this->interventionRelations());
 
         return new InterventionResource($intervention->fresh()->load($this->interventionRelations()));
+    }
+
+    /**
+     * Clés L/W/K tracées pour les retraitements Installateur.
+     *
+     * @return list<string>
+     */
+    private function lwkTrackedKeys(): array
+    {
+        return [
+            'l_ins_mm', 'l_cor_mm', 'l_moyen_mm',
+            'w1', 'w2', 'w3', 'w_moyen', 'w_ins', 'w_cor',
+            'k_ins', 'k_cor',
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function lwkSnapshot(?EssaisMetrologique $em): ?array
+    {
+        if ($em === null) {
+            return null;
+        }
+
+        $snapshot = [];
+        foreach ($this->lwkTrackedKeys() as $key) {
+            $snapshot[$key] = $em->{$key};
+        }
+
+        return $snapshot;
+    }
+
+    /**
+     * Conserve la trace d'un écrasement L/W/K : anciennes valeurs, nouvelles valeurs,
+     * auteur et numéro de tentative (1er retraitement = tentative 1).
+     * Ne crée une entrée que si au moins une valeur tracée change réellement.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private function traceLwkHistorique(Intervention $intervention, array $payload, ?array $avant, Request $request): void
+    {
+        $nouvelles = $avant ?? [];
+        foreach ($this->lwkTrackedKeys() as $key) {
+            if (array_key_exists($key, $payload)) {
+                $nouvelles[$key] = $payload[$key];
+            }
+        }
+
+        if ($avant !== null && $avant == $nouvelles) {
+            return; // aucune modification effective des valeurs tracées
+        }
+
+        $derniereTentative = (int) EssaisLwkHistorique::query()
+            ->where('intervention_id', $intervention->id)
+            ->max('tentative');
+
+        EssaisLwkHistorique::query()->create([
+            'demande_id' => $intervention->demande_id,
+            'intervention_id' => $intervention->id,
+            'tentative' => $derniereTentative + 1,
+            'anciennes' => $avant,
+            'nouvelles' => $nouvelles,
+            'modifie_par' => $request->user()?->id,
+        ]);
     }
 
     private function normalizeVpVerifierMetrologyPayload(Intervention $intervention, array &$data): void
@@ -445,6 +535,111 @@ class InterventionController extends Controller
         return (string) $value;
     }
 
+    /**
+     * Renvoi automatique à l'Installateur après TEST 1000 m NON CONFORME
+     * (banc à rouleaux 50 km/h ±5 km/h) détecté par le Vérificateur.
+     *
+     * Contrairement au rejet non-conformité classique : pas de photos de motif,
+     * la demande repasse directement « en_cours » chez l'Installateur concerné
+     * pour retraitement des valeurs L/W/K (traçées dans essais_lwk_historiques).
+     */
+    public function renvoyerTest1000m(Request $request, Intervention $intervention): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($user && $user->active && $user->hasRole(['verificateur', 'admin', 'dv']), 403);
+
+        $intervention->loadMissing('demande');
+        $demande = $intervention->demande;
+        if (! $demande) {
+            return response()->json(['message' => 'Demande introuvable.'], 422);
+        }
+
+        abort_unless(
+            in_array($intervention->type_intervention, ['vai', 'vp'], true),
+            422,
+            'Le TEST 1000 m concerne uniquement les interventions VAI/VP.',
+        );
+        abort_unless(
+            $demande->statut === 'en_cours',
+            422,
+            "La demande n'est pas en cours de traitement terrain.",
+        );
+
+        $intervention->loadMissing('test1000m');
+        $t1 = $intervention->test1000m;
+        abort_unless(
+            $t1 !== null && $t1->conforme === false,
+            422,
+            "Le TEST 1000 m enregistré n'est pas NON CONFORME.",
+        );
+
+        $instIv = Intervention::query()
+            ->where('demande_id', $demande->id)
+            ->where('type_intervention', 'installation')
+            ->orderByDesc('phase')
+            ->orderByDesc('id')
+            ->first();
+        $installerId = (int) ($instIv?->technicien_id ?? 0);
+        abort_unless(
+            $installerId > 0,
+            422,
+            "Aucun Installateur identifié pour le retraitement.",
+        );
+
+        $old = (string) $demande->statut;
+
+        DB::transaction(function () use ($demande, $request, $installerId, $old): void {
+            WorkflowAffectation::query()
+                ->where('demande_id', $demande->id)
+                ->where('statut', 'en_cours')
+                ->update(['statut' => 'annulee', 'date_fin' => now()]);
+
+            $meta = is_array($demande->wizard_metadata) ? $demande->wizard_metadata : [];
+            $meta['reaffect_role_cible'] = 'installateur';
+            // Retraitement L/W/K : l'Installateur doit RESSAISIR les valeurs (formulaire vide),
+            // les anciennes valeurs restant tracées dans essais_lwk_historiques.
+            $meta['lwk_retraitement_en_cours'] = true;
+            // Chaînage automatique : à la fin du retraitement, retour direct au Vérificateur.
+            $meta['renvoi_test1000m_en_cours'] = true;
+            $demande->wizard_metadata = $meta;
+
+            $demande->assigned_to = $installerId;
+            $demande->statut = 'en_cours';
+            $demande->current_phase = 1;
+            $demande->save();
+
+            WorkflowAffectation::query()->create([
+                'demande_id' => $demande->id,
+                'etape' => 'assignation',
+                'role_cible' => 'installateur',
+                'assigne_a' => $installerId,
+                'assigne_par' => $request->user()->id,
+                'date_debut' => now(),
+                'statut' => 'en_cours',
+                'commentaire' => 'Renvoi automatique TEST 1000 m NON CONFORME — retraitement L/W/K.',
+            ]);
+
+            HistoriqueDemande::query()->create([
+                'demande_id' => $demande->id,
+                'ancien_statut' => $old,
+                'nouveau_statut' => 'en_cours',
+                'utilisateur_id' => $request->user()->id,
+                'commentaire' => 'Renvoi automatique à l\'Installateur : TEST 1000 m NON CONFORME '
+                    .'(banc à rouleaux 50 km/h ±5 km/h) — retraitement des valeurs L/W/K requis.',
+            ]);
+        });
+
+        app(InterventionReportCacheService::class)->invalidateDemande($demande);
+
+        app(DemandeDefaultConversationSyncService::class)->syncForDemande($demande->fresh());
+
+        return response()->json([
+            'message' => "Demande renvoyée à l'Installateur pour retraitement des valeurs L/W/K.",
+            'statut' => $demande->statut,
+            'assigned_to' => $installerId,
+        ]);
+    }
+
     public function terminer(Request $request, Intervention $intervention): JsonResponse
     {
         $this->authorize('terminer', $intervention);
@@ -480,9 +675,101 @@ class InterventionController extends Controller
             return response()->json(['message' => 'Demande introuvable.'], 422);
         }
 
+        /* Chaînage du retraitement : après un renvoi TEST 1000 m, la fin du traitement
+         * Installateur retourne AUTOMATIQUEMENT au Vérificateur pour le nouveau test. */
+        if (
+            $intervention->type_intervention === 'installation'
+            && $demande->statut === 'en_cours'
+        ) {
+            $metaDemande = is_array($demande->wizard_metadata) ? $demande->wizard_metadata : [];
+            if (! empty($metaDemande['renvoi_test1000m_en_cours'])) {
+                $verifIv = Intervention::query()
+                    ->where('demande_id', $demande->id)
+                    ->whereIn('type_intervention', ['vai', 'vp'])
+                    ->orderByDesc('phase')
+                    ->orderByDesc('id')
+                    ->first();
+                $verifierId = (int) ($verifIv?->technicien_id ?? 0);
+
+                if ($verifierId > 0) {
+                    DB::transaction(function () use ($demande, $request, $verifierId, $intervention): void {
+                        WorkflowAffectation::query()
+                            ->where('demande_id', $demande->id)
+                            ->where('statut', 'en_cours')
+                            ->update(['statut' => 'annulee', 'date_fin' => now()]);
+
+                        $meta = is_array($demande->wizard_metadata) ? $demande->wizard_metadata : [];
+                        unset($meta['renvoi_test1000m_en_cours'], $meta['lwk_retraitement_en_cours']);
+                        $meta['reaffect_role_cible'] = 'verificateur';
+                        $demande->wizard_metadata = $meta;
+
+                        $demande->assigned_to = $verifierId;
+                        $demande->statut = 'en_cours';
+                        $demande->save();
+
+                        WorkflowAffectation::query()->create([
+                            'demande_id' => $demande->id,
+                            'etape' => 'assignation',
+                            'role_cible' => 'verificateur',
+                            'assigne_a' => $verifierId,
+                            'assigne_par' => $request->user()->id,
+                            'date_debut' => now(),
+                            'statut' => 'en_cours',
+                            'commentaire' => 'Retour automatique après retraitement L/W/K — nouveau TEST 1000 m.',
+                        ]);
+
+                        HistoriqueDemande::query()->create([
+                            'demande_id' => $demande->id,
+                            'ancien_statut' => 'en_cours',
+                            'nouveau_statut' => 'en_cours',
+                            'utilisateur_id' => $request->user()->id,
+                            'commentaire' => "Retraitement Installateur terminé (intervention #{$intervention->id}) "
+                                .'— retour automatique au Vérificateur pour nouveau TEST 1000 m.',
+                        ]);
+                    });
+
+                    $verifierUser = User::find($verifierId);
+                    if ($verifierUser) {
+                        // Ré-attribue les interventions VAI/VP au Vérificateur (miroir de syncInterventionTechnicienForRole).
+                        Intervention::query()
+                            ->where('demande_id', $demande->id)
+                            ->whereIn('type_intervention', ['vai', 'vp'])
+                            ->update(['technicien_id' => $verifierId]);
+                    }
+                    app(InterventionReportCacheService::class)->invalidateDemande($demande);
+                    app(DemandeDefaultConversationSyncService::class)->syncForDemande($demande->fresh());
+
+                    return response()->json([
+                        'message' => 'Retraitement enregistré. Demande renvoyée automatiquement au Vérificateur pour le nouveau TEST 1000 m.',
+                        'demande_id' => $demande->id,
+                        'statut' => $demande->statut,
+                        'assigned_to' => $verifierId,
+                    ]);
+                }
+            }
+        }
+
         $old = $demande->statut;
         if (in_array($demande->statut, ['en_cours', 'en_attente_affectation'], true)) {
             $demande->statut = 'terminee_technicien';
+
+            /* Fin de l'étape Vérification : lever la contrainte de rôle issue du
+             * renvoi TEST 1000 m — l'étape suivante est la soumission RTC (ADV),
+             * plus aucune affectation technicien n'est attendue. */
+            $metaTerminaison = is_array($demande->wizard_metadata) ? $demande->wizard_metadata : [];
+            $metaModifiee = false;
+            if (
+                in_array($intervention->type_intervention, ['vai', 'vp'], true)
+                && ($metaTerminaison['reaffect_role_cible'] ?? '') === 'verificateur'
+            ) {
+                unset($metaTerminaison['reaffect_role_cible']);
+                unset($metaTerminaison['renvoi_test1000m_en_cours'], $metaTerminaison['lwk_retraitement_en_cours']);
+                $metaModifiee = true;
+            }
+            if ($metaModifiee) {
+                $demande->wizard_metadata = $metaTerminaison;
+            }
+
             $demande->save();
 
             HistoriqueDemande::query()->create([

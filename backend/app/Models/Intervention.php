@@ -74,6 +74,11 @@ class Intervention extends Model
         return $this->hasOne(EssaisMetrologique::class);
     }
 
+    public function lwkHistoriques(): HasMany
+    {
+        return $this->hasMany(EssaisLwkHistorique::class)->orderBy('tentative');
+    }
+
     public function test1000m(): HasOne
     {
         return $this->hasOne(Test1000m::class);

@@ -137,6 +137,7 @@ Route::middleware(['auth:sanctum', 'active.user', 'session.fresh', 'system.guard
     Route::put('interventions/{intervention}', [InterventionController::class, 'update']);
     Route::post('interventions/{intervention}/terminer', [InterventionController::class, 'terminer']);
     Route::post('interventions/{intervention}/rejeter-demande', [InterventionController::class, 'rejeterDemande']);
+    Route::post('interventions/{intervention}/renvoyer-test-1000m', [InterventionController::class, 'renvoyerTest1000m']);
     Route::post('interventions/{intervention}/photos', [PhotoVehiculeController::class, 'store']);
     Route::delete('photos-vehicule/{photoVehicule}', [PhotoVehiculeController::class, 'destroy']);
 

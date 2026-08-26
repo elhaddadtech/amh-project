@@ -70,6 +70,7 @@ class DemandeHistoriqueController extends Controller
             'interventions.test1000m',
             'interventions.reponsesQuestions.question',
             'interventions.photosVehicule.prisePar',
+            'interventions.lwkHistoriques.modificateur',
             'photosDocuments',
             'validations.utilisateur',
             'latestRejet',

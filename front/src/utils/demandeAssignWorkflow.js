@@ -45,10 +45,17 @@ export function canAnnulerAffectationManager(d, user) {
 /** Rôle API attendu pour /utilisateurs ?role= */
 export function nextTechnicianRoleNeeded(d) {
   const forcedRole = constrainedRoleAfterUnassign(d)
+  const s = d?.statut
+  const assignRole = String(d?.assigned_user?.role ?? '').toLowerCase()
+
+  /* La contrainte ne s'applique que tant que le rôle forcé n'a PAS encore
+   * terminé son étape : sinon (ex. vérificateur ayant terminé après un renvoi
+   * TEST 1000 m) elle bloquerait injustement la soumission RTC. */
+  if (forcedRole && s === 'terminee_technicien' && assignRole === forcedRole) {
+    return null
+  }
   if (forcedRole) return forcedRole
   if (!canAssignTechnicien(d)) return null
-  const s = d.statut
-  const assignRole = (d.assigned_user?.role ?? '').toLowerCase()
   const code = typeCode(d)
   const instVai = isInstallationPlusVai(d)
 
