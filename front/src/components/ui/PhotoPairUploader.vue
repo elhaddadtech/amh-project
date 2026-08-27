@@ -33,6 +33,8 @@
               :src="previewUrls[idx - 1]"
               class="photo-pair-uploader__thumb"
               fit="cover"
+              style="cursor: zoom-in"
+              @click="openViewer(previewUrls[idx - 1], `Photo ${idx}`)"
             />
             <q-btn flat dense icon="delete" color="negative" @click="setAt(idx - 1, null)">
               <q-tooltip>Retirer cette photo</q-tooltip>
@@ -41,6 +43,7 @@
         </template>
       </div>
     </div>
+    <PhotoFullscreenViewer v-model="viewerOpen" :src="viewerUrl" :title="viewerTitle" />
   </div>
 </template>
 
@@ -49,6 +52,7 @@ import { computed, ref, watch, onBeforeUnmount } from 'vue'
 import { useQuasar } from 'quasar'
 import { Capacitor } from '@capacitor/core'
 import { Camera, CameraResultType, CameraSource } from '@capacitor/camera'
+import PhotoFullscreenViewer from './PhotoFullscreenViewer.vue'
 
 const props = defineProps({
   /** Ex. « Carte grise », « Carnet métrologique » */
@@ -72,6 +76,17 @@ const showCameraButton = computed(() => {
 })
 
 const previewUrls = ref(['', ''])
+
+const viewerOpen = ref(false)
+const viewerUrl = ref('')
+const viewerTitle = ref('')
+
+function openViewer(url, title) {
+  if (!url) return
+  viewerUrl.value = url
+  viewerTitle.value = title || 'Photo'
+  viewerOpen.value = true
+}
 
 function normalizePair(v) {
   if (!Array.isArray(v)) return [null, null]

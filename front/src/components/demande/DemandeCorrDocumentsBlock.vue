@@ -34,6 +34,8 @@
                 class="corr-doc-img"
                 spinner-color="primary"
                 loading="lazy"
+                style="cursor: zoom-in"
+                @click="openViewerDoc(doc)"
               >
                 <template #error>
                   <div class="absolute-full flex flex-center text-caption text-grey-7 q-pa-sm text-center">
@@ -93,12 +95,18 @@
         @update:model-value="(f) => f && emit('replace-or-add', { typeDocument, replaceId: null, file: f })"
       />
     </q-card-section>
+    <PhotoFullscreenViewer
+      v-model="viewerOpen"
+      :src="viewerUrl"
+      :title="viewerTitle"
+    />
   </q-card>
 </template>
 
 <script setup>
 import { ref, watch, onBeforeUnmount } from 'vue'
 import http from '../../api/http'
+import PhotoFullscreenViewer from '../ui/PhotoFullscreenViewer.vue'
 
 const props = defineProps({
   title: { type: String, required: true },
@@ -116,6 +124,18 @@ const emit = defineEmits(['replace-or-add', 'delete'])
 const blobUrls = ref({})
 /** @type {import('vue').Ref<Record<number|string, string>>} */
 const previewErrors = ref({})
+
+const viewerOpen = ref(false)
+const viewerUrl = ref('')
+const viewerTitle = ref('')
+
+function openViewerDoc(doc) {
+  const url = blobPreviewUrl(doc.id)
+  if (!url) return
+  viewerUrl.value = url
+  viewerTitle.value = doc.description || `Photo #${doc.id}`
+  viewerOpen.value = true
+}
 
 let loadGen = 0
 

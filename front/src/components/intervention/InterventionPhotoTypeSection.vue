@@ -37,7 +37,14 @@
     <div v-else class="row q-col-gutter-md">
       <div v-for="photo in photos" :key="photo.id" class="col-12 col-sm-6 col-md-4">
         <q-card flat bordered class="full-height">
-          <q-img :src="photo.url" ratio="1.2" fit="cover" spinner-color="primary" />
+          <q-img
+            :src="photo.url"
+            ratio="1.2"
+            fit="cover"
+            spinner-color="primary"
+            style="cursor: zoom-in"
+            @click="openViewer(photo)"
+          />
           <q-card-section class="q-pa-sm">
             <div class="text-caption ellipsis">
               {{ photo.description || photo.type_photo || `Photo #${photo.id}` }}
@@ -59,11 +66,17 @@
         </q-card>
       </div>
     </div>
+    <PhotoFullscreenViewer
+      v-model="viewerOpen"
+      :src="viewerUrl"
+      :title="viewerTitle"
+    />
   </q-card>
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import PhotoFullscreenViewer from '../ui/PhotoFullscreenViewer.vue'
 
 const props = defineProps({
   title: { type: String, required: true },
@@ -94,6 +107,17 @@ function onFilesPicked(value) {
   const list = (Array.isArray(value) ? value : value ? [value] : []).filter((f) => f instanceof File)
   if (!list.length) return
   emit('files-picked', list)
+}
+
+const viewerOpen = ref(false)
+const viewerUrl = ref('')
+const viewerTitle = ref('')
+
+function openViewer(photo) {
+  if (!photo?.url) return
+  viewerUrl.value = photo.url
+  viewerTitle.value = photo.description || photo.type_photo || `Photo #${photo.id}`
+  viewerOpen.value = true
 }
 </script>
 

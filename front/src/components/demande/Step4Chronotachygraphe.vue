@@ -181,6 +181,8 @@
                 fit="cover"
                 spinner-color="primary"
                 class="bg-grey-3"
+                style="cursor: zoom-in"
+                @click="openCarnetViewer(doc)"
               />
               <div v-else class="carte-thumb-placeholder bg-grey-3 flex flex-center">
                 <q-spinner color="primary" size="28px" />
@@ -196,6 +198,7 @@
         </div>
       </div>
     </template>
+    <PhotoFullscreenViewer v-model="viewerOpen" :src="viewerUrl" :title="viewerTitle" />
   </div>
 </template>
 
@@ -210,6 +213,7 @@ import {
 } from '../../schemas/demandeWizardSchemas'
 import http from '../../api/http'
 import PhotoPairUploader from '../ui/PhotoPairUploader.vue'
+import PhotoFullscreenViewer from '../ui/PhotoFullscreenViewer.vue'
 import { useAuthStore } from '../../stores/auth'
 import {
   getChronoMarquesList,
@@ -255,6 +259,18 @@ const carnetPhotosNewChronoUploader = computed(
 const carnetExistingDocs = ref([])
 const loadingCarnetDocs = ref(false)
 const carnetLibraryLoaded = ref(false)
+
+const viewerOpen = ref(false)
+const viewerUrl = ref('')
+const viewerTitle = ref('')
+
+function openCarnetViewer(doc) {
+  const url = carnetPreviewById.value[doc.id]
+  if (!url) return
+  viewerUrl.value = url
+  viewerTitle.value = doc.description || `Carnet métrologique #${doc.id}`
+  viewerOpen.value = true
+}
 
 /** Voir Step2Vehicule : Bearer requis pour le fichier ; pas d’Authorization sur `<img>`. */
 const carnetPreviewById = ref({})

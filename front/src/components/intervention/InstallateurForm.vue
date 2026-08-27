@@ -325,7 +325,7 @@
             <div class="text-subtitle2 q-mb-sm">Prévisualisation des photos sélectionnées</div>
             <div class="install-photo-grid">
               <q-card v-for="(photo, index) in selectedPhotoPreviews" :key="photo.key" flat bordered class="install-photo-card">
-                <q-img :src="photo.url" ratio="1.15" fit="cover" />
+                <q-img :src="photo.url" ratio="1.15" fit="cover" style="cursor: zoom-in" @click="openPreviewViewer(photo)" />
                 <q-card-section class="q-pa-sm">
                   <div class="text-caption ellipsis">{{ photo.name }}</div>
                 </q-card-section>
@@ -345,7 +345,7 @@
 
           <div v-if="photoVehiculeList.length" class="install-photo-grid">
             <q-card v-for="photo in photoVehiculeList" :key="photo.id" flat bordered class="install-photo-card">
-              <q-img :src="photo.url" ratio="1.15" fit="cover" />
+              <q-img :src="photo.url" ratio="1.15" fit="cover" style="cursor: zoom-in" @click="openSavedPhotoViewer(photo)" />
               <q-card-section class="q-pa-sm">
                 <div class="text-caption ellipsis">{{ photo.description || photo.type_photo || `Photo #${photo.id}` }}</div>
               </q-card-section>
@@ -404,6 +404,7 @@
         </q-card-actions>
       </q-card>
     </q-dialog>
+    <PhotoFullscreenViewer v-model="viewerOpen" :src="viewerUrl" :title="viewerTitle" />
   </div>
 </template>
 
@@ -452,6 +453,7 @@ import {
 } from '../../utils/controleDisqueDistanceConformite'
 import { formatDecimalField, normalizeControleDisqueKmForApi } from '../../utils/decimalInput'
 import { computeLmFromLdLgMm, formatLmFromLdLgDisplay } from '../../utils/metrologieLm'
+import PhotoFullscreenViewer from '../ui/PhotoFullscreenViewer.vue'
 
 const props = defineProps({
   interventionId: { type: [Number, String], required: true },
@@ -487,6 +489,24 @@ const currentStep = ref(1)
 const iv = ref(null)
 const photoFiles = ref([])
 const selectedPhotoPreviews = ref([])
+
+const viewerOpen = ref(false)
+const viewerUrl = ref('')
+const viewerTitle = ref('')
+
+function openPreviewViewer(photo) {
+  if (!photo?.url) return
+  viewerUrl.value = photo.url
+  viewerTitle.value = photo.name || 'Prévisualisation photo'
+  viewerOpen.value = true
+}
+
+function openSavedPhotoViewer(photo) {
+  if (!photo?.url) return
+  viewerUrl.value = photo.url
+  viewerTitle.value = photo.description || photo.type_photo || `Photo #${photo.id}`
+  viewerOpen.value = true
+}
 const deletingPhotoIds = ref([])
 const photosUploading = ref(false)
 const conflictUnavailableDialogOpen = ref(false)

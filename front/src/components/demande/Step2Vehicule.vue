@@ -105,6 +105,8 @@
                 fit="cover"
                 spinner-color="primary"
                 class="bg-grey-3"
+                style="cursor: zoom-in"
+                @click="openCarteViewer(doc)"
               />
               <div v-else class="carte-thumb-placeholder bg-grey-3 flex flex-center">
                 <q-spinner color="primary" size="28px" />
@@ -148,6 +150,7 @@
         </div>
       </Field>
     </template>
+    <PhotoFullscreenViewer v-model="viewerOpen" :src="viewerUrl" :title="viewerTitle" />
   </div>
 </template>
 
@@ -159,6 +162,7 @@ import { sentenceCase } from '../../utils/demandeTextNormalize'
 import http from '../../api/http'
 import { formatManualDateFrInput, manualDateFieldDisplay, parseManualDateFrToIso } from '../../utils/manualDateFr'
 import PhotoPairUploader from '../ui/PhotoPairUploader.vue'
+import PhotoFullscreenViewer from '../ui/PhotoFullscreenViewer.vue'
 
 const authStore = useAuthStore()
 const { values } = useFormContext()
@@ -182,6 +186,18 @@ const clientId = computed(() => {
 const carteExistingDocs = ref([])
 const loadingCarteDocs = ref(false)
 const carteLibraryLoaded = ref(false)
+
+const viewerOpen = ref(false)
+const viewerUrl = ref('')
+const viewerTitle = ref('')
+
+function openCarteViewer(doc) {
+  const url = cartePreviewById.value[doc.id]
+  if (!url) return
+  viewerUrl.value = url
+  viewerTitle.value = doc.description || `Carte grise #${doc.id}`
+  viewerOpen.value = true
+}
 
 /** URLs blob : le endpoint fichier exige Bearer ; `<img>` ne l’envoie pas sans ce chargement axios. */
 const cartePreviewById = ref({})

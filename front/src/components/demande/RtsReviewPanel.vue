@@ -585,32 +585,11 @@
       </q-card>
     </q-dialog>
 
-    <q-dialog
+    <PhotoFullscreenViewer
       v-model="photoViewerOpen"
-      persistent
-      maximized
-      transition-show="fade"
-      transition-hide="fade"
-    >
-      <q-card class="rts-photo-viewer">
-        <q-toolbar class="rts-photo-viewer__toolbar">
-          <q-toolbar-title class="ellipsis">
-            {{ selectedPhoto?.description || selectedPhoto?.type_photo || `Photo #${selectedPhoto?.id || ''}` }}
-          </q-toolbar-title>
-          <q-btn flat round dense icon="close" aria-label="Fermer" @click="photoViewerOpen = false" />
-        </q-toolbar>
-        <q-separator />
-        <div class="rts-photo-viewer__body">
-          <q-img
-            v-if="selectedPhoto?.url"
-            :src="selectedPhoto.url"
-            fit="contain"
-            class="rts-photo-viewer__img"
-            spinner-color="primary"
-          />
-        </div>
-      </q-card>
-    </q-dialog>
+      :src="selectedPhoto?.url || ''"
+      :title="selectedPhoto?.description || selectedPhoto?.type_photo || `Photo #${selectedPhoto?.id || ''}`"
+    />
 
     <q-dialog v-model="conflictUnavailableDialogOpen" persistent>
       <q-card style="min-width: 420px; max-width: 95vw">
@@ -653,6 +632,7 @@ import {
   vaiVerifierPhotosComplete,
 } from '../../utils/vaiVerifierPhotoSections'
 import { DOC_CARNET_METROLOGIQUE } from '../../utils/demandePhotosDocuments'
+import PhotoFullscreenViewer from '../ui/PhotoFullscreenViewer.vue'
 
 const DOC_CARTE_GRISE = 'carte_grise_vehicule'
 const DOC_CARNET = DOC_CARNET_METROLOGIQUE
@@ -2235,29 +2215,6 @@ async function reviewCurrentStep(decision) {
   .rts-step-columns {
     grid-template-columns: 1fr;
   }
-}
-
-.rts-photo-viewer {
-  background: rgba(15, 23, 42, 0.98);
-  color: #fff;
-}
-
-.rts-photo-viewer__toolbar {
-  background: rgba(15, 23, 42, 0.98);
-  color: #fff;
-}
-
-.rts-photo-viewer__body {
-  height: calc(100vh - 50px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-}
-
-.rts-photo-viewer__img {
-  width: 100%;
-  height: 100%;
 }
 
 .rts-audit-step-header--nok {
