@@ -61,7 +61,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted, provide, nextTick } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount, provide, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { useForm } from 'vee-validate'
 import { debounce } from 'quasar'
@@ -239,25 +239,26 @@ const debouncedRevalidateStep = debounce(() => {
 }, 120)
 
 let saveTimer = null
+function saveDraftNow() {
+  try {
+    const serializable = JSON.parse(
+      JSON.stringify(values, (_key, val) => (val instanceof File ? undefined : val)),
+    )
+    if (!serializable.wizard_files) serializable.wizard_files = { ...defaultWizardValues().wizard_files }
+    else {
+      serializable.wizard_files.carte_grise_vehicule = [null, null]
+      serializable.wizard_files.carnet_metrologique = [null, null]
+    }
+    localStorage.setItem(props.storageKey, JSON.stringify(serializable))
+  } catch {
+    /* ignore */
+  }
+}
 watch(
   values,
   () => {
     clearTimeout(saveTimer)
-    saveTimer = setTimeout(() => {
-      try {
-        const serializable = JSON.parse(
-          JSON.stringify(values, (_key, val) => (val instanceof File ? undefined : val)),
-        )
-        if (!serializable.wizard_files) serializable.wizard_files = { ...defaultWizardValues().wizard_files }
-        else {
-          serializable.wizard_files.carte_grise_vehicule = [null, null]
-          serializable.wizard_files.carnet_metrologique = [null, null]
-        }
-        localStorage.setItem(props.storageKey, JSON.stringify(serializable))
-      } catch {
-        /* ignore */
-      }
-    }, 400)
+    saveTimer = setTimeout(saveDraftNow, 400)
   },
   { deep: true },
 )
@@ -271,6 +272,13 @@ onMounted(() => {
     .finally(() => {
       validateCurrentStepOnly()
     })
+})
+
+/* Sauvegarder le dernier changement avant de détruire l’instance (fermeture du modal) :
+   sinon la frappe effectuée juste avant la fermeture serait perdue. */
+onBeforeUnmount(() => {
+  clearTimeout(saveTimer)
+  saveDraftNow()
 })
 
 function resetWizard() {

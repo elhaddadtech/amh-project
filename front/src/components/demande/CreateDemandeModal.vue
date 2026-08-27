@@ -30,7 +30,6 @@
               </div>
               <DemandeWizard
                 v-else
-                ref="wizardRef"
                 :demande-types="demandeTypes"
                 embedded
                 storage-key="amh_demande_wizard_modal"
@@ -45,8 +44,7 @@
 </template>
 
 <script setup>
-import { ref, watch, unref, onUnmounted, shallowRef } from 'vue'
-import { useQuasar } from 'quasar'
+import { ref, watch, onUnmounted, shallowRef } from 'vue'
 import { getDemandeTypesCached, isDemandeTypesCached } from '../../utils/demandeTypesCache'
 import { useClientStore } from '../../stores/client'
 import { useChronoReferencesStore } from '../../stores/chronoReferences'
@@ -58,12 +56,10 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue', 'created'])
 
-const $q = useQuasar()
 const clientStore = useClientStore()
 
 const loadingTypes = ref(false)
 const demandeTypes = shallowRef([])
-const wizardRef = ref(null)
 
 async function ensureTypes() {
   if (!isDemandeTypesCached()) {
@@ -98,30 +94,15 @@ onUnmounted(() => {
   window.removeEventListener('keydown', onEscapeKey)
 })
 
-function isWizardDirty() {
-  const m = wizardRef.value?.meta
-  return !!(m && unref(m)?.dirty)
-}
-
 function closeModal() {
   emit('update:modelValue', false)
 }
 
 function tryClose() {
-  if (!isWizardDirty()) {
-    closeModal()
-    return
-  }
-  $q.dialog({
-    title: 'Fermer le formulaire ?',
-    message: 'Des données ont été saisies. Voulez-vous fermer sans enregistrer la demande ?',
-    cancel: { label: 'Annuler', flat: true, color: 'primary' },
-    ok: { label: 'Fermer', color: 'negative', flat: true },
-    persistent: true,
-  }).onOk(() => {
-    wizardRef.value?.resetWizard?.()
-    closeModal()
-  })
+  /* Fermer sans rien perdre : le brouillon est déjà sauvegardé automatiquement.
+     Au prochain passage sur « Nouvelle demande », la création reprend où elle s’est arrêtée.
+     L’effacement explicite se fait via le bouton « Effacer le brouillon » du wizard. */
+  closeModal()
 }
 
 function onWizardSuccess() {
