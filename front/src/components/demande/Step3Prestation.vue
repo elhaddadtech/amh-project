@@ -67,7 +67,7 @@
     </Field>
     <div
       v-if="autoRoutingEnabled"
-      class="text-caption text-grey-7"
+      class="text-caption text-grey-7 hidden"
       style="line-height: 1.4"
     >
       Routage automatique activé : la sélection du technicien est désactivée. La demande

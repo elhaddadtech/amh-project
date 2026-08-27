@@ -239,7 +239,10 @@ const debouncedRevalidateStep = debounce(() => {
 }, 120)
 
 let saveTimer = null
+/* Dès qu'une demande est créée (succès), on ne sauvegarde plus le brouillon : le localStorage est vidé. */
+let demandeCreee = false
 function saveDraftNow() {
+  if (demandeCreee) return
   try {
     const serializable = JSON.parse(
       JSON.stringify(values, (_key, val) => (val instanceof File ? undefined : val)),
@@ -290,7 +293,7 @@ onMounted(() => {
    sinon la frappe effectuée juste avant la fermeture serait perdue. */
 onBeforeUnmount(() => {
   clearTimeout(saveTimer)
-  saveDraftNow()
+  if (!demandeCreee) saveDraftNow()
 })
 
 function resetWizard() {
@@ -726,6 +729,8 @@ async function sendToSignatureFromStep6() {
       setFieldValue('ordre_service', String(created.numero_ordre_service))
     }
     notify.success(`Demande #${created.numero_demande || created.id} envoyée au compte signature.`)
+    demandeCreee = true
+    localStorage.removeItem(props.storageKey)
     return created.id
   } catch (e) {
     notify.error(formatNotifyError(e?.response?.data?.message || 'Envoi au compte signature impossible.'))
@@ -772,6 +777,7 @@ async function submitFinal() {
     }
 
     clientStore.ensureWizardPoolLoaded(true).catch(() => {})
+    demandeCreee = true
     localStorage.removeItem(props.storageKey)
     const os = created.numero_ordre_service
     if (created.statut === 'rejetee') {
