@@ -123,4 +123,7 @@ return [
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
 
+    /* Fenêtre de présence (minutes) pour le routage automatique des demandes. */
+    'presence_offline_minutes' => env('PRESENCE_OFFLINE_MINUTES', 5),
+
 ];

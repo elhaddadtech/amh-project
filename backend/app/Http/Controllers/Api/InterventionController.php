@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\DemandeResource;
 use App\Http\Resources\InterventionResource;
+use App\Models\AppSetting;
 use App\Models\EssaisLwkHistorique;
 use App\Models\ConditionsPrealable;
 use App\Models\ControleDisque;
@@ -780,6 +781,10 @@ class InterventionController extends Controller
                 'commentaire' => 'Intervention terminée (phase '.$intervention->phase.')',
             ]);
 
+            if (AppSetting::autoRoutingEnabled()) {
+                $this->autoRouteDemandeAfterTerminer($demande, $request->user());
+            }
+
             app(DemandeDefaultConversationSyncService::class)->syncForDemande($demande);
         }
 
@@ -787,6 +792,55 @@ class InterventionController extends Controller
             'message' => 'Intervention terminée.',
             'demande_id' => $demande->id,
             'statut' => $demande->statut,
+        ]);
+    }
+
+    /**
+     * Routage automatique (workflow auto) : après la clôture d'une étape par le technicien,
+     * achemine la demande vers le rôle suivant (vérificateur ou RTC) au lieu de la laisser
+     * en attente d'une action manuelle ADV. Ne rien faire si le toggle est désactivé ou si
+     * aucune suite n'est automatisable.
+     */
+    private function autoRouteDemandeAfterTerminer(Demande $demande, User $actor): void
+    {
+        $next = $demande->nextAutoRole();
+        if ($next === null) {
+            return;
+        }
+
+        $old = $demande->statut;
+        $meta = is_array($demande->wizard_metadata) ? $demande->wizard_metadata : [];
+
+        if ($next === 'rts') {
+            $demande->statut = 'en_attente_validation_rts';
+            $demande->assigned_to = null;
+            unset($meta['reaffect_role_cible']);
+            $demande->wizard_metadata = $meta;
+            $demande->save();
+
+            HistoriqueDemande::query()->create([
+                'demande_id' => $demande->id,
+                'ancien_statut' => $old,
+                'nouveau_statut' => $demande->statut,
+                'utilisateur_id' => $actor->id,
+                'commentaire' => 'Soumission RTC automatique (routage auto).',
+            ]);
+
+            return;
+        }
+
+        $demande->statut = 'en_attente_affectation';
+        $demande->assigned_to = null;
+        $meta['reaffect_role_cible'] = $next;
+        $demande->wizard_metadata = $meta;
+        $demande->save();
+
+        HistoriqueDemande::query()->create([
+            'demande_id' => $demande->id,
+            'ancien_statut' => $old,
+            'nouveau_statut' => $demande->statut,
+            'utilisateur_id' => $actor->id,
+            'commentaire' => 'Routage automatique vers le rôle « '.$next.' ».',
         ]);
     }
 

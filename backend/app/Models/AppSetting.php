@@ -9,6 +9,8 @@ class AppSetting extends Model
 {
     public const KEY_REVERIFICATION_FICHE_TERRAIN = 'reverification_fiche_terrain_required';
 
+    public const KEY_AUTO_ROUTING_ENABLED = 'auto_routing_enabled';
+
     protected $fillable = [
         'key',
         'value',
@@ -60,5 +62,10 @@ class AppSetting extends Model
     public static function reverificationFicheTerrainRequired(): bool
     {
         return self::getBool(self::KEY_REVERIFICATION_FICHE_TERRAIN, true);
+    }
+
+    public static function autoRoutingEnabled(): bool
+    {
+        return self::getBool(self::KEY_AUTO_ROUTING_ENABLED, false);
     }
 }

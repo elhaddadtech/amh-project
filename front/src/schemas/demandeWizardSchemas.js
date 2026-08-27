@@ -233,31 +233,41 @@ export function getPrestationCodes(v) {
   return []
 }
 
-export const step3Schema = yup
-  .object({
-    type_demande_id: numReq('Choisissez un type de prestation'),
-    affectation_user_id: numReq("L'affectation à un technicien est obligatoire"),
-    prestation_choice: yup
-      .string()
-      .nullable()
-      .oneOf([...PRESTATION_CHOICE_VALUES, null], 'Choisissez une prestation')
-      .required('Choisissez une prestation'),
-    prestation_codes: yup.array().of(yup.string().oneOf(['installation', 'vai', 'vp'])).optional(),
-  })
-  .test(
-    'prestation-codes-valide',
-    'Choisissez une prestation : Installation + VAI, VAI ou VP.',
-    (v) => {
-      const choice = getPrestationChoice(v)
-      if (!choice || !PRESTATION_CHOICE_VALUES.includes(choice)) return false
-      const codes = getPrestationCodes(v)
-      const ok =
-        (codes.length === 2 && codes.includes('installation') && codes.includes('vai')) ||
-        (codes.length === 1 && codes[0] === 'vai') ||
-        (codes.length === 1 && codes[0] === 'vp')
-      return ok
-    },
-  )
+const numOptional = (msg) =>
+  yup
+    .number()
+    .nullable()
+    .transform((v, o) => (o === '' || o === null || o === undefined || Number.isNaN(Number(v)) ? null : Number(v)))
+
+export function step3Schema({ autoRouting = false } = {}) {
+  return yup
+    .object({
+      type_demande_id: numReq('Choisissez un type de prestation'),
+      affectation_user_id: autoRouting
+        ? numOptional("L'affectation à un technicien est obligatoire")
+        : numReq("L'affectation à un technicien est obligatoire"),
+      prestation_choice: yup
+        .string()
+        .nullable()
+        .oneOf([...PRESTATION_CHOICE_VALUES, null], 'Choisissez une prestation')
+        .required('Choisissez une prestation'),
+      prestation_codes: yup.array().of(yup.string().oneOf(['installation', 'vai', 'vp'])).optional(),
+    })
+    .test(
+      'prestation-codes-valide',
+      'Choisissez une prestation : Installation + VAI, VAI ou VP.',
+      (v) => {
+        const choice = getPrestationChoice(v)
+        if (!choice || !PRESTATION_CHOICE_VALUES.includes(choice)) return false
+        const codes = getPrestationCodes(v)
+        const ok =
+          (codes.length === 2 && codes.includes('installation') && codes.includes('vai')) ||
+          (codes.length === 1 && codes[0] === 'vai') ||
+          (codes.length === 1 && codes[0] === 'vp')
+        return ok
+      },
+    )
+}
 
 /** Recalculé à chaque validation pour refléter les listes API (yup.lazy). */
 export const step4Schema = yup.lazy(() => {

@@ -49,21 +49,31 @@
         class="full-width"
         outlined
         dense
-        label="Technicien *"
+        :label="autoRoutingEnabled ? 'Technicien' : 'Technicien *'"
         :options="userOptions"
         option-value="id"
         option-label="nom"
         emit-value
         map-options
         clearable
-        :disable="!hasPrestationChoice"
+        :disable="!hasPrestationChoice || autoRoutingEnabled"
         :loading="usersLoading"
         :model-value="value"
         @update:model-value="handleChange"
-        :error="!!errorMessage"
-        :error-message="errorMessage"
+        :error="!!errorMessage && !autoRoutingEnabled"
+        :error-message="autoRoutingEnabled ? undefined : errorMessage"
+        :hint="autoRoutingEnabled ? 'Routage automatique : la demande sera affectée automatiquement au technicien selon le type de prestation.' : undefined"
       />
     </Field>
+    <div
+      v-if="autoRoutingEnabled"
+      class="text-caption text-grey-7"
+      style="line-height: 1.4"
+    >
+      Routage automatique activé : la sélection du technicien est désactivée. La demande
+      sera attribuée automatiquement au technicien connecté du rôle requis selon le type
+      de prestation choisie.
+    </div>
   </div>
 </template>
 
@@ -81,12 +91,23 @@ import {
 
 const props = defineProps({
   demandeTypes: { type: Array, default: () => [] },
+  autoRouting: { type: Boolean, default: false },
 })
 
 const { values, setFieldValue } = useFormContext()
 
 const userOptions = ref([])
 const usersLoading = ref(false)
+
+const autoRoutingEnabled = computed(() => props.autoRouting === true)
+
+watch(
+  autoRoutingEnabled,
+  (enabled) => {
+    if (enabled) setFieldValue('affectation_user_id', null)
+  },
+  { immediate: true },
+)
 
 const INSTALLATEUR_OPT = { label: 'Installateur', value: 'installateur' }
 const VERIFICATEUR_OPT = { label: 'Vérificateur', value: 'verificateur' }
@@ -172,7 +193,7 @@ function syncFromPrestationChoice(choice) {
 watch(
   () => values.affectation_role,
   async (role) => {
-    if (!role) {
+    if (!role || autoRoutingEnabled.value) {
       userOptions.value = []
       return
     }

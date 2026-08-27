@@ -67,6 +67,11 @@ export const useDemandeStore = defineStore('demande', {
       const { data } = await http.post(`/demandes/${id}/assigner`, { assigned_to })
       return data.data ?? data
     },
+    /** Routage auto : préemption atomique d'une demande par le technicien / RTC connecté. */
+    async prendre(id) {
+      const { data } = await http.post(`/demandes/${id}/prendre`)
+      return data.data ?? data
+    },
     async soumettreRts(id) {
       const { data } = await http.post(`/demandes/${id}/soumettre-rts`)
       return data.data ?? data

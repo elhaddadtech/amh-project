@@ -19,7 +19,7 @@
       <Step1Client v-show="currentStep === 1" />
       <Step2Vehicule v-show="currentStep === 2" />
       <Step4Chronotachygraphe v-show="currentStep === 3" />
-      <Step3Prestation v-show="currentStep === 4" :demande-types="demandeTypes" />
+      <Step3Prestation v-show="currentStep === 4" :demande-types="demandeTypes" :auto-routing="autoRouting" />
       <Step5EtudeFaisabilite v-show="currentStep === 5" />
       <Step6ConditionsConflit v-show="currentStep === 6" />
       <Step7ValidationFinale v-show="currentStep === 7" />
@@ -224,7 +224,7 @@ async function validateCurrentStepOnly() {
     else if (step === 2)
       await buildStep2Schema({ dateMecOptional: dateMecOptionalForUser() }).validate(v, { abortEarly: false })
     else if (step === 3) await validateChronoIfInstallation(v, wizardUserRole())
-    else if (step === 4) await step3Schema.validate(v, { abortEarly: false })
+    else if (step === 4) await step3Schema({ autoRouting: autoRouting.value }).validate(v, { abortEarly: false })
     else if (step === 5) await step5EtudeSchema.validate(v, { abortEarly: false })
     else if (step === 6) await step6ConditionsSchema.validate(v, { abortEarly: false })
     else if (step === 7) await step7ValidationSchema.validate(v, { abortEarly: false })
@@ -263,6 +263,17 @@ watch(
   { deep: true },
 )
 
+const autoRouting = ref(false)
+
+async function loadAutoRoutingSetting() {
+  try {
+    const { data } = await http.get('/app-settings/terrain')
+    autoRouting.value = data?.auto_routing_enabled === true
+  } catch {
+    autoRouting.value = false
+  }
+}
+
 watch(stepIndex, () => debouncedRevalidateStep())
 watch(values, () => debouncedRevalidateStep(), { deep: true })
 
@@ -272,6 +283,7 @@ onMounted(() => {
     .finally(() => {
       validateCurrentStepOnly()
     })
+  loadAutoRoutingSetting()
 })
 
 /* Sauvegarder le dernier changement avant de détruire l’instance (fermeture du modal) :
@@ -331,7 +343,7 @@ async function validateCurrent() {
     else if (step === 2)
       await buildStep2Schema({ dateMecOptional: dateMecOptionalForUser() }).validate(v, { abortEarly: false })
     else if (step === 3) await validateChronoIfInstallation(v, wizardUserRole())
-    else if (step === 4) await step3Schema.validate(v, { abortEarly: false })
+    else if (step === 4) await step3Schema({ autoRouting: autoRouting.value }).validate(v, { abortEarly: false })
     else if (step === 5) await step5EtudeSchema.validate(v, { abortEarly: false })
     else if (step === 6) await step6ConditionsSchema.validate(v, { abortEarly: false })
     else if (step === 7) await step7ValidationSchema.validate(v, { abortEarly: false })
@@ -688,7 +700,7 @@ async function sendToSignatureFromStep6() {
     await step1Schema.validate(raw, { abortEarly: false })
     await buildStep2Schema({ dateMecOptional: dateMecOptionalForUser() }).validate(raw, { abortEarly: false })
     await validateChronoIfInstallation(raw, wizardUserRole())
-    await step3Schema.validate(raw, { abortEarly: false })
+    await step3Schema({ autoRouting: autoRouting.value }).validate(raw, { abortEarly: false })
     await step5EtudeSchema.validate(raw, { abortEarly: false })
     await step6ConditionsSchema.validate(raw, { abortEarly: false })
   } catch (e) {
@@ -727,7 +739,7 @@ async function submitFinal() {
     await step1Schema.validate(raw, { abortEarly: false })
     await buildStep2Schema({ dateMecOptional: dateMecOptionalForUser() }).validate(raw, { abortEarly: false })
     await validateChronoIfInstallation(raw, wizardUserRole())
-    await step3Schema.validate(raw, { abortEarly: false })
+    await step3Schema({ autoRouting: autoRouting.value }).validate(raw, { abortEarly: false })
     await validateSteps5to7(raw)
   } catch (e) {
     notify.error(formatNotifyError(firstYupMessage(e)))

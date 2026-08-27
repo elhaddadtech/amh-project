@@ -42,7 +42,7 @@ Route::get('/user', [AuthController::class, 'user'])->middleware(['auth:sanctum'
 Route::get('centre-assets/{assetKey}/file', [CentreAssetController::class, 'file']);
 Route::get('photos-vehicule/{photoVehicule}/fichier', [PhotoVehiculeController::class, 'show']);
 
-Route::middleware(['auth:sanctum', 'active.user', 'session.fresh', 'system.guard', 'super.scope', 'signature.scope'])->group(function () {
+Route::middleware(['auth:sanctum', 'active.user', 'session.fresh', 'system.guard', 'super.scope', 'signature.scope', 'presence'])->group(function () {
     Route::patch('/user', [AuthController::class, 'updateProfile']);
     Route::put('/user/password', [AuthController::class, 'updatePassword']);
     Route::post('/user/signature', [AuthController::class, 'updateSignature']);
@@ -112,6 +112,7 @@ Route::middleware(['auth:sanctum', 'active.user', 'session.fresh', 'system.guard
     Route::post('broadcast-messages/{broadcastMessage}/read', [BroadcastMessageController::class, 'markRead']);
 
     Route::post('demandes/{demande}/assigner', [DemandeController::class, 'assigner']);
+    Route::post('demandes/{demande}/prendre', [DemandeController::class, 'prendre']);
     Route::post('demandes/{demande}/soumettre-rts', [DemandeController::class, 'soumettreRts']);
     Route::post('demandes/{demande}/valider', [DemandeController::class, 'valider']);
     Route::post('demandes/{demande}/rejeter', [DemandeController::class, 'rejeter']);

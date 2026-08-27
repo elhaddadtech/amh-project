@@ -5,6 +5,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use App\Http\Middleware\CheckRole;
 use App\Http\Middleware\EnsureUserIsActive;
+use App\Http\Middleware\TrackPresence;
 use App\Http\Middleware\EnsureSuperAdmin;
 use App\Http\Middleware\EnsureSystemAccessConfigured;
 use App\Http\Middleware\TrustProxies;
@@ -30,6 +31,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'super.scope' => RestrictSuperAdminScope::class,
             'signature.scope' => RestrictSignatureScope::class,
             'session.fresh' => EnsureSessionIsFresh::class,
+            'presence' => TrackPresence::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

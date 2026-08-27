@@ -94,6 +94,20 @@
             Valeur stockée dans <code>app_settings.reverification_fiche_terrain_required</code>.
             Activé : re-saisie complète véhicule/chrono. Désactivé : seul le kilométrage est modifiable.
           </div>
+          <q-separator />
+          <q-toggle
+            v-model="autoRoutingEnabled"
+            label="Routage automatique des demandes (workflow auto)"
+            color="primary"
+            :disable="savingTerrain"
+            @update:model-value="saveTerrainSettings({ routing: $event })"
+          />
+          <div class="text-caption text-grey-7">
+            Valeur stockée dans <code>app_settings.auto_routing_enabled</code>.
+            Activé : les demandes sont routées automatiquement vers les techniciens connectés
+            (préemption au clic sur « Traiter »). Désactivé : le système fonctionne avec
+            l'affectation manuelle existante (ADV / administrateur).
+          </div>
           <q-spinner v-if="savingTerrain" color="primary" size="24px" />
         </div>
       </q-card-section>
@@ -112,6 +126,7 @@ const generatingSerial = ref(false)
 const loadingTerrain = ref(false)
 const savingTerrain = ref(false)
 const terrainReverificationRequired = ref(true)
+const autoRoutingEnabled = ref(false)
 const activated = ref(false)
 const currentSerial = ref('')
 const serialValid = ref(false)
@@ -163,6 +178,7 @@ async function loadTerrainSettings() {
   try {
     const { data } = await http.get('/super-admin/app-settings/terrain')
     terrainReverificationRequired.value = data?.reverification_fiche_terrain !== false
+    autoRoutingEnabled.value = data?.auto_routing_enabled === true
   } catch (error) {
     $q.notify({ type: 'negative', message: error?.response?.data?.message || 'Impossible de charger le paramètre terrain.' })
   } finally {
@@ -174,17 +190,32 @@ async function saveTerrainSettings(val) {
   savingTerrain.value = true
   try {
     const { data } = await http.put('/super-admin/app-settings/terrain', {
-      reverification_fiche_terrain: !!val,
+      reverification_fiche_terrain: !!terrainReverificationRequired.value,
+      auto_routing_enabled: !!autoRoutingEnabled.value,
     })
     terrainReverificationRequired.value = data?.reverification_fiche_terrain !== false
-    $q.notify({
-      type: 'positive',
-      message: val
-        ? 'Re-vérification véhicule/chrono activée pour toutes les demandes.'
-        : 'Mode kilométrage seul activé pour toutes les demandes.',
-    })
+    autoRoutingEnabled.value = data?.auto_routing_enabled === true
+    if (typeof val === 'object' && val?.routing !== undefined) {
+      $q.notify({
+        type: 'positive',
+        message: val.routing
+          ? 'Routage automatique des demandes activé.'
+          : 'Affectation manuelle activée (routage auto désactivé).',
+      })
+    } else {
+      $q.notify({
+        type: 'positive',
+        message: val
+          ? 'Re-vérification véhicule/chrono activée pour toutes les demandes.'
+          : 'Mode kilométrage seul activé pour toutes les demandes.',
+      })
+    }
   } catch (error) {
-    terrainReverificationRequired.value = !val
+    if (typeof val === 'object' && val?.routing !== undefined) {
+      autoRoutingEnabled.value = !val.routing
+    } else {
+      terrainReverificationRequired.value = !val
+    }
     $q.notify({ type: 'negative', message: error?.response?.data?.message || 'Enregistrement impossible.' })
   } finally {
     savingTerrain.value = false

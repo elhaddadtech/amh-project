@@ -878,4 +878,84 @@ class Demande extends Model
 
         return $sigStatus !== 'signee';
     }
+
+    /**
+     * Auto-routage : rôle (installateur / verificateur / rts) censé traiter la demande
+     * dans la file, selon son état courant. Retourne null si aucun rôle (tech ou RTC)
+     * n'est attendu. Utilisé uniquement par le workflow automatique (toggle dédié).
+     */
+    public function nextAutoRole(): ?string
+    {
+        $meta = is_array($this->wizard_metadata) ? $this->wizard_metadata : [];
+        $codes = $this->effectivePrestationCodes();
+        $statut = (string) $this->statut;
+
+        $this->loadMissing('assignedUser');
+        $assignRole = strtolower((string) ($this->assignedUser?->role ?? ''));
+        $forced = strtolower((string) ($meta['reaffect_role_cible'] ?? ''));
+
+        $isInstVai = $this->isInstallationPlusVaiPrestation();
+        $isInstSeule = $this->isInstallationPrestationSeule();
+        $hasVai = in_array('vai', $codes, true);
+        $isVpSeule = $this->isVpPrestationSeule();
+
+        if ($statut === 'en_attente_validation_rts') {
+            return 'rts';
+        }
+
+        if ($statut === 'terminee_technicien') {
+            if ($assignRole === 'installateur' && $isInstVai) {
+                return 'verificateur';
+            }
+            if ($assignRole === 'installateur') {
+                return 'rts';
+            }
+            if ($assignRole === 'verificateur') {
+                return 'rts';
+            }
+            return 'rts';
+        }
+
+        if (in_array($statut, ['brouillon', 'en_attente_affectation'], true)) {
+            if ($this->isAwaitingClientSignatureOnTablet()) {
+                return null;
+            }
+            if (in_array($forced, ['installateur', 'verificateur'], true)) {
+                return $forced;
+            }
+            if ($isInstVai || $isInstSeule) {
+                return 'installateur';
+            }
+            if ($hasVai || $isVpSeule) {
+                return 'verificateur';
+            }
+
+            return null;
+        }
+
+        return null;
+    }
+
+    /**
+     * Auto-routage : la demande est-elle réclamable par un compte du rôle donné ?
+     * Vrai si ce rôle correspond au prochain rôle attendu et que la demande n'est pas
+     * déjà verrouillée par un autre traitement actif.
+     */
+    public function isClaimableByRole(string $role): bool
+    {
+        if (in_array((string) $this->statut, ['validee', 'rejetee', 'annulee'], true)) {
+            return false;
+        }
+
+        $expected = $this->nextAutoRole();
+        if ($expected === null) {
+            return false;
+        }
+
+        if ($expected === 'rts') {
+            return in_array($role, ['rts', 'sous_rts'], true);
+        }
+
+        return $expected === $role;
+    }
 }

@@ -422,7 +422,7 @@
             </q-banner>
           </template>
 
-          <template v-if="canManageAssign && detail.statut !== 'rejetee'">
+          <template v-if="canManageAssign && detail.statut !== 'rejetee' && !autoAffectationMasquee">
             <q-separator class="q-mb-md" />
             <div class="text-subtitle2 q-mb-sm row items-center q-gutter-sm">
               <q-icon name="person_add" color="primary" />
@@ -1050,6 +1050,7 @@ const managerUnassignDialogOpen = ref(false)
 const managerUnassignMotif = ref('')
 const managerUnassignSubmitting = ref(false)
 const traitementModalOpen = ref(false)
+const autoRoutingEnabled = ref(false)
 
 const canViewOrdreService = computed(() => !authStore.hasRole(['installateur', 'verificateur']))
 const canUploadCertProvKeyPhoto = computed(() => authStore.hasRole(['admin', 'dv']))
@@ -1148,6 +1149,18 @@ const adminCorrectionsButtonTooltip = computed(() => {
 })
 
 const canManageAssign = computed(() => authStore.hasRole(['admin', 'dv']))
+
+/* Routage automatique actif : l'affectation passe automatiquement AVG/ADV → masquer la section pour admin/ADV. */
+const autoAffectationMasquee = computed(() => canManageAssign.value && autoRoutingEnabled.value)
+
+async function loadAutoRoutingSetting() {
+  try {
+    const { data } = await http.get('/app-settings/terrain')
+    autoRoutingEnabled.value = data?.auto_routing_enabled === true
+  } catch {
+    autoRoutingEnabled.value = false
+  }
+}
 
 const canDeclinerAffectation = computed(() =>
   canDeclinerAffectationTechnicien(detail.value, authStore.user),
@@ -1438,6 +1451,7 @@ watch(
   () => [props.modelValue, props.demandeId],
   ([open]) => {
     if (open && props.demandeId != null && props.demandeId !== '') {
+      loadAutoRoutingSetting()
       loadDetail()
     } else if (!open) {
       detail.value = null

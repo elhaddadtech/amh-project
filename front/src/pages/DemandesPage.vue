@@ -202,6 +202,9 @@
           >
             {{ installationColonne(props.row) }}
           </q-badge>
+          <div v-if="assignePourRole(props.row, 'installateur')" class="demandes-table__assigne">
+            {{ assignePourRole(props.row, 'installateur') }}
+          </div>
         </q-td>
       </template>
       <template #body-cell-verification="props">
@@ -214,6 +217,9 @@
           >
             {{ verificationColonne(props.row) }}
           </q-badge>
+          <div v-if="assignePourRole(props.row, 'verificateur')" class="demandes-table__assigne">
+            {{ assignePourRole(props.row, 'verificateur') }}
+          </div>
         </q-td>
       </template>
       <template #body-cell-decision_rts="props">
@@ -634,6 +640,7 @@ import {
   installationColonne,
   verificationColonne,
   decisionRtsColonne,
+  assignePourRole,
   demandeSupportsRapportVerification,
   demandeRapportVerificationAccessible,
   demandeSupportsFicheInstallation,
@@ -1022,6 +1029,20 @@ function onRowClick(_evt, row) {
 }
 
 function openTraitement(id) {
+  const row = rows.value.find((r) => String(r.id) === String(id))
+  if (!row) return
+
+  /* Routage auto : si la ligne est une demande de file pas encore réclamée par moi,
+     la préempter (prendre) avant d'ouvrir le formulaire. Avec le routage désactivé,
+     toutes les lignes visibles par un technicien lui sont déjà affectées (aucun appel). */
+  if (isTechRole.value && !rowAssignedToMe(row)) {
+    claimDemandeBeforeOpen(id, () => {
+      traitementDemandeId.value = id
+      traitementOpen.value = true
+    })
+    return
+  }
+
   traitementDemandeId.value = id
   traitementOpen.value = true
 }
@@ -1029,11 +1050,42 @@ function openTraitement(id) {
 function openPrimaryAction(id) {
   if (!id) return
   if (isRtsRole.value) {
+    const row = rows.value.find((r) => String(r.id) === String(id))
+    if (row && !rowAssignedToMe(row)) {
+      /* Routage auto : préempter une demande en attente de validation RTC avant l'audit. */
+      claimDemandeBeforeOpen(id, () => {
+        rtsAuditDemandeId.value = id
+        rtsAuditOpen.value = true
+      })
+      return
+    }
     rtsAuditDemandeId.value = id
     rtsAuditOpen.value = true
     return
   }
   openTraitement(id)
+}
+
+function rowAssignedToMe(row) {
+  if (!row) return false
+  const me = authStore.user?.id
+  const assignedId = row?.assigned_user?.id ?? row?.assigned_to
+  return Number(assignedId) === Number(me)
+}
+
+async function claimDemandeBeforeOpen(id, openFn) {
+  try {
+    await demandeStore.prendre(id)
+    openFn()
+  } catch (e) {
+    const status = e?.response?.status
+    if (status === 422) {
+      $q.notify({ type: 'warning', message: getApiErrorMessage(e, 'Cette demande vient d\'être prise par un collègue.') })
+      await refresh({ background: true })
+    } else {
+      $q.notify({ type: 'negative', message: getApiErrorMessage(e, 'Impossible de prendre cette demande.') })
+    }
+  }
 }
 
 function openOrdreService(id) {
@@ -1360,6 +1412,17 @@ useDataRefreshListener(refresh)
   border-color: var(--status-neutral-border) !important;
   color: var(--status-neutral) !important;
   background: var(--status-neutral-soft) !important;
+}
+
+.demandes-table__assigne {
+  margin-top: 2px;
+  font-size: 0.72rem;
+  line-height: 1.2;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 130px;
 }
 
 .demandes-table__cell-inline {

@@ -249,6 +249,19 @@ function hasCurrentAssignee(row) {
   return !!(row?.assigned_user?.id ?? row?.assigned_to)
 }
 
+/** Nom du compte actuellement affecté à la demande pour un rôle donné (vide si autre rôle / personne). */
+export function assignePourRole(row, role) {
+  if (!row) return ''
+  const u = row.assigned_user
+  const assigneeName = u && String(u.role || '').toLowerCase() === role ? String(u.nom || '') : ''
+  if (assigneeName) return assigneeName
+  /* Étape terminée (routage auto) : l'affectation est libérée → reflète le technicien qui a traité l'étape. */
+  const types = role === 'installateur' ? ['installation'] : ['vai', 'vp']
+  const interventions = Array.isArray(row.interventions) ? row.interventions : []
+  const iv = interventions.find((i) => types.includes(String(i?.type_intervention || '').toLowerCase()))
+  return iv?.technicien?.nom || ''
+}
+
 function reaffectRoleConstraint(row) {
   const role = String(row?.wizard_metadata?.reaffect_role_cible || '')
     .toLowerCase()
@@ -351,20 +364,16 @@ export function installationColonne(row) {
   const s = row.statut
   const role = assignedRole(row)
   const forcedRole = reaffectRoleConstraint(row)
-  if (!hasCurrentAssignee(row) && forcedRole === 'installateur') return 'N/A'
 
-  if (s === 'brouillon') return 'N/A'
+  /* Étape installation terminée : l'installateur a fini, le traitement passe au vérificateur / RTC. */
+  if (role === 'verificateur' || phaseTechniqueTerminee(s) || forcedRole === 'verificateur') return 'Terminé'
 
-  if (isInstallationPlusVai(row)) {
-    if (role === 'verificateur' || phaseTechniqueTerminee(s)) return 'Terminé'
-    if (role === 'installateur' && phaseTechniqueEnCours(s)) return 'En cours'
-    if (role === 'installateur' && s === 'terminee_technicien') return 'Terminé'
-    return statutCourt(s)
-  }
+  /* L'installateur a réclamé la demande et la traite. */
+  if (role === 'installateur' && phaseTechniqueEnCours(s)) return 'En cours'
 
-  /* Installation seule */
-  if (phaseTechniqueTerminee(s)) return 'Terminé'
-  if (phaseTechniqueEnCours(s)) return 'En cours'
+  /* Pas encore démarré : l'installateur est le prochain attendu. */
+  if (s === 'brouillon' || s === 'en_attente_affectation') return 'En attente'
+
   return statutCourt(s)
 }
 
@@ -376,10 +385,9 @@ export function verificationColonne(row) {
   const s = row.statut
   const role = assignedRole(row)
   const forcedRole = reaffectRoleConstraint(row)
-  if (!hasCurrentAssignee(row) && forcedRole === 'verificateur') return 'N/A'
 
   if (code === 'vai' || code === 'vp') {
-    if (s === 'brouillon') return 'N/A'
+    if (s === 'brouillon' || s === 'en_attente_affectation') return 'En attente'
     if (phaseTechniqueEnCours(s)) return 'En cours'
     if (phaseTechniqueTerminee(s)) return 'Terminé'
     return statutCourt(s)
@@ -397,6 +405,8 @@ export function verificationColonne(row) {
       if (s === 'en_cours' || s === 'en_attente_affectation') return 'En cours'
       if (phaseTechniqueTerminee(s)) return 'Terminé'
     }
+    /* L'installateur a terminé : c'est au tour du vérificateur. */
+    if (s === 'en_attente_affectation' && forcedRole === 'verificateur') return 'En attente'
     return 'N/A'
   }
 

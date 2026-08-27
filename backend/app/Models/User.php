@@ -32,6 +32,7 @@ class User extends Authenticatable
         'signature_image_path',
         'date_creation_signature',
         'signature_active',
+        'last_seen_at',
     ];
 
     /**
@@ -57,7 +58,24 @@ class User extends Authenticatable
             'active' => 'boolean',
             'signature_active' => 'boolean',
             'date_creation_signature' => 'datetime',
+            'last_seen_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Utilisateurs actifs d'un (ou plusieurs) rôle, encore considérés en ligne
+     * (dans la fenêtre de présence définie par PRESENCE_OFFLINE_MINUTES, défaut 5 min).
+     *
+     * @param  string|list<string>  $roles
+     */
+    public function scopeOnlineForRole($query, string|array $roles): void
+    {
+        $list = is_array($roles) ? $roles : [$roles];
+        $window = (int) config('app.presence_offline_minutes', 5);
+
+        $query->whereIn('role', $list)
+            ->where('active', true)
+            ->where('last_seen_at', '>=', now()->subMinutes($window));
     }
 
     /**

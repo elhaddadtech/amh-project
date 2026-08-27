@@ -125,7 +125,7 @@ class DemandeController extends Controller
             && ! $user->hasRole(['admin', 'dv']);
 
         $query = Demande::query()
-            ->with(['demandeType', 'client', 'vehicule', 'assignedUser', 'latestRejet'])
+            ->with(['demandeType', 'client', 'vehicule', 'assignedUser', 'latestRejet', 'interventions.technicien'])
             /* Ordre des onglets :
              *   1. Demandes NON validées d'abord (à traiter), la plus ancienne affectation en tête ;
              *   2. Puis les clôturées (validées / rejetées), les plus récentes en premier. */
@@ -258,7 +258,14 @@ class DemandeController extends Controller
                         $q->where('technicien_id', $user->id);
                     });
             } elseif ($scope === 'technicien_non_traitees') {
-                $query->where('assigned_to', $user->id)
+                $query->where(function (Builder $w) use ($user) {
+                    $w->where('assigned_to', $user->id);
+
+                    $claimableIds = $this->autoRoutingClaimableDemandeIds($user);
+                    if ($claimableIds !== []) {
+                        $w->orWhereIn('id', $claimableIds);
+                    }
+                })
                     ->whereIn('statut', ['brouillon', 'en_attente_affectation', 'en_cours']);
             } elseif (in_array($scope, ['verificateur_traitees', 'technicien_traitees'], true)) {
                 $query->whereHas('interventions', function ($q) use ($user) {
@@ -266,7 +273,14 @@ class DemandeController extends Controller
                 })
                     ->whereIn('statut', ['terminee_technicien', 'en_attente_validation_rts', 'validee', 'rejetee']);
             } else {
-                $query->where('assigned_to', $user->id);
+                $query->where(function (Builder $w) use ($user) {
+                    $w->where('assigned_to', $user->id);
+
+                    $claimableIds = $this->autoRoutingClaimableDemandeIds($user);
+                    if ($claimableIds !== []) {
+                        $w->orWhereIn('id', $claimableIds);
+                    }
+                });
             }
         }
 
@@ -282,7 +296,14 @@ class DemandeController extends Controller
          * (l'ADV/administrateur affecte le RTC avant la soumission à validation).
          * L'onglet « Toutes » liste donc leurs propres demandes, pas tout le parc. */
         if ($user->hasRole(['rts', 'sous_rts']) && ! $user->hasRole(['admin', 'dv'])) {
-            $query->where('assigned_to', $user->id);
+            $query->where(function (Builder $w) use ($user) {
+                $w->where('assigned_to', $user->id);
+
+                $claimableIds = $this->autoRoutingClaimableDemandeIds($user);
+                if ($claimableIds !== []) {
+                    $w->orWhereIn('id', $claimableIds);
+                }
+            });
         }
 
         /* Rejetées : visibles dans « Toutes » (et onglet dédié) ; exclues des onglets par type de prestation. */
@@ -6775,6 +6796,138 @@ class DemandeController extends Controller
         $demande->load(['demandeType', 'client', 'vehicule', 'chronotachygraphe', 'creator', 'assignedUser']);
 
         return new DemandeResource($demande->fresh());
+    }
+
+    /**
+     * Routage automatique : préemption atomique d'une demande par un technicien / RTC
+     * connecté du rôle attendu. Désactivé quand le toggle « routage automatique » est OFF.
+     */
+    public function prendre(Request $request, Demande $demande): DemandeResource|\Illuminate\Http\JsonResponse
+    {
+        if (! AppSetting::autoRoutingEnabled()) {
+            return response()->json([
+                'message' => 'Le routage automatique est désactivé. Utilisez l\'affectation manuelle.',
+            ], 422);
+        }
+
+        /** @var User $user */
+        $user = $request->user();
+        $role = strtolower((string) $user->role);
+
+        $outcome = DB::transaction(function () use ($demande, $user, $role) {
+            /** @var Demande|null $locked */
+            $locked = Demande::query()->lockForUpdate()->find($demande->id);
+
+            if ($locked === null) {
+                return ['ok' => false, 'message' => 'Demande introuvable.', 'code' => 422];
+            }
+
+            if (! $locked->isClaimableByRole($role)) {
+                return [
+                    'ok' => false,
+                    'message' => 'Cette demande a été prise par un collègue ou n\'est pas réclamable par votre rôle.',
+                    'code' => 422,
+                ];
+            }
+
+            if ($locked->assigned_to !== null && (int) $locked->assigned_to !== (int) $user->id) {
+                return [
+                    'ok' => false,
+                    'message' => 'Cette demande vient d\'être prise par un collègue. La liste va se rafraîchir.',
+                    'code' => 422,
+                ];
+            }
+
+            $user->forceFill(['last_seen_at' => now()])->save();
+
+            $old = $locked->statut;
+            $isRtc = in_array($role, ['rts', 'sous_rts'], true);
+
+            $locked->assigned_to = $user->id;
+            $this->setAssignmentRoleConstraint($locked, null);
+            $locked->signalement_reaffectation_at = null;
+            $locked->signalement_reaffectation_par = null;
+            $locked->signalement_reaffectation_motif = null;
+
+            if ($isRtc) {
+                /* Le RTC verrouille la demande sans changer le statut : la validation
+                 * (validee / rejetee) reste pilotée par valider() / rejeter(). */
+                $locked->save();
+            } else {
+                $locked->statut = 'en_cours';
+                if (! $locked->date_debut_traitement) {
+                    $locked->date_debut_traitement = now();
+                }
+                $locked->save();
+
+                WorkflowAffectation::query()->create([
+                    'demande_id' => $locked->id,
+                    'etape' => 'assignation',
+                    'role_cible' => $role,
+                    'assigne_a' => $user->id,
+                    'assigne_par' => $user->id,
+                    'date_debut' => now(),
+                    'statut' => 'en_cours',
+                    'commentaire' => 'Prise en charge automatique (routage auto).',
+                ]);
+
+                $this->recordHistorique($locked, $old, $locked->statut, $user->id, 'Prise en charge automatique (routage auto)');
+
+                $locked->refresh();
+                $locked->ensureInterventionPhases($user->id);
+                $this->syncInterventionTechnicienForRole($locked, $user);
+            }
+
+            return ['ok' => true, 'demande' => $locked];
+        });
+
+        if (! $outcome['ok']) {
+            return response()->json(['message' => $outcome['message']], $outcome['code']);
+        }
+
+        /** @var Demande $claimed */
+        $claimed = $outcome['demande'];
+
+        $this->syncDefaultMessengerParticipants($claimed);
+
+        $claimed->load(['demandeType', 'client', 'vehicule', 'chronotachygraphe', 'creator', 'assignedUser']);
+
+        return new DemandeResource($claimed->fresh());
+    }
+
+    /**
+     * Auto-routage : identifiants des demandes réclamables par le rôle de l'utilisateur
+     * (non encore verrouillées). Vide si le routage automatique est désactivé.
+     *
+     * @return list<int>
+     */
+    private function autoRoutingClaimableDemandeIds(User $user): array
+    {
+        if (! AppSetting::autoRoutingEnabled()) {
+            return [];
+        }
+
+        $role = strtolower((string) $user->role);
+        if (! in_array($role, ['installateur', 'verificateur', 'rts', 'sous_rts'], true)) {
+            return [];
+        }
+
+        $eligibleStates = in_array($role, ['rts', 'sous_rts'], true)
+            ? ['en_attente_validation_rts']
+            : ['brouillon', 'en_attente_affectation', 'terminee_technicien'];
+
+        return Cache::remember("auto_routing_claimable:{$role}", 5, function () use ($role, $eligibleStates) {
+            return Demande::query()
+                ->whereNull('assigned_to')
+                ->whereIn('statut', $eligibleStates)
+                ->select(['id', 'statut', 'assigned_to', 'wizard_metadata', 'date_acceptation_client'])
+                ->limit(500)
+                ->get()
+                ->filter(fn (Demande $d) => $d->isClaimableByRole($role))
+                ->pluck('id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+        });
     }
 
     private function applyTechnicianAssignment(Demande $demande, User $assignee, User $actor): void

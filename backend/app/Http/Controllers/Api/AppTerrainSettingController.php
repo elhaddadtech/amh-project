@@ -13,6 +13,7 @@ class AppTerrainSettingController extends Controller
     {
         return response()->json([
             'reverification_fiche_terrain' => AppSetting::reverificationFicheTerrainRequired(),
+            'auto_routing_enabled' => AppSetting::autoRoutingEnabled(),
         ]);
     }
 
@@ -25,12 +26,20 @@ class AppTerrainSettingController extends Controller
 
         $data = $request->validate([
             'reverification_fiche_terrain' => ['required', 'boolean'],
+            'auto_routing_enabled' => ['sometimes', 'boolean'],
         ]);
 
         AppSetting::setValue(
             AppSetting::KEY_REVERIFICATION_FICHE_TERRAIN,
             (bool) $data['reverification_fiche_terrain'],
         );
+
+        if (array_key_exists('auto_routing_enabled', $data)) {
+            AppSetting::setValue(
+                AppSetting::KEY_AUTO_ROUTING_ENABLED,
+                (bool) $data['auto_routing_enabled'],
+            );
+        }
 
         return $this->show($request);
     }
