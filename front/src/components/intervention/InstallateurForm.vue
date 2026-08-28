@@ -82,20 +82,24 @@
               class="col-12 col-md-6"
               :allow-negative="false"
               label="Kilométrage avant le cycle"
-              :error="kilometrageOrderInvalid"
-              :error-message="kilometrageOrderErrorMessage"
+              :error="kilometrageOrderInvalid && kilometrageTouched"
+              :error-message="kilometrageOrderInvalid && kilometrageTouched ? kilometrageOrderErrorMessage : undefined"
               @live="(v) => { kilometrageDraft.avant = v }"
               @update:model-value="onKilometrageAvant"
+              @focus="onKilometrageFocus"
+              @blur="onKilometrageBlur"
             />
             <DecimalMeasureInput
               :model-value="disque.kilometrage_apres"
               class="col-12 col-md-6"
               :allow-negative="false"
               label="Kilométrage après le cycle"
-              :error="kilometrageOrderInvalid"
-              :error-message="kilometrageOrderErrorMessage"
+              :error="kilometrageOrderInvalid && kilometrageTouched"
+              :error-message="kilometrageOrderInvalid && kilometrageTouched ? kilometrageOrderErrorMessage : undefined"
               @live="(v) => { kilometrageDraft.apres = v }"
               @update:model-value="onKilometrageApres"
+              @focus="onKilometrageFocus"
+              @blur="onKilometrageBlur"
             />
           </div>
         </q-card>
@@ -485,6 +489,7 @@ const stepping = ref(false)
 const lastHadBlockingNonConform = ref(false)
 const AUTO_REJECT_DELAY_MS = 1500
 const autoRejectTimer = ref(null)
+const editingKilometrage = ref(false)
 const currentStep = ref(1)
 const iv = ref(null)
 const photoFiles = ref([])
@@ -531,6 +536,7 @@ const conditions = reactive({
 
 /** Valeurs en cours de saisie (live) pour validation immédiate avant blur. */
 const kilometrageDraft = reactive({ avant: undefined, apres: undefined })
+const kilometrageTouched = ref(false)
 
 const disque = reactive({
   kilometrage_avant: null,
@@ -895,6 +901,22 @@ function onKilometrageApres(v) {
   syncDistanceValeurFromKilometrage()
 }
 
+function onKilometrageFocus() {
+  editingKilometrage.value = true
+  if (autoRejectTimer.value) {
+    clearTimeout(autoRejectTimer.value)
+    autoRejectTimer.value = null
+  }
+}
+
+function onKilometrageBlur() {
+  editingKilometrage.value = false
+  kilometrageTouched.value = true
+  if (props.adminCorrectionMode) return
+  if (loading.value || stepping.value || finishing.value) return
+  triggerRejetSiBlocant()
+}
+
 watch(
   () => [kilometrageDraft.avant, kilometrageDraft.apres],
   () => syncDistanceValeurFromKilometrage(),
@@ -1088,6 +1110,8 @@ function hydrateFromIntervention() {
     Object.assign(plombages, initialState.plombages)
     kilometrageDraft.avant = undefined
     kilometrageDraft.apres = undefined
+    kilometrageTouched.value = false
+    editingKilometrage.value = false
     syncDistanceValeurFromKilometrage()
     recomputeHorlogeDerive85p7()
     recomputeDistanceConformite()
@@ -1099,6 +1123,8 @@ function hydrateFromIntervention() {
   Object.assign(disque, row.controle_disque || {})
   kilometrageDraft.avant = undefined
   kilometrageDraft.apres = undefined
+  kilometrageTouched.value = false
+  editingKilometrage.value = false
   syncDistanceValeurFromKilometrage()
   Object.assign(essais, row.essais_metrologique || {})
 
@@ -1512,6 +1538,30 @@ async function goNext() {
   currentStep.value += 1
 }
 
+/**
+ * Déclenche le rejet pour non-conformité à la sortie d'un champ (blur).
+ * Ouvre la modal « Rejet pour non-conformité » seulement si une non-conformité
+ * bloquante est effectivement détectée.
+ */
+async function triggerRejetSiBlocant() {
+  if (props.adminCorrectionMode) return
+  if (!hasBlockingNonConformiteInstallation()) return
+  if (autoRejectTimer.value) {
+    clearTimeout(autoRejectTimer.value)
+    autoRejectTimer.value = null
+  }
+  if (loading.value || stepping.value || finishing.value) return
+  stepping.value = true
+  try {
+    const rejected = await handleNonConformiteRejet()
+    if (rejected) lastHadBlockingNonConform.value = true
+  } catch (error) {
+    toast.error(error?.response?.data?.message || 'Erreur lors du rejet')
+  } finally {
+    stepping.value = false
+  }
+}
+
 watch(
   () => props.distanceParcourueKmh,
   () => {
@@ -1525,22 +1575,16 @@ watch(
   async (has) => {
     if (props.adminCorrectionMode) return
     if (loading.value || stepping.value || finishing.value) return
+    // Tant que l'installateur saisit encore le kilométrage, on ne bloque pas
+    // la saisie : le rejet sera évalué à la sortie du champ (blur).
+    if (editingKilometrage.value) return
     const had = lastHadBlockingNonConform.value
     if (has && !had) {
       lastHadBlockingNonConform.value = true
       if (autoRejectTimer.value) clearTimeout(autoRejectTimer.value)
-      autoRejectTimer.value = setTimeout(async () => {
-        if (!hasBlockingNonConformiteInstallation() || loading.value || stepping.value || finishing.value) return
-        stepping.value = true
-        try {
-          await handleNonConformiteRejet()
-        } catch (error) {
-          toast.error(error?.response?.data?.message || 'Erreur lors du rejet')
-        } finally {
-          stepping.value = false
-          lastHadBlockingNonConform.value = hasBlockingNonConformiteInstallation()
-          autoRejectTimer.value = null
-        }
+      autoRejectTimer.value = setTimeout(() => {
+        autoRejectTimer.value = null
+        triggerRejetSiBlocant()
       }, AUTO_REJECT_DELAY_MS)
     } else {
       if (!has && autoRejectTimer.value) {

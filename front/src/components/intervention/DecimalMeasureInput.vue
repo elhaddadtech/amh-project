@@ -12,7 +12,7 @@
     hide-bottom-space
     v-bind="$attrs"
     @update:model-value="onInput"
-    @focus="focused = true"
+    @focus="onFocus"
     @blur="onBlur"
   />
 </template>
@@ -34,7 +34,7 @@ const props = defineProps({
   allowNegative: { type: Boolean, default: true },
 })
 
-const emit = defineEmits(['update:modelValue', 'live'])
+const emit = defineEmits(['update:modelValue', 'live', 'focus', 'blur'])
 
 const text = ref('')
 const focused = ref(false)
@@ -59,10 +59,16 @@ function onInput(v) {
   emit('live', parseDecimalInput(text.value))
 }
 
-function onBlur() {
+function onFocus(e) {
+  focused.value = true
+  emit('focus', e)
+}
+
+function onBlur(e) {
   focused.value = false
   const n = parseDecimalInput(text.value)
   emit('update:modelValue', n)
   text.value = formatDisplay(n)
+  emit('blur', e)
 }
 </script>
