@@ -56,6 +56,7 @@ Route::middleware(['auth:sanctum', 'active.user', 'session.fresh', 'system.guard
     Route::apiResource('chronotachygraphes', ChronotachygrapheController::class);
     Route::post('demandes/creation-transactionnelle', [DemandeController::class, 'storeTransactionnel']);
     Route::get('demandes-historique', [DemandeHistoriqueController::class, 'show']);
+    Route::post('demandes-historique/{id}/restore', [DemandeHistoriqueController::class, 'restore']);
     Route::get('demandes/export/excel', [DemandeController::class, 'exportExcel']);
     Route::get('demandes/{demande}/ordre-service', [DemandeController::class, 'ordreService']);
     Route::get('demandes/{demande}/ordre-service/pdf', [DemandeController::class, 'ordreServicePdf']);

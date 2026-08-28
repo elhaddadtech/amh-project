@@ -81,6 +81,41 @@
       {{ error }}
     </q-banner>
 
+    <q-banner v-if="demande && demande.deleted_at" rounded class="history-deleted q-mb-md">
+      <template #avatar>
+        <q-icon name="delete_forever" size="34px" />
+      </template>
+      <div class="text-weight-bold text-subtitle1">Demande supprimée</div>
+      <div class="text-body2 q-mt-xs">
+        Cette demande a été <strong>supprimée</strong> ; les données sont conservées pour traçabilité
+        (suppression réversible — restauration possible).
+      </div>
+      <div class="text-body2 q-mt-xs">
+        <strong>Date / heure de suppression :</strong> {{ formatDate(demande.deleted_at) }}
+      </div>
+      <q-chip
+        square
+        dense
+        color="white"
+        text-color="red-9"
+        icon="schedule"
+        class="q-mt-xs"
+        :label="`Supprimée le ${formatDate(demande.deleted_at)}`"
+      />
+      <template #action>
+        <q-btn
+          color="white"
+          text-color="red-9"
+          unelevated
+          no-caps
+          icon="restore"
+          label="Restaurer"
+          :loading="restoring"
+          @click="restoreDemande"
+        />
+      </template>
+    </q-banner>
+
     <q-card v-if="demande" flat bordered class="q-mb-md">
       <q-card-section class="history-head">
         <div>
@@ -417,11 +452,13 @@
 
 <script setup>
 import { computed, reactive, ref, onBeforeUnmount, watch } from 'vue'
+import { useQuasar } from 'quasar'
 import { useRoute, useRouter } from 'vue-router'
 import http, { getApiErrorMessage } from '../api/http'
 import { useAuthStore } from '../stores/auth'
 
 const allowedEmail = 'a.elhaddad@uca.ac.ma'
+const $q = useQuasar()
 
 const route = useRoute()
 const router = useRouter()
@@ -429,6 +466,7 @@ const authStore = useAuthStore()
 
 const search = ref(typeof route.query.q === 'string' ? route.query.q : '')
 const loading = ref(false)
+const restoring = ref(false)
 const error = ref('')
 const result = ref(null)
 const meta = ref(null)
@@ -899,6 +937,30 @@ if (search.value && canAccess.value) {
   searchHistory()
 }
 
+async function restoreDemande() {
+  if (!demande.value?.deleted_at) return
+  $q.dialog({
+    title: 'Restaurer la demande',
+    message: `Restaurer la demande ${demande.value.numero_demande || `#${demande.value.id}`} ? La suppression sera annulée.`,
+    cancel: true,
+    persistent: true,
+    color: 'primary',
+  }).onOk(async () => {
+    restoring.value = true
+    try {
+      const { data } = await http.post(`/demandes-historique/${demande.value.id}/restore`)
+      $q.notify({ type: 'positive', message: data?.message || 'Demande restaurée.' })
+      searchHistory()
+    } catch (err) {
+      const msg = getApiErrorMessage(err, 'Restauration impossible.')
+      error.value = msg
+      $q.notify({ type: 'negative', message: msg })
+    } finally {
+      restoring.value = false
+    }
+  })
+}
+
 function valueOrDash(value) {
   if (value === null || value === undefined || value === '') return '—'
   if (typeof value === 'boolean') return value ? 'Oui' : 'Non'
@@ -1250,6 +1312,12 @@ function interventionSections(iv) {
   background: #fef2f2;
   border: 1px solid #fecaca;
   color: #991b1b;
+}
+
+.history-deleted {
+  background: #fff1f2;
+  border: 1px solid #fecdd3;
+  color: #881337;
 }
 
 .history-qa {
@@ -1633,6 +1701,12 @@ body.body--dark .history-nonconform {
   background: rgba(127, 29, 29, 0.28);
   border-color: rgba(248, 113, 113, 0.35);
   color: #fecaca;
+}
+
+body.body--dark .history-deleted {
+  background: rgba(136, 19, 55, 0.3);
+  border-color: rgba(244, 114, 182, 0.4);
+  color: #fbcfe8;
 }
 
 body.body--dark .history-qa-row {

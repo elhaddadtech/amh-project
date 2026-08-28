@@ -61,6 +61,7 @@ class Demande extends Model
             'date_fin_traitement' => 'datetime',
             'current_phase' => 'integer',
             'signalement_reaffectation_at' => 'datetime',
+            'deleted_at' => 'datetime',
         ];
     }
 

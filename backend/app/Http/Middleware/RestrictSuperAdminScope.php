@@ -39,6 +39,7 @@ class RestrictSuperAdminScope
         ];
         if (
             in_array($path, $allowed, true)
+            || str_starts_with($path, 'api/demandes-historique/')
             || str_starts_with($path, 'api/super-admin/centre-assets/')
             || str_starts_with($path, 'api/super-admin/backup-runs/')
             || str_starts_with($path, 'api/super-admin/ip-whitelist/')

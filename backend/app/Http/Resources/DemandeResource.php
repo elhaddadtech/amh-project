@@ -61,6 +61,7 @@ class DemandeResource extends JsonResource
             'date_fin_traitement' => $this->date_fin_traitement,
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
+            'deleted_at' => $this->deleted_at,
             'demande_type' => new DemandeTypeResource($this->whenLoaded('demandeType')),
             'client' => new ClientResource($this->whenLoaded('client')),
             'vehicule' => new VehiculeResource($this->whenLoaded('vehicule')),

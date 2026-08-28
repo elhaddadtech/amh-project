@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\DemandeResource;
 use App\Models\Demande;
+use App\Models\HistoriqueDemande;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -84,6 +85,41 @@ class DemandeHistoriqueController extends Controller
                 'historique_count' => $demande->historique->count(),
                 'interventions_count' => $demande->interventions->count(),
             ],
+        ]);
+    }
+
+    /**
+     * Restaure une demande supprimée (suppression annulée). Réservé au compte superadmin.
+     */
+    public function restore(Request $request, int $id): JsonResponse
+    {
+        $user = $request->user();
+        if (! $user || strcasecmp((string) $user->email, self::ALLOWED_EMAIL) !== 0) {
+            return response()->json(['message' => 'Acces non autorise.'], 403);
+        }
+
+        $demande = Demande::withTrashed()->find($id);
+        if (! $demande) {
+            return response()->json(['message' => 'Demande introuvable.'], 404);
+        }
+        if (! $demande->trashed()) {
+            return response()->json(['message' => 'Cette demande n’est pas supprimée.'], 422);
+        }
+
+        $demande->restore();
+
+        // Trace pour traçabilité (cohérent avec le reste de l'historique).
+        HistoriqueDemande::query()->create([
+            'demande_id'     => $demande->id,
+            'ancien_statut'  => $demande->statut,
+            'nouveau_statut' => $demande->statut,
+            'utilisateur_id' => $user->id,
+            'commentaire'    => 'Suppression annulée : demande restaurée ('.$user->email.').',
+        ]);
+
+        return response()->json([
+            'message' => 'Demande restaurée avec succès.',
+            'id'      => $demande->id,
         ]);
     }
 
