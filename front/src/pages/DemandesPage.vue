@@ -232,6 +232,9 @@
           >
             {{ decisionRtsColonne(props.row) }}
           </q-badge>
+          <div v-if="rtcTraitementNom(props.row)" class="demandes-table__assigne">
+            {{ rtcTraitementNom(props.row) }}
+          </div>
         </q-td>
       </template>
       <template #body-cell-motif_rejet="props">
@@ -641,6 +644,7 @@ import {
   verificationColonne,
   decisionRtsColonne,
   assignePourRole,
+  rtcTraitementNom,
   demandeSupportsRapportVerification,
   demandeRapportVerificationAccessible,
   demandeSupportsFicheInstallation,

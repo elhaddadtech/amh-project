@@ -249,17 +249,39 @@ function hasCurrentAssignee(row) {
   return !!(row?.assigned_user?.id ?? row?.assigned_to)
 }
 
-/** Nom du compte actuellement affecté à la demande pour un rôle donné (vide si autre rôle / personne). */
-export function assignePourRole(row, role) {
-  if (!row) return ''
-  const u = row.assigned_user
-  const assigneeName = u && String(u.role || '').toLowerCase() === role ? String(u.nom || '') : ''
-  if (assigneeName) return assigneeName
-  /* Étape terminée (routage auto) : l'affectation est libérée → reflète le technicien qui a traité l'étape. */
-  const types = role === 'installateur' ? ['installation'] : ['vai', 'vp']
+function interventionTechName(row, types) {
   const interventions = Array.isArray(row.interventions) ? row.interventions : []
   const iv = interventions.find((i) => types.includes(String(i?.type_intervention || '').toLowerCase()))
   return iv?.technicien?.nom || ''
+}
+
+/**
+ * Nom du technicien d'une étape donné, affiché uniquement quand le traitement a démarré
+ * (étape « En cours » ou « Terminé ») et qu'on le connaît. Rien si l'étape est N/A
+ * (pas de prestation concernée) ou « En attente » (aucun technicien n'a encore ouvert la demande).
+ */
+export function assignePourRole(row, role) {
+  if (!row) return ''
+  const statutEtape = role === 'installateur' ? installationColonne(row) : verificationColonne(row)
+  if (statutEtape === 'N/A' || statutEtape === 'En attente') return ''
+  const u = row.assigned_user
+  if (u && String(u.role || '').toLowerCase() === role) return String(u.nom || '')
+  const types = role === 'installateur' ? ['installation'] : ['vai', 'vp']
+  return interventionTechName(row, types)
+}
+
+/** Nom du RTC / S-RTC qui traite la demande (ou qui l'a validée), sinon vide si N/A. */
+export function rtcTraitementNom(row) {
+  if (!row) return ''
+  if (decisionRtsColonne(row) === 'N/A') return ''
+  const u = row.assigned_user
+  if (u && ['rts', 'sous_rts'].includes(String(u.role || '').toLowerCase())) return String(u.nom || '')
+  const validations = Array.isArray(row?.validations) ? row.validations : []
+  const sorted = [...validations].sort(
+    (a, b) => new Date(b?.date_validation || b?.created_at || 0) - new Date(a?.date_validation || a?.created_at || 0),
+  )
+  const rtc = sorted.find((v) => ['rts', 'sous_rts'].includes(String(v?.utilisateur?.role || '').toLowerCase()))
+  return rtc?.utilisateur?.nom || ''
 }
 
 function reaffectRoleConstraint(row) {

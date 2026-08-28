@@ -81,7 +81,10 @@ export const step1Schema = yup.object({
     cin: yup.string().trim(),
     adresse: yup.string().trim(),
     contact_personne: yup.string().trim(),
-    telephone: requiredTrim('Le téléphone est obligatoire.'),
+    telephone: requiredTrim('Le téléphone est obligatoire.').matches(
+      /^(\+212|0)[5-7]\d{8}$/,
+      'Numéro invalide (format marocain : +212XXXXXXXXX ou 0XXXXXXXXX).',
+    ),
     email: yup
       .string()
       .trim()

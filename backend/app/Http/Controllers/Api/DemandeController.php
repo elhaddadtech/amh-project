@@ -125,7 +125,7 @@ class DemandeController extends Controller
             && ! $user->hasRole(['admin', 'dv']);
 
         $query = Demande::query()
-            ->with(['demandeType', 'client', 'vehicule', 'assignedUser', 'latestRejet', 'interventions.technicien'])
+            ->with(['demandeType', 'client', 'vehicule', 'assignedUser', 'latestRejet', 'interventions.technicien', 'validations.utilisateur'])
             /* Ordre des onglets :
              *   1. Demandes NON validées d'abord (à traiter), la plus ancienne affectation en tête ;
              *   2. Puis les clôturées (validées / rejetées), les plus récentes en premier. */

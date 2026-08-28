@@ -77,7 +77,7 @@
         @blur="handleChange(sentenceCase(value))"
       />
     </Field>
-    <Field name="client.telephone" v-slot="{ value, handleChange, errorMessage }">
+    <Field name="client.telephone" v-slot="{ value, handleChange }">
       <q-input
         outlined
         dense
@@ -85,9 +85,9 @@
         class="full-width"
         :model-value="value"
         @update:model-value="handleChange"
-        @blur="handleChange(String(value ?? '').trim())"
-        :error="!!errorMessage"
-        :error-message="errorMessage"
+        @blur="onPhoneBlur(value)"
+        :error="!!telephoneError"
+        :error-message="telephoneError"
       />
     </Field>
     <Field name="client.contact_personne" v-slot="{ value, handleChange }">
@@ -133,10 +133,11 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, nextTick } from 'vue'
+import { ref, computed, watch, onMounted, nextTick } from 'vue'
 import { Field, useFormContext } from 'vee-validate'
 import { useClientStore } from '../../stores/client'
 import { sentenceCase, trimLower } from '../../utils/demandeTextNormalize'
+import { step1Schema } from '../../schemas/demandeWizardSchemas'
 
 const EMPTY_CLIENT = {
   nom: '',
@@ -171,6 +172,37 @@ const { values, setFieldValue } = useFormContext()
 const clientStore = useClientStore()
 const clientSearchLoading = computed(() => clientStore.wizardPoolLoading)
 const clientSearchPool = computed(() => (Array.isArray(clientStore.wizardPool) ? clientStore.wizardPool : []))
+
+/* Validation « téléphone » visible sous le champ : l'erreur n'apparaît pas via VeeValidate
+   (le formulaire wizard n'a pas de schema), on la calcule donc à partir de step1Schema. */
+const telephoneError = ref('')
+const phoneTouched = ref(false)
+
+function validatePhone(phone) {
+  const raw = String(phone ?? '').trim()
+  if (!raw) return phoneTouched.value ? 'Le téléphone est obligatoire.' : ''
+  try {
+    step1Schema.validateSync({ client: { ...values.client, telephone: raw } }, { abortEarly: false })
+    return ''
+  } catch (e) {
+    const errs = Array.isArray(e?.errors) ? e.errors : (e?.inner || []).map((x) => x.message)
+    return errs[0] || 'Numéro invalide.'
+  }
+}
+
+watch(
+  () => values.client?.telephone,
+  (val) => {
+    telephoneError.value = validatePhone(val)
+  },
+  { immediate: true },
+)
+
+function onPhoneBlur(value) {
+  phoneTouched.value = true
+  setFieldValue('client.telephone', String(value ?? '').trim())
+  telephoneError.value = validatePhone(values.client?.telephone)
+}
 
 onMounted(() => {
   clientStore.ensureWizardPoolLoaded().catch(() => {})
