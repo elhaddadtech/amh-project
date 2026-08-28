@@ -2,6 +2,56 @@
 
 use Illuminate\Support\Str;
 
+/*
+|--------------------------------------------------------------------------
+| Identifiants de base de données (hors projet)
+|--------------------------------------------------------------------------
+|
+| Pour ne pas exposer les identifiants DB dans backend/.env, ceux-ci peuvent
+| être définis dans un fichier PHP situé EN DEHORS du dossier du projet.
+|
+| Priorité de résolution du chemin du fichier de secrets :
+|   1. variable d'env DB_SECRETS_PATH            (chemin explicite, tout OS)
+|   2. variable d'env DB_SECRETS_PATH_WINDOWS     (défaut Windows)
+|   3. variable d'env DB_SECRETS_PATH_LINUX       (défaut Linux/Ubuntu)
+|   4. défaut codé en dur selon l'OS détecté ci-dessous
+|
+| Format attendu du fichier de secrets :
+|   return [
+|       'host' => '127.0.0.1',
+|       'port' => 3306,
+|       'database' => 'amh_controle_v2',
+|       'username' => 'root',
+|       'password' => 'mon_mot_de_passe',
+|   ];
+|
+| Si le fichier est absent, on retombe sur env('DB_*') puis sur les valeurs
+| par défaut (comportement Laravel d'origine conservé).
+*/
+$dbSecretsFile = env('DB_SECRETS_PATH');
+
+if (empty($dbSecretsFile)) {
+    if (PHP_OS_FAMILY === 'Windows') {
+        $dbSecretsFile = env('DB_SECRETS_PATH_WINDOWS') ?: 'C:\\vlc\\data\\.database-secrets.php';
+    } else {
+        $dbSecretsFile = env('DB_SECRETS_PATH_LINUX') ?: '/etc/amh-secrets/.database-secrets.php';
+    }
+}
+
+$dbSecrets = (is_file($dbSecretsFile) && is_readable($dbSecretsFile)) ? (array) require $dbSecretsFile : [];
+
+$dbSecret = static function (string $key, $fallback) use ($dbSecrets) {
+    $v = $dbSecrets[$key] ?? null;
+
+    return ($v !== null && $v !== '') ? $v : $fallback;
+};
+
+$dbHost = $dbSecret('host', env('DB_HOST', '127.0.0.1'));
+$dbPort = $dbSecret('port', env('DB_PORT', '3306'));
+$dbDatabase = $dbSecret('database', env('DB_DATABASE', 'laravel'));
+$dbUsername = $dbSecret('username', env('DB_USERNAME', 'root'));
+$dbPassword = $dbSecret('password', env('DB_PASSWORD', ''));
+
 return [
 
     /*
@@ -16,7 +66,7 @@ return [
     |
     */
 
-    'default' => env('DB_CONNECTION', 'sqlite'),
+    'default' => env('DB_CONNECTION', $dbSecrets ? 'mysql' : 'sqlite'),
 
     /*
     |--------------------------------------------------------------------------
@@ -45,11 +95,11 @@ return [
         'mysql' => [
             'driver' => 'mysql',
             'url' => env('DB_URL'),
-            'host' => env('DB_HOST', '127.0.0.1'),
-            'port' => env('DB_PORT', '3306'),
-            'database' => env('DB_DATABASE', 'laravel'),
-            'username' => env('DB_USERNAME', 'root'),
-            'password' => env('DB_PASSWORD', ''),
+            'host' => $dbHost,
+            'port' => $dbPort,
+            'database' => $dbDatabase,
+            'username' => $dbUsername,
+            'password' => $dbPassword,
             'unix_socket' => env('DB_SOCKET', ''),
             'charset' => env('DB_CHARSET', 'utf8mb4'),
             'collation' => env('DB_COLLATION', 'utf8mb4_unicode_ci'),
