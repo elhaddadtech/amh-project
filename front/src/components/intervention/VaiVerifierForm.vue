@@ -85,36 +85,42 @@
               4 mesures d'usure par pneu. Conformité PTAC sur <strong>AG, AD, ARG, ARD</strong> (G1, D1, G5, D5).
             </div>
 
-            <div class="pneu-measure-grid">
+            <div class="pneu-measure-sides">
               <div
-                v-for="group in pneuMesureGroups"
-                :key="group.key"
-                class="pneu-measure-card"
+                v-for="side in pneuSideGroups"
+                :key="side.side"
+                class="pneu-measure-side"
               >
-                <div class="pneu-measure-card__head">
-                  <div>
-                    <div class="pneu-measure-card__title">{{ group.title }}</div>
-                    <div class="pneu-measure-card__subtitle">{{ group.usureCode }}</div>
+                <div
+                  v-for="group in side.groups"
+                  :key="group.key"
+                  class="pneu-measure-card"
+                >
+                  <div class="pneu-measure-card__head">
+                    <div>
+                      <div class="pneu-measure-card__title">{{ group.title }}</div>
+                      <div class="pneu-measure-card__subtitle">{{ group.usureCode }}</div>
+                    </div>
+                    <div class="pneu-measure-card__code">{{ group.code }}</div>
                   </div>
-                  <div class="pneu-measure-card__code">{{ group.code }}</div>
-                </div>
-                <DecimalMeasureInput
-                  v-model="conditions[group.pressionKey]"
-                  class="q-mb-sm"
-                  :label="group.pressionLabel"
-                />
-                <div class="pneu-measure-card__section">Usure</div>
-                <div class="row q-col-gutter-sm">
                   <DecimalMeasureInput
-                    v-for="idx in group.usureIndexes"
-                    :key="`${group.key}-usure-${idx}`"
-                    :model-value="conditions.usure_pneus[group.usureSide][idx]"
-                    class="col-6 col-sm-3"
-                    :label="usureInputLabel(group, idx)"
-                    :error="usureCornerPtacNok(group.usureSide, idx)"
-                    :error-message="usureCornerPtacErrorMessage(group.usureSide, idx)"
-                    @update:model-value="(v) => { conditions.usure_pneus[group.usureSide][idx] = v }"
+                    v-model="conditions[group.pressionKey]"
+                    class="q-mb-sm"
+                    :label="group.pressionLabel"
                   />
+                  <div class="pneu-measure-card__section">Usure</div>
+                  <div class="row q-col-gutter-sm">
+                    <DecimalMeasureInput
+                      v-for="idx in group.usureIndexes"
+                      :key="`${group.key}-usure-${idx}`"
+                      :model-value="conditions.usure_pneus[group.usureSide][idx]"
+                      class="col-6 col-sm-3"
+                      :label="usureInputLabel(group, idx)"
+                      :error="usureCornerPtacNok(group.usureSide, idx)"
+                      :error-message="usureCornerPtacErrorMessage(group.usureSide, idx)"
+                      @update:model-value="(v) => { conditions.usure_pneus[group.usureSide][idx] = v }"
+                    />
+                  </div>
                 </div>
               </div>
             </div>
@@ -840,7 +846,7 @@ const okNokOptions = [
 const pneuMesureGroups = [
   {
     key: 'ag',
-    title: 'Avant gauche',
+    title: 'Gauche',
     code: 'AG',
     pressionKey: 'pression_ag',
     pressionLabel: 'Pression AG',
@@ -851,7 +857,7 @@ const pneuMesureGroups = [
   },
   {
     key: 'ad',
-    title: 'Avant droite',
+    title: 'Droite',
     code: 'AD',
     pressionKey: 'pression_ad',
     pressionLabel: 'Pression AD',
@@ -862,7 +868,7 @@ const pneuMesureGroups = [
   },
   {
     key: 'arg',
-    title: 'Arrière gauche',
+    title: 'Gauche',
     code: 'ARG',
     pressionKey: 'pression_arg',
     pressionLabel: 'Pression ARG',
@@ -873,7 +879,7 @@ const pneuMesureGroups = [
   },
   {
     key: 'ard',
-    title: 'Arrière droite',
+    title: 'Droite',
     code: 'ARD',
     pressionKey: 'pression_ard',
     pressionLabel: 'Pression ARD',
@@ -887,6 +893,18 @@ const pneuMesureGroups = [
 function usureInputLabel(group, idx) {
   return `${group.usurePrefix} ${idx + 1}`
 }
+
+/** Regroupement visuel des cartes pneu par côté (gauche / droite). */
+const pneuSideGroups = [
+  {
+    side: 'gauche',
+    groups: [pneuMesureGroups.find((g) => g.key === 'ag'), pneuMesureGroups.find((g) => g.key === 'arg')],
+  },
+  {
+    side: 'droite',
+    groups: [pneuMesureGroups.find((g) => g.key === 'ad'), pneuMesureGroups.find((g) => g.key === 'ard')],
+  },
+]
 
 const conditions = reactive({
   pression_ag: null,
@@ -2552,6 +2570,21 @@ watch(
   gap: 12px;
 }
 
+.pneu-measure-sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.pneu-measure-side {
+  border: 1px dotted rgba(255, 138, 71, 0.6);
+  border-radius: 8px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
 .pneu-measure-card {
   border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 8px;
@@ -2597,6 +2630,9 @@ watch(
 
 @media (max-width: 767px) {
   .pneu-measure-grid {
+    grid-template-columns: 1fr;
+  }
+  .pneu-measure-sides {
     grid-template-columns: 1fr;
   }
 }
