@@ -118,7 +118,7 @@
           <q-tooltip>Appliquer les filtres et lancer la recherche</q-tooltip>
         </q-btn>
       </div>
-      <div :class="searchButtonWrapClass">
+      <div v-if="canExportExcel" :class="searchButtonWrapClass">
         <q-btn
           color="teal"
           outline
@@ -701,6 +701,7 @@ const canViewOrdreService = computed(() => !authStore.hasRole(['installateur', '
 const isTechRole = computed(() => authStore.hasRole(['installateur', 'verificateur']))
 const isRtsRole = computed(() => authStore.hasRole(['rts', 'sous_rts']))
 const isAdminRole = computed(() => authStore.hasRole('admin'))
+const canExportExcel = computed(() => authStore.hasRole(['admin', 'dv', 'rts', 'sous_rts']))
 const canVoirSignaleesReaffectation = computed(() => authStore.hasRole(['admin', 'dv']))
 const isVerifierTreatedView = computed(() => props.viewMode === 'treated_verificateur')
 const pageTitle = computed(() => (isVerifierTreatedView.value ? 'Demandes traitées' : 'Demandes'))
