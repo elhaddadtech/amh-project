@@ -19,6 +19,16 @@ class DemandeTypeController extends Controller
         return DemandeTypeResource::collection($types);
     }
 
+    /**
+     * Types de demande actifs, exposés publiquement (page de connexion).
+     */
+    public function publicList(Request $request): AnonymousResourceCollection
+    {
+        $types = DemandeType::query()->where('actif', true)->orderBy('id')->get();
+
+        return DemandeTypeResource::collection($types);
+    }
+
     public function update(Request $request, DemandeType $demandeType): DemandeTypeResource
     {
         $this->authorize('update', $demandeType);

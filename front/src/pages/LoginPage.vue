@@ -102,10 +102,11 @@
 </template>
 
 <script setup>
-import { ref, reactive } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { CENTRE_ASSET_KEYS, centreAssetUrl } from '../utils/centreAssets'
+import http from '../api/http'
 import pkg from '../../package.json'
 
 const router = useRouter()
@@ -128,11 +129,53 @@ const notification = reactive({
   message: ''
 })
 
-const features = [
-  { icon: 'assignment_turned_in', title: 'Gestion des demandes', desc: 'Suivi clair du cycle installation, VAI et VP' },
+const demandeTypes = ref([])
+
+const demandeCycleLabel = computed(() => {
+  const list = demandeTypes.value
+  if (!list.length) return 'Suivi clair du cycle installation, VAI et VP'
+
+  const pieces = []
+  const installation = list.find((t) => t.code === 'installation')
+  const vai = list.find((t) => t.code === 'vai')
+  const vp = list.find((t) => t.code === 'vp')
+
+  if (installation && vai) {
+    pieces.push('Installation + Vérification après installation (VAI)')
+  } else if (installation || vai) {
+    const t = installation || vai
+    pieces.push(`${t.libelle || t.code} (${String(t.code).toUpperCase()})`)
+  }
+  if (vp) {
+    pieces.push('Vérification périodique (VP)')
+  }
+  for (const t of list) {
+    if (!['installation', 'vai', 'vp'].includes(t.code)) {
+      pieces.push(`${t.libelle || t.code} (${String(t.code).toUpperCase()})`)
+    }
+  }
+
+  return `Suivi clair du cycle ${pieces.join(' et ')}`
+})
+
+const features = computed(() => [
+  {
+    icon: 'assignment_turned_in',
+    title: 'Gestion des demandes',
+    desc: demandeCycleLabel.value,
+  },
   { icon: 'verified_user', title: 'Conformité sécurisée', desc: 'Validation RTC et traçabilité complète des actions' },
-  { icon: 'speed', title: 'Performance terrain', desc: 'Saisie rapide des contrôles et génération des documents' }
-]
+  { icon: 'speed', title: 'Performance terrain', desc: 'Saisie rapide des contrôles et génération des documents' },
+])
+
+onMounted(async () => {
+  try {
+    const { data } = await http.get('/public/demande-types')
+    demandeTypes.value = Array.isArray(data) ? data : data?.data ?? []
+  } catch (e) {
+    // En cas d'échec (offline, backend indisponible), on conserve la description statique par défaut.
+  }
+})
 
 const showNotification = (type, message) => {
   notification.show = true

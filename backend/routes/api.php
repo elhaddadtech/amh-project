@@ -40,6 +40,7 @@ Route::post('/login', [AuthController::class, 'login']);
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth:sanctum');
 Route::get('/user', [AuthController::class, 'user'])->middleware(['auth:sanctum', 'active.user', 'session.fresh', 'system.guard', 'super.scope']);
 Route::get('centre-assets/{assetKey}/file', [CentreAssetController::class, 'file']);
+Route::get('public/demande-types', [DemandeTypeController::class, 'publicList']);
 Route::get('photos-vehicule/{photoVehicule}/fichier', [PhotoVehiculeController::class, 'show']);
 
 Route::middleware(['auth:sanctum', 'active.user', 'session.fresh', 'system.guard', 'super.scope', 'signature.scope', 'presence'])->group(function () {
