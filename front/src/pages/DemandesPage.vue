@@ -807,10 +807,10 @@ function statusPillClass(value) {
 const statutOptions = [
   { label: 'En attente affectation', value: 'en_attente_affectation' },
   { label: 'En cours', value: 'en_cours' },
-  { label: 'Non Conforme', value: 'non_conforme' },
   { label: 'En attente validation RTC', value: 'en_attente_validation_rts' },
   { label: 'Validée', value: 'validee' },
-  { label: 'Annulée', value: 'annulee' },
+  { label: 'Non Conforme', value: 'non_conforme' },
+  { label: 'Rejetée par le client', value: 'refus_client' },
 ]
 
 const fullColumns = [
@@ -907,14 +907,17 @@ function buildListFilterParams() {
   const isTech = isTechRole.value
   const normalizedTab = normalizeDemandeTab(tab.value)
   const isNonConformeFilter = !isTech && statut.value === 'non_conforme'
+  const isRefusClientFilter = !isTech && statut.value === 'refus_client'
   const isRtsAttenteValidationTab = isRtsRole.value && normalizedTab === 'attente_validation'
   const isRtsValideesTab = isRtsRole.value && normalizedTab === 'validees'
   const apiTab = isNonConformeFilter ? 'non_conformes' : (
-    isRtsAttenteValidationTab || isRtsValideesTab ? 'toutes' : normalizedTab
+    isRefusClientFilter ? 'rejetees' : (
+      isRtsAttenteValidationTab || isRtsValideesTab ? 'toutes' : normalizedTab
+    )
   )
   const apiStatut = isTech
     ? null
-    : (isNonConformeFilter
+    : (isNonConformeFilter || isRefusClientFilter
         ? null
         : (isRtsAttenteValidationTab
             ? 'en_attente_validation_rts'
