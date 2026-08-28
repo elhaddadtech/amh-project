@@ -661,9 +661,8 @@
         </q-card-section>
         <q-card-section class="text-body2">
           Le TEST 1000 m (banc à rouleaux 50 km/h ±5 km/h) est <strong>non conforme</strong>.
-          La demande doit être <strong>renvoyée à l'Installateur</strong> pour retraitement des
-          valeurs L/W/K. Aucune photo de motif n'est nécessaire.
-          <div class="text-caption text-grey-7 q-mt-sm">
+          La demande sera <strong>renvoyée à l'Installateur</strong> pour retraitement de la demande.
+          <div class="text-caption text-grey-7 q-mt-sm hidden">
             Les valeurs actuelles seront conservées dans l'historique, et les nouvelles valeurs
             saisies par l'Installateur deviendront les valeurs de référence.
           </div>
