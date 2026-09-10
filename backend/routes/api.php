@@ -191,10 +191,12 @@ Route::middleware(['auth:sanctum', 'active.user', 'session.fresh', 'system.guard
         Route::post('ip-whitelist/bulk-store', [IpWhitelistController::class, 'storeMany']);
         Route::put('ip-whitelist/{ipWhitelistEntry}', [IpWhitelistController::class, 'update']);
         Route::delete('ip-whitelist/{ipWhitelistEntry}', [IpWhitelistController::class, 'destroy']);
+    });
 
-        Route::get('monitoring/users', [\App\Http\Controllers\Api\UserMonitoringController::class, 'index']);
-        Route::get('monitoring/detected-ip', [\App\Http\Controllers\Api\UserMonitoringController::class, 'detectedIp']);
-        Route::post('monitoring/force-disconnect/{userId}', [\App\Http\Controllers\Api\UserMonitoringController::class, 'forceDisconnect']);
+    Route::prefix('monitoring')->group(function () {
+        Route::get('users', [\App\Http\Controllers\Api\UserMonitoringController::class, 'index']);
+        Route::get('detected-ip', [\App\Http\Controllers\Api\UserMonitoringController::class, 'detectedIp']);
+        Route::post('force-disconnect/{userId}', [\App\Http\Controllers\Api\UserMonitoringController::class, 'forceDisconnect']);
     });
 
     Route::prefix('admin')->group(function () {

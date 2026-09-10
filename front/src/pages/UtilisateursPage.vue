@@ -1,79 +1,110 @@
 <template>
-  <div class="row items-center q-mb-md q-col-gutter-sm">
-    <div class="text-h5 col-12 col-sm">Utilisateurs</div>
-    <div class="col-12 col-sm-auto">
-      <q-select
-        v-model="statusFilter"
-        :options="statusFilterOptions"
-        option-value="value"
-        option-label="label"
-        emit-value
-        map-options
-        outlined
-        dense
-        label="Statut du compte"
-        style="min-width: 200px"
-        @update:model-value="load"
-      />
-    </div>
-    <div class="col-auto">
-      <q-btn color="primary" icon="add" label="Nouvel utilisateur" @click="openModal(null)">
-        <q-tooltip>Créer un compte utilisateur</q-tooltip>
-      </q-btn>
-    </div>
-  </div>
-  <q-table flat bordered :rows="rows" :columns="cols" row-key="id" :loading="loading">
-    <template #body-cell-role="p">
-      <q-td :props="p">{{ roleLabelFr(p.row.role) }}</q-td>
-    </template>
-    <template #body-cell-actions="p">
-      <q-td :props="p">
-        <q-btn dense flat icon="edit" @click="openModal(p.row)">
-          <q-tooltip>Modifier le profil et la signature</q-tooltip>
-        </q-btn>
-        <q-btn dense flat icon="vpn_key" @click="openPwd(p.row)">
-          <q-tooltip>Définir un nouveau mot de passe</q-tooltip>
-        </q-btn>
-        <q-btn dense flat icon="delete" color="negative" @click="confirmRemoveUser(p.row)">
-          <q-tooltip>Supprimer cet utilisateur</q-tooltip>
-        </q-btn>
-      </q-td>
-    </template>
-  </q-table>
+  <q-tabs v-model="activeTab" class="text-primary q-mb-md" active-color="primary" indicator-color="primary" align="left" narrow-indicator>
+    <q-tab name="gestion" no-caps>
+      <template #default>
+        <div class="row items-center q-gutter-xs">
+          <q-icon name="manage_accounts" size="20px" />
+          <span class="text-weight-medium">Gestion utilisateurs</span>
+        </div>
+      </template>
+    </q-tab>
+    <q-tab name="monitoring" no-caps>
+      <template #default>
+        <div class="row items-center q-gutter-xs">
+          <q-icon name="cell_tower" size="20px" />
+          <span class="text-weight-medium">Suivi en ligne</span>
+          <q-badge v-if="onlineCount > 0" color="positive" rounded class="q-ml-xs" style="padding: 2px 5px;">
+            {{ onlineCount }}
+          </q-badge>
+        </div>
+      </template>
+    </q-tab>
+  </q-tabs>
 
-  <ModalForm v-model="modal" :title="editId ? 'Modifier utilisateur' : 'Nouvel utilisateur'" @submit="save" :loading="saving">
-    <q-input v-model="form.nom" outlined dense label="Nom" class="q-mb-sm" />
-    <q-input v-model="form.email" outlined dense label="Email" class="q-mb-sm" />
-    <q-select
-      v-model="form.role"
-      :options="roleOptions"
-      option-value="value"
-      option-label="label"
-      emit-value
-      map-options
-      outlined
-      dense
-      label="Rôle"
-      class="q-mb-sm"
-    />
-    <q-toggle v-model="form.active" label="Actif" class="q-mb-sm" />
-    <q-input v-if="!editId" v-model="form.password" type="password" outlined dense label="Mot de passe" class="q-mb-sm" />
-    <div class="q-mt-md">
-      <div class="text-subtitle2 q-mb-xs">Signature</div>
-      <div class="text-caption text-grey q-mb-sm">Signez dans le cadre ci-dessous (optionnel pour la création)</div>
-      <SignaturePad
-        :key="signaturePadKey"
-        v-model="form.signature_data"
-        :initial-data-url="signatureInitialUrl"
-        :width="signatureCanvasW"
-      />
-    </div>
-  </ModalForm>
+  <q-tab-panels v-model="activeTab" animated>
+    <!-- Tab Gestion -->
+    <q-tab-panel name="gestion" class="q-pa-none">
+      <div class="row items-center q-mb-md q-col-gutter-sm">
+        <div class="col-12 col-sm-auto">
+          <q-select
+            v-model="statusFilter"
+            :options="statusFilterOptions"
+            option-value="value"
+            option-label="label"
+            emit-value
+            map-options
+            outlined
+            dense
+            label="Statut du compte"
+            style="min-width: 200px"
+            @update:model-value="load"
+          />
+        </div>
+        <div class="col-auto">
+          <q-btn color="primary" icon="add" label="Nouvel utilisateur" @click="openModal(null)">
+            <q-tooltip>Créer un compte utilisateur</q-tooltip>
+          </q-btn>
+        </div>
+      </div>
+      <q-table flat bordered :rows="rows" :columns="cols" row-key="id" :loading="loading">
+        <template #body-cell-role="p">
+          <q-td :props="p">{{ roleLabelFr(p.row.role) }}</q-td>
+        </template>
+        <template #body-cell-actions="p">
+          <q-td :props="p">
+            <q-btn dense flat icon="edit" @click="openModal(p.row)">
+              <q-tooltip>Modifier le profil et la signature</q-tooltip>
+            </q-btn>
+            <q-btn dense flat icon="vpn_key" @click="openPwd(p.row)">
+              <q-tooltip>Définir un nouveau mot de passe</q-tooltip>
+            </q-btn>
+            <q-btn dense flat icon="delete" color="negative" @click="confirmRemoveUser(p.row)">
+              <q-tooltip>Supprimer cet utilisateur</q-tooltip>
+            </q-btn>
+          </q-td>
+        </template>
+      </q-table>
 
-  <ModalForm v-model="pwdModal" title="Réinitialiser mot de passe" submit-label="OK" @submit="savePwd" :loading="pwdLoading">
-    <q-input v-model="pwdForm.password" type="password" outlined dense label="Nouveau mot de passe" class="q-mb-sm" />
-    <q-input v-model="pwdForm.password_confirmation" type="password" outlined dense label="Confirmation" />
-  </ModalForm>
+      <ModalForm v-model="modal" :title="editId ? 'Modifier utilisateur' : 'Nouvel utilisateur'" @submit="save" :loading="saving">
+        <q-input v-model="form.nom" outlined dense label="Nom" class="q-mb-sm" />
+        <q-input v-model="form.email" outlined dense label="Email" class="q-mb-sm" />
+        <q-select
+          v-model="form.role"
+          :options="roleOptions"
+          option-value="value"
+          option-label="label"
+          emit-value
+          map-options
+          outlined
+          dense
+          label="Rôle"
+          class="q-mb-sm"
+        />
+        <q-toggle v-model="form.active" label="Actif" class="q-mb-sm" />
+        <q-input v-if="!editId" v-model="form.password" type="password" outlined dense label="Mot de passe" class="q-mb-sm" />
+        <div class="q-mt-md">
+          <div class="text-subtitle2 q-mb-xs">Signature</div>
+          <div class="text-caption text-grey q-mb-sm">Signez dans le cadre ci-dessous (optionnel pour la création)</div>
+          <SignaturePad
+            :key="signaturePadKey"
+            v-model="form.signature_data"
+            :initial-data-url="signatureInitialUrl"
+            :width="signatureCanvasW"
+          />
+        </div>
+      </ModalForm>
+
+      <ModalForm v-model="pwdModal" title="Réinitialiser mot de passe" submit-label="OK" @submit="savePwd" :loading="pwdLoading">
+        <q-input v-model="pwdForm.password" type="password" outlined dense label="Nouveau mot de passe" class="q-mb-sm" />
+        <q-input v-model="pwdForm.password_confirmation" type="password" outlined dense label="Confirmation" />
+      </ModalForm>
+    </q-tab-panel>
+
+    <!-- Tab Monitoring -->
+    <q-tab-panel name="monitoring" class="q-pa-none">
+      <IpWhitelistPage />
+    </q-tab-panel>
+  </q-tab-panels>
 </template>
 
 <script setup>
@@ -86,6 +117,7 @@ import { useDataRefreshListener } from '../composables/useDataRefreshListener'
 import { roleLabelFr } from '../utils/demandeListDisplay'
 import { filterVisibleUsers } from '../utils/hiddenUsers'
 import LazyModalLoader from '../components/ui/LazyModalLoader.vue'
+import IpWhitelistPage from './IpWhitelistPage.vue'
 
 const ModalForm = defineAsyncComponent({
   loader: () => import('../components/ui/ModalForm.vue'),
@@ -98,7 +130,8 @@ const notify = useNotificationStore()
 const $q = useQuasar()
 const rows = ref([])
 const loading = ref(false)
-/** all | 1 actifs | 0 inactifs — aligné sur param API `active` */
+const activeTab = ref('gestion')
+const onlineCount = ref(0)
 const statusFilter = ref('all')
 const statusFilterOptions = [
   { label: 'Tous', value: 'all' },
@@ -221,7 +254,6 @@ async function save() {
         }
         await http.post(`/utilisateurs/${editId.value}`, fd, { headers: { 'Content-Type': 'multipart/form-data' } })
       } else {
-        // Ne pas renvoyer un ancien signature_data invalide ou inchangé.
         delete payload.signature_data
         await http.put(`/utilisateurs/${editId.value}`, payload)
       }
@@ -257,7 +289,7 @@ function dataUrlToFile(dataUrl, fileName = 'signature.png') {
   if (!dataUrl || !dataUrl.startsWith('data:')) return null
   const commaIdx = dataUrl.indexOf(',')
   if (commaIdx === -1) return null
-  const meta = dataUrl.slice(5, commaIdx) // ex: image/png;base64
+  const meta = dataUrl.slice(5, commaIdx)
   const b64 = dataUrl.slice(commaIdx + 1)
   const mime = meta.split(';')[0] || 'image/png'
   try {
@@ -281,7 +313,6 @@ function isValidDataImage(value) {
   const b64 = s.slice(commaIdx + 1).replace(/\s+/g, '')
   if (!b64) return false
   try {
-    // Vérification minimale: décodage base64 possible
     atob(b64)
     return true
   } catch {
@@ -323,6 +354,18 @@ function confirmRemoveUser(row) {
   })
 }
 
-onMounted(load)
+onMounted(() => {
+  load()
+  fetchOnlineCount()
+})
 useDataRefreshListener(load)
+
+async function fetchOnlineCount() {
+  try {
+    const { data } = await http.get('/monitoring/users')
+    onlineCount.value = data?.stats?.online_count || 0
+  } catch {
+    // silently fail
+  }
+}
 </script>

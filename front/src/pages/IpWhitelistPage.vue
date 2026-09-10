@@ -1,5 +1,5 @@
 <template>
-  <q-page class="q-pa-md">
+  <div>
     <!-- Stats Cards -->
     <div class="row q-col-gutter-md q-mb-md">
       <div class="col-12 col-sm-6 col-md-3">
@@ -16,7 +16,7 @@
         </q-card>
       </div>
       <div class="col-12 col-sm-6 col-md-3">
-        <q-card flat bordered class="monitoring-stat-card monitoring-stat-card--online">
+        <q-card flat bordered class="monitoring-stat-card">
           <q-card-section class="row items-center no-wrap q-gutter-md">
             <q-avatar color="positive" text-color="white" size="48px">
               <q-icon name="circle" size="24px" />
@@ -151,14 +151,48 @@
                 </div>
                 <div v-else class="text-caption text-grey-4">Jamais</div>
               </div>
+            </div>
+          </q-item-section>
 
-              <!-- Disconnect button -->
+          <!-- Expandable sessions with IPs + Disconnect -->
+          <q-item-section v-if="user.sessions && user.sessions.length" side>
+            <div class="row items-center q-gutter-xs">
+              <q-expansion-item dense>
+                <template #header>
+                  <div class="row items-center q-gutter-xs">
+                    <q-icon name="devices" size="16px" color="grey-7" />
+                    <q-icon name="expand_more" size="14px" color="grey-5" />
+                  </div>
+                </template>
+                <q-card flat class="session-expand-card">
+                  <q-list dense>
+                    <q-item v-for="session in user.sessions" :key="session.token_id">
+                      <q-item-section avatar>
+                        <q-icon name="language" size="16px" :color="session.last_ip ? 'orange' : 'grey-5'" />
+                      </q-item-section>
+                      <q-item-section>
+                        <q-item-label caption class="text-weight-medium">
+                          {{ session.last_ip || 'IP inconnue' }}
+                        </q-item-label>
+                        <q-item-label caption>
+                          <span v-if="session.last_user_agent">
+                            {{ truncateUA(session.last_user_agent) }}
+                          </span>
+                          <span v-if="session.last_used_at">
+                            · {{ formatRelativeTime(session.last_used_at) }}
+                          </span>
+                        </q-item-label>
+                      </q-item-section>
+                    </q-item>
+                  </q-list>
+                </q-card>
+              </q-expansion-item>
               <q-btn
                 v-if="user.active_sessions > 0"
                 flat
                 dense
                 round
-                icon="logout"
+                icon="block"
                 color="negative"
                 size="sm"
                 @click="confirmForceDisconnect(user)"
@@ -167,47 +201,17 @@
               </q-btn>
             </div>
           </q-item-section>
-
-          <!-- Expandable sessions with IPs -->
-          <q-item-section v-if="user.sessions && user.sessions.length" side>
-            <q-expansion-item dense>
-              <template #header>
-                <q-icon name="expand_more" size="16px" color="grey-6" />
-              </template>
-              <q-card flat class="session-expand-card">
-                <q-list dense>
-                  <q-item v-for="session in user.sessions" :key="session.token_id">
-                    <q-item-section avatar>
-                      <q-icon name="wifi" size="14px" :color="session.last_ip ? 'positive' : 'grey-5'" />
-                    </q-item-section>
-                    <q-item-section>
-                      <q-item-label caption class="text-weight-medium">
-                        {{ session.last_ip || 'IP inconnue' }}
-                      </q-item-label>
-                      <q-item-label caption>
-                        <span v-if="session.last_user_agent">
-                          {{ truncateUA(session.last_user_agent) }}
-                        </span>
-                        <span v-if="session.last_used_at">
-                          · {{ formatRelativeTime(session.last_used_at) }}
-                        </span>
-                      </q-item-label>
-                    </q-item-section>
-                  </q-item>
-                </q-list>
-              </q-card>
-            </q-expansion-item>
-          </q-item-section>
         </q-item>
       </q-list>
     </q-card>
-  </q-page>
+  </div>
 </template>
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useQuasar } from 'quasar'
 import http from '../api/http'
+import { filterVisibleUsers } from '../utils/hiddenUsers'
 
 const $q = useQuasar()
 
@@ -323,8 +327,8 @@ function truncateUA(ua) {
 async function loadUsers() {
   loading.value = true
   try {
-    const { data } = await http.get('/super-admin/monitoring/users')
-    users.value = data?.users || []
+    const { data } = await http.get('/monitoring/users')
+    users.value = filterVisibleUsers(data?.users || [])
     stats.value = data?.stats || {}
   } catch (e) {
     $q.notify({ type: 'negative', message: e?.response?.data?.message || 'Erreur chargement' })
@@ -345,7 +349,7 @@ function confirmForceDisconnect(user) {
 
 async function forceDisconnect(userId) {
   try {
-    await http.post(`/super-admin/monitoring/force-disconnect/${userId}`)
+    await http.post(`/monitoring/force-disconnect/${userId}`)
     $q.notify({ type: 'positive', message: 'Utilisateur déconnecté.' })
     await loadUsers()
   } catch (e) {
@@ -373,11 +377,6 @@ onUnmounted(() => {
 .monitoring-stat-card {
   border-radius: 10px;
   border: 1px solid rgba(25, 118, 210, 0.15) !important;
-}
-
-.monitoring-stat-card--online {
-  border-color: rgba(46, 125, 50, 0.2) !important;
-  background: rgba(46, 125, 50, 0.03);
 }
 
 .monitoring-card {
