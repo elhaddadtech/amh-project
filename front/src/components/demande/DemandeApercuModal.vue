@@ -194,47 +194,35 @@
               </q-item>
             </q-list>
 
-            <q-banner
-              v-if="showDemandeCorrectionsBanner"
-              rounded
-              class="demande-apercu-banner demande-apercu-banner--warning q-mb-md"
+            <q-card
+              v-if="showDemandeCorrectionsBanner || showDemandeCorrectionsOptional"
+              flat
+              bordered
+              class="demande-apercu-modify-card q-mb-md"
             >
-              <template #avatar>
-                <q-icon name="warning_amber" color="warning" size="md" />
-              </template>
-              <div class="text-weight-medium demande-apercu-warning-title q-mb-xs">
-                Informations à compléter ou à corriger
-              </div>
-              <ul class="q-pl-md q-my-xs demande-apercu-issue-list">
-                <li v-for="iss in demandeDataIssues" :key="iss.id">{{ iss.label }}</li>
-              </ul>
-              <template #action>
+              <q-card-section class="row items-center no-wrap q-gutter-md">
+                <q-avatar color="primary" text-color="white" size="40px">
+                  <q-icon name="edit" size="20px" />
+                </q-avatar>
+                <div class="col">
+                  <div class="text-subtitle2 text-weight-bold">
+                    Modifier ou corriger la demande
+                  </div>
+                  <div class="text-body2" style="opacity: 0.7">
+                    Vous pouvez modifier les informations de cette demande à tout moment.
+                  </div>
+                </div>
                 <q-btn
-                  outline
+                  unelevated
                   color="primary"
-                  label="Corriger"
+                  icon="edit"
+                  label="Modifier la demande"
                   no-caps
-                  dense
-                  class="demande-apercu-action-btn"
+                  class="demande-apercu-modify-btn"
                   @click="correctionsOpen = true"
                 />
-              </template>
-            </q-banner>
-
-            <div v-else-if="showDemandeCorrectionsOptional" class="q-mb-md">
-              <q-btn
-                outline
-                color="primary"
-                icon="edit"
-                :label="adminCorrectionsButtonLabel"
-                no-caps
-                dense
-                class="demande-apercu-action-btn"
-                @click="correctionsOpen = true"
-              >
-                <q-tooltip>{{ adminCorrectionsButtonTooltip }}</q-tooltip>
-              </q-btn>
-            </div>
+              </q-card-section>
+            </q-card>
           </template>
 
           <q-separator class="q-my-md" />
@@ -1946,6 +1934,18 @@ async function submitManagerUnassign() {
 
 .demande-traitement-card {
   background: var(--bg-secondary);
+}
+
+.demande-apercu-modify-card {
+  border: 1px solid rgba(25, 118, 210, 0.3) !important;
+  background: rgba(25, 118, 210, 0.05);
+  border-radius: 10px;
+}
+
+.demande-apercu-modify-btn {
+  border-radius: 8px;
+  font-weight: 500;
+  white-space: nowrap;
 }
 
 </style>
