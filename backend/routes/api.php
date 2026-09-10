@@ -92,6 +92,8 @@ Route::middleware(['auth:sanctum', 'active.user', 'session.fresh', 'system.guard
     Route::get('messages/unread-count', [MessageController::class, 'unreadCount']);
     Route::get('messages', [MessageController::class, 'index']);
     Route::post('messages', [MessageController::class, 'store']);
+    Route::get('notifications/type-changes', [DemandeController::class, 'typeChangeNotifications']);
+    Route::post('notifications/type-changes/{demande}/traitee', [DemandeController::class, 'markTypeChangeNotificationTreated']);
     Route::patch('messages/{message}/lu', [MessageController::class, 'markRead']);
 
     Route::get('conversations', [ConversationController::class, 'index']);
@@ -124,6 +126,7 @@ Route::middleware(['auth:sanctum', 'active.user', 'session.fresh', 'system.guard
     Route::post('demandes/{demande}/reaffecter', [DemandeController::class, 'reaffecter']);
     Route::post('demandes/{demande}/decliner-affectation', [DemandeController::class, 'declinerAffectationTechnicien']);
     Route::post('demandes/{demande}/annuler-affectation', [DemandeController::class, 'annulerAffectationManager']);
+    Route::patch('demandes/{demande}/change-type', [DemandeController::class, 'changeType']);
 
     Route::post('demandes/{demande}/documents', [PhotoDocumentController::class, 'store']);
     Route::get('photos-documents/{photoDocument}/fichier', [PhotoDocumentController::class, 'showFile']);

@@ -625,6 +625,7 @@
 
 <script setup>
 import { ref, watch, onMounted, onUnmounted, computed, defineAsyncComponent } from 'vue'
+import { useRoute } from 'vue-router'
 import { debounce, useQuasar } from 'quasar'
 import { storeToRefs } from 'pinia'
 import { useAuthStore } from '../stores/auth'
@@ -697,6 +698,7 @@ const props = defineProps({
 
 const authStore = useAuthStore()
 const $q = useQuasar()
+const route = useRoute()
 const canViewOrdreService = computed(() => !authStore.hasRole(['installateur', 'verificateur']))
 const isTechRole = computed(() => authStore.hasRole(['installateur', 'verificateur']))
 const isRtsRole = computed(() => authStore.hasRole(['rts', 'sous_rts']))
@@ -1272,6 +1274,22 @@ watch(traitementOpen, (open, wasOpen) => {
     refresh()
   }
 })
+
+/** Ouvre l'aperçu de la demande ciblée par ?demande_id=... (arrivée depuis une notification). */
+function openDemandeFromQueryParam() {
+  const raw = route.query.demande_id
+  if (raw == null || raw === '') return
+  const id = String(raw).trim()
+  if (!id) return
+  traitementDemandeId.value = id
+  traitementOpen.value = true
+}
+
+watch(
+  () => route.query.demande_id,
+  () => openDemandeFromQueryParam(),
+  { immediate: true },
+)
 
 watch(rtsAuditOpen, (open, wasOpen) => {
   if (wasOpen && !open) {

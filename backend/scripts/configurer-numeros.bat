@@ -5,7 +5,7 @@ title AMH - Configuration numerotation documents
 REM Script generique : transmet les arguments a la commande Artisan.
 REM
 REM Exemples :
-REM   configurer-numeros.bat --liste --annee=2026
+REM   unni
 REM   configurer-numeros.bat --interactif --annee=2026
 REM   configurer-numeros.bat --annee=2026 --ordre-service=901 --rapport-verification=691
 REM

@@ -58,6 +58,16 @@ function mergePrestationCodes(base, extra) {
 /** Codes prestation normalisés (minuscules), alignés sur l’API / wizard. */
 export function getRowPrestationCodes(row) {
   if (!row) return []
+  const meta = row?.wizard_metadata
+
+  // Source de vérité : prestation_codes enregistrés dans wizard_metadata (mis à jour
+  // à chaque changement de type côté admin). Ne surtout pas re-fusionner les types
+  // d'interventions : les anciennes interventions restent conservées pour traçabilité
+  // après un changement de type et fausseraient le libellé (ex. "Installation + VAI").
+  if (meta && Array.isArray(meta.prestation_codes) && meta.prestation_codes.length > 0) {
+    return mergePrestationCodes([], meta.prestation_codes)
+  }
+
   const c = row.prestation_codes
   let codes = []
   if (Array.isArray(c) && c.length) {

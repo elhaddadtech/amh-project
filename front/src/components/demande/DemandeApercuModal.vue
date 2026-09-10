@@ -178,6 +178,19 @@
                   <q-item-label caption>Type de demande</q-item-label>
                   <q-item-label>{{ demandePrestationLabel }}</q-item-label>
                 </q-item-section>
+                <q-item-section v-if="authStore.hasRole('admin')" side>
+                  <q-btn
+                    flat
+                    dense
+                    round
+                    size="sm"
+                    icon="edit"
+                    color="primary"
+                    @click="openChangeTypeDialog"
+                  >
+                    <q-tooltip>Changer le type de demande</q-tooltip>
+                  </q-btn>
+                </q-item-section>
               </q-item>
             </q-list>
 
@@ -894,6 +907,40 @@
     </q-card>
   </q-dialog>
 
+  <q-dialog v-model="changeTypeDialogOpen" persistent>
+    <q-card style="min-width: 360px; max-width: 480px">
+      <q-card-section class="row items-center q-pb-none">
+        <q-icon name="swap_horiz" size="24px" color="primary" class="q-mr-sm" />
+        <div class="text-h6">Changer le type de demande</div>
+      </q-card-section>
+      <q-card-section class="q-pt-sm">
+        <div class="text-body2 text-grey-8 q-mb-md">
+          Type actuel : <strong>{{ demandePrestationLabel }}</strong>
+        </div>
+        <div class="text-body2 text-grey-8 q-mb-md">
+          Sélectionnez le nouveau type :
+        </div>
+        <q-option-group
+          v-model="changeTypeSelected"
+          :options="changeTypeOptions"
+          type="radio"
+          color="primary"
+          class="q-mb-sm"
+        />
+      </q-card-section>
+      <q-card-actions align="right">
+        <q-btn flat label="Annuler" @click="changeTypeDialogOpen = false" :disable="changeTypeSubmitting" />
+        <q-btn
+          color="primary"
+          label="Confirmer"
+          :loading="changeTypeSubmitting"
+          :disable="!changeTypeSelected || changeTypeSelected === currentTypeDemandeId"
+          @click="submitChangeType"
+        />
+      </q-card-actions>
+    </q-card>
+  </q-dialog>
+
   <q-dialog v-model="traitementModalOpen" persistent maximized transition-show="slide-up" transition-hide="slide-down">
     <q-card class="demande-traitement-card column no-wrap full-height">
       <q-toolbar class="bg-primary text-white no-print">
@@ -1051,6 +1098,9 @@ const managerUnassignMotif = ref('')
 const managerUnassignSubmitting = ref(false)
 const traitementModalOpen = ref(false)
 const autoRoutingEnabled = ref(false)
+const changeTypeDialogOpen = ref(false)
+const changeTypeSelected = ref(null)
+const changeTypeSubmitting = ref(false)
 
 const canViewOrdreService = computed(() => !authStore.hasRole(['installateur', 'verificateur']))
 const canUploadCertProvKeyPhoto = computed(() => authStore.hasRole(['admin', 'dv']))
@@ -1058,6 +1108,66 @@ const isInstallateur = computed(() => authStore.hasRole('installateur'))
 const isVerificateur = computed(() => authStore.hasRole('verificateur'))
 
 const demandePrestationLabel = computed(() => formatDemandePrestationLabel(detail.value))
+
+const currentTypeDemandeId = computed(() => detail.value?.demande_type?.id ?? null)
+
+const demandeTypesAvailable = ref([])
+const changeTypeOptions = computed(() => {
+  const currentCode = String(detail.value?.demande_type?.code ?? '').toLowerCase()
+  const isValidee = detail.value?.statut === 'validee'
+  return demandeTypesAvailable.value
+    .filter((t) => t.actif)
+    .map((t) => {
+      const tCode = String(t.code ?? '').toLowerCase()
+      const disabled = currentCode === 'vp' && tCode === 'installation' && isValidee
+      return {
+        label: disabled ? `${t.libelle || t.code} (demande déjà validée)` : t.libelle || t.code,
+        value: t.id,
+        disable: disabled,
+      }
+    })
+})
+
+async function loadDemandeTypesForChange() {
+  try {
+    const { data } = await http.get('/admin/demande-types')
+    demandeTypesAvailable.value = Array.isArray(data) ? data : data?.data ?? []
+  } catch {
+    // Fallback: essayer la route publique
+    try {
+      const { data } = await http.get('/public/demande-types')
+      demandeTypesAvailable.value = Array.isArray(data) ? data : data?.data ?? []
+    } catch {
+      // silence
+    }
+  }
+}
+
+async function openChangeTypeDialog() {
+  await loadDemandeTypesForChange()
+  changeTypeSelected.value = currentTypeDemandeId.value
+  changeTypeDialogOpen.value = true
+}
+
+async function submitChangeType() {
+  if (!changeTypeSelected.value || !detail.value?.id) return
+  if (changeTypeSelected.value === currentTypeDemandeId.value) return
+
+  changeTypeSubmitting.value = true
+  try {
+    await http.patch(`/demandes/${detail.value.id}/change-type`, {
+      type_demande_id: changeTypeSelected.value,
+    })
+    notify.success('Type de demande modifié avec succès.')
+    changeTypeDialogOpen.value = false
+    await loadDetail()
+    emit('updated')
+  } catch (e) {
+    notify.error(e?.response?.data?.message || 'Erreur lors du changement de type.')
+  } finally {
+    changeTypeSubmitting.value = false
+  }
+}
 
 /** V max choisie à la création (étape chronotachygraphe) — une seule ligne de test activité côté installateur */
 const installationActiviteVitesseKmh = computed(() => {

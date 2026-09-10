@@ -21,9 +21,9 @@ class DatabaseSeeder extends Seeder
 
         foreach (
             [
-                ['code' => 'installation', 'libelle' => 'Installation'],
-                ['code' => 'vai', 'libelle' => 'Vérification après installation'],
-                ['code' => 'vp', 'libelle' => 'Vérification périodique'],
+                ['code' => 'installation', 'libelle' => 'Installation + VAI', 'actif' => true],
+                ['code' => 'vai', 'libelle' => 'Vérification après installation', 'actif' => false],
+                ['code' => 'vp', 'libelle' => 'Vérification périodique', 'actif' => true],
             ] as $row
         ) {
             DemandeType::query()->updateOrCreate(
@@ -32,7 +32,7 @@ class DatabaseSeeder extends Seeder
                     'libelle' => $row['libelle'],
                     'description' => null,
                     'workflow_definition' => null,
-                    'actif' => true,
+                    'actif' => $row['actif'],
                 ],
             );
         }

@@ -7142,6 +7142,243 @@ class DemandeController extends Controller
     }
 
     /**
+     * Changement de type de demande (admin uniquement).
+     *
+     * Met à jour type_demande_id + wizard_metadata.prestation_codes.
+     * Conserve les interventions existantes (traçabilité) et crée celles manquantes.
+     * Régénère les numéros de documents (CERT, RV, fiche) selon le nouveau type.
+     * Ne modifie aucune donnée déjà saisie (interventions, photos, mesures, etc.).
+     */
+    public function changeType(Request $request, Demande $demande): DemandeResource|\Illuminate\Http\JsonResponse
+    {
+        /** @var User|null $actor */
+        $actor = $request->user();
+        if (! $actor || ! $actor->hasRole('admin')) {
+            return response()->json(['message' => 'Accès réservé aux administrateurs.'], 403);
+        }
+
+        $data = $request->validate([
+            'type_demande_id' => ['required', 'exists:demande_types,id'],
+        ]);
+
+        $newType = DemandeType::query()->findOrFail($data['type_demande_id']);
+        $oldType = $demande->demandeType;
+
+        if ($oldType && $newType->id === $oldType->id) {
+            return response()->json(['message' => 'Le nouveau type est identique à l\'actuel.'], 422);
+        }
+
+        $oldCode = strtolower(trim((string) ($oldType?->code ?? '')));
+        $newCode = strtolower(trim((string) $newType->code));
+
+        // Règle de changement de type :
+        // - Installation+VAI → VP : toujours accepté, quel que soit la situation de la demande.
+        // - VP → Installation+VAI : uniquement si la demande n'a pas encore été validée, afin de
+        //   forcer l'application du workflow de traitement du type Installation+VAI.
+        if ($oldCode === 'vp' && $newCode === 'installation' && $demande->statut === 'validee') {
+            return response()->json([
+                'message' => 'Impossible de passer une demande VP validée en Installation + VAI : le changement n\'est autorisé qu\'avant la validation de la demande.',
+            ], 422);
+        }
+
+        // Règle « même jour » : le type ne peut être changé que le jour de création de la demande,
+        // sauf si aucune demande n'a encore été validée (séquences de numéros non figées).
+        $createdSameDay = (bool) ($demande->date_demande?->isSameDay(now())
+            ?? $demande->created_at?->isSameDay(now()));
+        $hasAnyValidee = Demande::query()->where('statut', 'validee')->exists();
+
+        if (! $createdSameDay && $hasAnyValidee) {
+            return response()->json([
+                'message' => 'Le type d\'une demande ne peut être changé que le jour de sa création (même jour), sauf si aucune demande n\'a encore été validée.',
+            ], 422);
+        }
+
+        // Codes prestation correspondant au nouveau type
+        $newCodes = match ($newType->code) {
+            'installation' => ['installation', 'vai'],
+            'vp' => ['vp'],
+            default => [$newType->code],
+        };
+
+        // Notification admin/ADV : un type changé sur une demande déjà validée régénère les numéros
+        // (certificat / fiche), le client doit être contacté pour récupérer le nouveau certificat.
+        $wasAlreadyValidee = (string) $demande->statut === 'validee';
+
+        DB::transaction(function () use ($demande, $newType, $newCodes, $actor, $wasAlreadyValidee): void {
+            $oldTypeCode = $demande->demandeType?->code ?? '—';
+            $oldNumeroCertificat = $demande->numero_certificat;
+            $oldNumeroFiche = $demande->numero_fiche_intervention;
+
+            // 1) Mettre à jour type_demande_id
+            $demande->type_demande_id = $newType->id;
+
+            // 2) Mettre à jour wizard_metadata.prestation_codes
+            $meta = is_array($demande->wizard_metadata) ? $demande->wizard_metadata : [];
+            $meta['prestation_codes'] = $newCodes;
+            // prestation_choice pour compatibilité frontend
+            $meta['prestation_choice'] = count($newCodes) === 2 ? 'installation_vai' : ($newCodes[0] ?? 'vp');
+            // procédure appliquée cohérente avec le nouveau type (ordre de service, signaux frontend)
+            $meta['conditions_contractuelles'] = array_merge(
+                is_array($meta['conditions_contractuelles'] ?? null) ? $meta['conditions_contractuelles'] : [],
+                ['procedure_appliquee' => $newType->code === 'installation' ? 'Inst+VAI' : 'VP'],
+            );
+            $demande->wizard_metadata = $meta;
+
+            // 3) Effacer les numéros propres au type précédent pour régénération selon le nouveau type.
+            //    numero_rapport_verification est conservé : la séquence rapport vérification (EN-VER-01)
+            //    est partagée entre Installation+VAI et VP, sa régénération brûlerait un numéro inutilement.
+            $demande->numero_certificat = null;
+            $demande->numero_fiche_intervention = null;
+            $demande->save();
+
+            // 4) Régénérer les numéros de documents selon le nouveau type
+            $demande->ensureNumerosDocumentsALaCreation();
+
+            // 5) Notification admin/ADV : demande déjà validée dont le type (et donc les numéros) a changé.
+            //    Le client doit être contacté pour récupérer le nouveau certificat (nouveau numéro).
+            if ($wasAlreadyValidee) {
+                $meta['type_change_notification'] = [
+                    'old_type_code' => $oldTypeCode,
+                    'new_type_code' => $newType->code,
+                    'old_numero_certificat' => $oldNumeroCertificat,
+                    'new_numero_certificat' => $demande->numero_certificat,
+                    'old_numero_fiche_intervention' => $oldNumeroFiche,
+                    'new_numero_fiche_intervention' => $demande->numero_fiche_intervention,
+                    'changed_at' => now()->toIso8601String(),
+                    'treated' => false,
+                ];
+                $demande->wizard_metadata = $meta;
+                $demande->save();
+            }
+
+            // 6) Créer les interventions manquantes pour le nouveau type (ne pas supprimer les existantes)
+            $this->ensureInterventionsForNewType($demande, $newCodes, $actor->id);
+
+            // 7) Traçabilité dans historique_demandes
+            $this->recordHistorique(
+                $demande,
+                $demande->statut,
+                $demande->statut,
+                $actor->id,
+                "Type de demande changé de « {$oldTypeCode} » vers « {$newType->code} » par administrateur. Documents régénérés."
+            );
+        });
+
+        $demande = $demande->fresh();
+        $demande->load(['demandeType', 'client', 'vehicule', 'chronotachygraphe', 'creator', 'assignedUser']);
+
+        return new DemandeResource($demande);
+    }
+
+    /**
+     * Notifications admin/ADV : demandes déjà validées dont le type a changé (numéros documents
+     * régénérés). Le client doit être recontacté pour récupérer le nouveau certificat (nouveau numéro).
+     */
+    public function typeChangeNotifications(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        if (empty($user) || ! $user->hasRole(['admin', 'dv'])) {
+            return response()->json(['message' => 'Accès réservé aux administrateurs / ADV.'], 403);
+        }
+
+        $demandes = Demande::query()
+            ->where('statut', 'validee')
+            ->where(function (Builder $q) {
+                $q->where('wizard_metadata->type_change_notification', '!=', null)
+                    ->where('wizard_metadata->type_change_notification->treated', false);
+            })
+            ->with(['client', 'demandeType'])
+            ->orderByDesc('updated_at')
+            ->get();
+
+        $items = $demandes->map(fn (Demande $d): array => [
+            'id' => $d->id,
+            'numero_demande' => $d->numero_demande,
+            'statut' => $d->statut,
+            'client' => $d->client ? [
+                'nom' => $d->client->nom,
+                'telephone' => $d->client->telephone,
+                'email' => $d->client->email,
+            ] : null,
+            'demande_type' => $d->demandeType ? [
+                'code' => $d->demandeType->code,
+                'libelle' => $d->demandeType->libelle,
+            ] : null,
+            'type_change_notification' => $d->wizard_metadata['type_change_notification'] ?? null,
+        ])->values();
+
+        return response()->json([
+            'data' => $items,
+            'count' => $items->count(),
+        ]);
+    }
+
+    /**
+     * Marque une notification de changement de type comme traitée (le client a été recontacté).
+     */
+    public function markTypeChangeNotificationTreated(Request $request, Demande $demande): JsonResponse
+    {
+        $user = $request->user();
+
+        if (empty($user) || ! $user->hasRole(['admin', 'dv'])) {
+            return response()->json(['message' => 'Accès réservé aux administrateurs / ADV.'], 403);
+        }
+
+        $meta = is_array($demande->wizard_metadata) ? $demande->wizard_metadata : [];
+        if (isset($meta['type_change_notification']) && is_array($meta['type_change_notification'])) {
+            $meta['type_change_notification']['treated'] = true;
+            $demande->wizard_metadata = $meta;
+            $demande->save();
+        }
+
+        return response()->json(['message' => 'Notification marquée comme traitée.']);
+    }
+
+    /**
+     * Crée les interventions manquantes pour les types de prestation donnés.
+     * Ne supprime jamais les interventions existantes (traçabilité).
+     */
+    private function ensureInterventionsForNewType(Demande $demande, array $codes, int $userId): void
+    {
+        $typesToEnsure = [];
+        if (in_array('installation', $codes, true)) {
+            $typesToEnsure[] = 'installation';
+        }
+        if (in_array('vai', $codes, true)) {
+            $typesToEnsure[] = 'vai';
+        }
+        if (in_array('vp', $codes, true)) {
+            $typesToEnsure[] = 'vp';
+        }
+        if ($typesToEnsure === []) {
+            $typesToEnsure = ['vp'];
+        }
+
+        $technicienId = $demande->assigned_to;
+
+        foreach ($typesToEnsure as $typeIntervention) {
+            $hasType = $demande->interventions()
+                ->where('type_intervention', $typeIntervention)
+                ->exists();
+            if ($hasType) {
+                continue;
+            }
+
+            for ($phase = 1; $phase <= 3; $phase++) {
+                Intervention::query()->create([
+                    'demande_id' => $demande->id,
+                    'phase' => $phase,
+                    'type_intervention' => $typeIntervention,
+                    'technicien_id' => $technicienId,
+                    'date_intervention' => now()->toDateString(),
+                    'created_by' => $userId,
+                ]);
+            }
+        }
+    }
+
+    /**
      * Vrai si au moins une intervention de la demande contient des saisies enregistrées
      * (contrôles, essais, questionnaire, photos ou champs terrain).
      */

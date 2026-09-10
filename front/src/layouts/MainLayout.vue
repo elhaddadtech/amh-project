@@ -25,6 +25,66 @@
             <q-badge v-if="mailboxUnread > 0" floating color="negative" :label="mailboxUnread > 99 ? '99+' : String(mailboxUnread)" />
             <q-tooltip>Messages et notifications</q-tooltip>
           </q-btn>
+          <q-btn
+            v-if="canSeeTypeChangeNotifications && typeChangeNotifCount > 0"
+            flat
+            round
+            dense
+            icon="campaign"
+            class="action-btn"
+          >
+            <q-badge floating color="warning" :label="typeChangeNotifCount > 99 ? '99+' : String(typeChangeNotifCount)" />
+            <q-tooltip>Nouveaux certificats à transmettre (changement de type)</q-tooltip>
+            <q-menu anchor="bottom right" self="top right" :offset="[0, 8]">
+              <q-list style="min-width: 340px; max-width: 440px" separator>
+                <q-item-label header class="notif-header">
+                  Nouveaux certificats — changements de type
+                </q-item-label>
+                <q-scroll-area style="max-height: 60vh">
+                  <q-item
+                    v-for="item in typeChangeNotifsStore.items"
+                    :key="item.id"
+                    class="notif-item"
+                    clickable
+                    v-ripple
+                    @click="openDemandeFromNotif(item)"
+                  >
+                    <q-item-section>
+                      <q-item-label>
+                        <span class="text-weight-medium">{{ item.client?.nom || 'Client inconnu' }}</span>
+                        <q-badge v-if="item.demande_type?.libelle" color="primary" outline class="q-ml-sm">
+                          {{ item.demande_type.libelle }}
+                        </q-badge>
+                      </q-item-label>
+                      <q-item-label caption>Demande {{ item.numero_demande }}</q-item-label>
+                      <q-item-label caption v-if="item.client?.telephone">Tél : {{ item.client.telephone }}</q-item-label>
+                      <q-item-label caption class="q-mt-xs notif-numbers" v-if="item.type_change_notification">
+                        Certificat : <strong>{{ notifCertificates(item.type_change_notification) }}</strong>
+                      </q-item-label>
+                    </q-item-section>
+                    <q-item-section side>
+                      <q-btn
+                        flat
+                        round
+                        dense
+                        color="negative"
+                        icon="done"
+                        size="sm"
+                        @click.stop="markTypeChangeNotifTreated(item.id)"
+                      >
+                        <q-tooltip>Client recontacté — marquer comme traité</q-tooltip>
+                      </q-btn>
+                    </q-item-section>
+                  </q-item>
+                  <q-item v-if="typeChangeNotifsStore.count === 0" class="notif-item">
+                    <q-item-section>
+                      <q-item-label caption class="text-center q-py-sm">Aucune notification</q-item-label>
+                    </q-item-section>
+                  </q-item>
+                </q-scroll-area>
+              </q-list>
+            </q-menu>
+          </q-btn>
           <q-btn flat round dense icon="refresh" class="action-btn" @click="manualRefresh">
             <q-tooltip>Actualiser les données</q-tooltip>
           </q-btn>
@@ -139,6 +199,7 @@ import { useAuthStore } from '../stores/auth'
 import { useClientStore } from '../stores/client'
 import { useMailboxStore } from '../stores/mailbox'
 import { useDataRefreshStore } from '../stores/dataRefresh'
+import { useTypeChangeNotificationsStore } from '../stores/typeChangeNotifications'
 import { runHttpInBackground } from '../api/http'
 import Breadcrumb from '../components/ui/Breadcrumb.vue'
 import { CENTRE_ASSET_KEYS, centreAssetUrl } from '../utils/centreAssets'
@@ -155,8 +216,10 @@ const authStore = useAuthStore()
 const clientStore = useClientStore()
 const mailboxStore = useMailboxStore()
 const dataRefreshStore = useDataRefreshStore()
+const typeChangeNotifsStore = useTypeChangeNotificationsStore()
 
 const mailboxUnread = computed(() => mailboxStore.unreadCount)
+const typeChangeNotifCount = computed(() => typeChangeNotifsStore.count)
 
 /** Compte tablette dédié signature@amh.ma : pas de menu latéral ni messagerie. */
 const isSignatureOnlyLayout = computed(() => authStore.hasRole(['signature_client']))
@@ -179,14 +242,24 @@ function refreshWizardClientPool() {
   runHttpInBackground(() => clientStore.ensureWizardPoolLoaded(true)).catch(() => {})
 }
 
+/** Notifications changements de type : visibles uniquement pour admin / ADV. */
+function refreshTypeChangeNotifications() {
+  runHttpInBackground(() => typeChangeNotifsStore.fetch()).catch(() => {})
+}
+
 function manualRefresh() {
   if (isSuperAdminOnlyUser.value) return
   dataRefreshStore.bump()
   if (!isSignatureOnlyLayout.value) {
     refreshWizardClientPool()
     runHttpInBackground(() => mailboxStore.fetchUnreadCount()).catch(() => {})
+    refreshTypeChangeNotifications()
   }
 }
+
+const canSeeTypeChangeNotifications = computed(
+  () => !isSignatureOnlyLayout.value && !isSuperAdminOnlyUser.value && authStore.hasRole(['admin', 'dv']),
+)
 
 onMounted(() => {
   if (isSuperAdminOnlyUser.value) {
@@ -205,11 +278,13 @@ onMounted(() => {
   if (!authStore.hasRole(['signature_client'])) {
     refreshWizardClientPool()
     runHttpInBackground(() => mailboxStore.fetchUnreadCount()).catch(() => {})
+    if (canSeeTypeChangeNotifications.value) refreshTypeChangeNotifications()
   }
   refreshTimerId = window.setInterval(() => {
     dataRefreshStore.bump()
     if (!authStore.hasRole(['signature_client'])) {
       runHttpInBackground(() => mailboxStore.fetchUnreadCount()).catch(() => {})
+      if (canSeeTypeChangeNotifications.value) refreshTypeChangeNotifications()
     }
   }, REFRESH_INTERVAL_MS)
 
@@ -339,6 +414,25 @@ function navActive(path) {
   if (path === '/tableau-de-bord') return route.path === '/tableau-de-bord'
   return route.path === path || route.path.startsWith(`${path}/`)
 }
+
+/** « 0005 /26 → 0155 /26 » (ancien certificat → nouveau). */
+function notifCertificates(notif) {
+  const oldNum = notif.old_numero_certificat
+  const newNum = notif.new_numero_certificat
+  if (newNum == null || String(newNum).trim() === '') return '—'
+  if (oldNum == null || String(oldNum).trim() === '') return String(newNum)
+  return `${String(oldNum)} → ${String(newNum)}`
+}
+
+async function markTypeChangeNotifTreated(id) {
+  await typeChangeNotifsStore.markTreated(id)
+}
+
+/** Ouvre la page demandes ciblée sur la demande (query ?demande_id=). */
+function openDemandeFromNotif(item) {
+  if (!item?.id) return
+  router.push({ path: '/demandes', query: { demande_id: String(item.id) } })
+}
 </script>
 
 <style>
@@ -429,6 +523,23 @@ body {
 
 .action-btn:hover {
   color: var(--text-primary) !important;
+}
+
+.notif-header {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary) !important;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.notif-item:hover {
+  background: var(--bg-hover);
+}
+
+.notif-numbers {
+  color: var(--text-primary) !important;
+  font-family: monospace;
 }
 
 .header-menu-btn {
