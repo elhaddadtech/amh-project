@@ -25,6 +25,8 @@ class RestrictSuperAdminScope
             'api/super-admin/license',
             'api/super-admin/license/generate-serial',
             'api/super-admin/detected-ip',
+            'api/super-admin/monitoring/users',
+            'api/super-admin/monitoring/detected-ip',
             'api/super-admin/app-settings/terrain',
             'api/super-admin/centre-configuration',
             'api/super-admin/centre-assets',
@@ -43,6 +45,7 @@ class RestrictSuperAdminScope
             || str_starts_with($path, 'api/super-admin/centre-assets/')
             || str_starts_with($path, 'api/super-admin/backup-runs/')
             || str_starts_with($path, 'api/super-admin/ip-whitelist/')
+            || str_starts_with($path, 'api/super-admin/monitoring/')
         ) {
             return $next($request);
         }

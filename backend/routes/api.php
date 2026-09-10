@@ -43,7 +43,7 @@ Route::get('centre-assets/{assetKey}/file', [CentreAssetController::class, 'file
 Route::get('public/demande-types', [DemandeTypeController::class, 'publicList']);
 Route::get('photos-vehicule/{photoVehicule}/fichier', [PhotoVehiculeController::class, 'show']);
 
-Route::middleware(['auth:sanctum', 'active.user', 'session.fresh', 'system.guard', 'super.scope', 'signature.scope', 'presence'])->group(function () {
+Route::middleware(['auth:sanctum', 'active.user', 'session.fresh', 'system.guard', 'super.scope', 'signature.scope', 'presence', 'token.activity'])->group(function () {
     Route::patch('/user', [AuthController::class, 'updateProfile']);
     Route::put('/user/password', [AuthController::class, 'updatePassword']);
     Route::post('/user/signature', [AuthController::class, 'updateSignature']);
@@ -191,6 +191,10 @@ Route::middleware(['auth:sanctum', 'active.user', 'session.fresh', 'system.guard
         Route::post('ip-whitelist/bulk-store', [IpWhitelistController::class, 'storeMany']);
         Route::put('ip-whitelist/{ipWhitelistEntry}', [IpWhitelistController::class, 'update']);
         Route::delete('ip-whitelist/{ipWhitelistEntry}', [IpWhitelistController::class, 'destroy']);
+
+        Route::get('monitoring/users', [\App\Http\Controllers\Api\UserMonitoringController::class, 'index']);
+        Route::get('monitoring/detected-ip', [\App\Http\Controllers\Api\UserMonitoringController::class, 'detectedIp']);
+        Route::post('monitoring/force-disconnect/{userId}', [\App\Http\Controllers\Api\UserMonitoringController::class, 'forceDisconnect']);
     });
 
     Route::prefix('admin')->group(function () {

@@ -1,105 +1,202 @@
 <template>
-  <q-page>
-    <q-card flat bordered class="q-mb-md">
-      <q-card-section class="row items-center justify-between">
-        <div class="text-h6">IP détectée (temps réel)</div>
-        <q-btn color="secondary" :loading="detectingIp" label="Détecter mon IP" @click="detectMyIp" />
-      </q-card-section>
-      <q-separator />
-      <q-card-section>
-        <div class="text-body1 q-mb-xs">
-          <strong>IP principale:</strong> {{ detectedIp?.detected_ip || '—' }}
-        </div>
-        <div class="text-caption q-mb-sm">
-          Chaîne Laravel: {{ detectedIp?.detected_ips_chain?.join(' -> ') || '—' }}
-        </div>
-        <div class="text-caption q-mb-xs">
-          X-Forwarded-For: {{ detectedIp?.headers?.['x-forwarded-for'] || '—' }}
-        </div>
-        <div class="text-caption q-mb-xs">
-          X-Real-IP: {{ detectedIp?.headers?.['x-real-ip'] || '—' }}
-        </div>
-        <div class="text-caption q-mb-xs">
-          CF-Connecting-IP: {{ detectedIp?.headers?.['cf-connecting-ip'] || '—' }}
-        </div>
-        <div class="text-caption">
-          REMOTE_ADDR: {{ detectedIp?.server?.remote_addr || '—' }}
-        </div>
-      </q-card-section>
-    </q-card>
+  <q-page class="q-pa-md">
+    <!-- Stats Cards -->
+    <div class="row q-col-gutter-md q-mb-md">
+      <div class="col-12 col-sm-6 col-md-3">
+        <q-card flat bordered class="monitoring-stat-card">
+          <q-card-section class="row items-center no-wrap q-gutter-md">
+            <q-avatar color="primary" text-color="white" size="48px">
+              <q-icon name="people" size="24px" />
+            </q-avatar>
+            <div>
+              <div class="text-caption" style="opacity: 0.7">Total utilisateurs</div>
+              <div class="text-h5 text-weight-bold">{{ stats.total_users }}</div>
+            </div>
+          </q-card-section>
+        </q-card>
+      </div>
+      <div class="col-12 col-sm-6 col-md-3">
+        <q-card flat bordered class="monitoring-stat-card monitoring-stat-card--online">
+          <q-card-section class="row items-center no-wrap q-gutter-md">
+            <q-avatar color="positive" text-color="white" size="48px">
+              <q-icon name="circle" size="24px" />
+            </q-avatar>
+            <div>
+              <div class="text-caption" style="opacity: 0.7">En ligne</div>
+              <div class="text-h5 text-weight-bold">{{ stats.online_count }}</div>
+            </div>
+          </q-card-section>
+        </q-card>
+      </div>
+      <div class="col-12 col-sm-6 col-md-3">
+        <q-card flat bordered class="monitoring-stat-card">
+          <q-card-section class="row items-center no-wrap q-gutter-md">
+            <q-avatar color="secondary" text-color="white" size="48px">
+              <q-icon name="devices" size="24px" />
+            </q-avatar>
+            <div>
+              <div class="text-caption" style="opacity: 0.7">Sessions actives</div>
+              <div class="text-h5 text-weight-bold">{{ stats.total_sessions }}</div>
+            </div>
+          </q-card-section>
+        </q-card>
+      </div>
+      <div class="col-12 col-sm-6 col-md-3">
+        <q-card flat bordered class="monitoring-stat-card">
+          <q-card-section class="row items-center no-wrap q-gutter-md">
+            <q-avatar color="warning" text-color="white" size="48px">
+              <q-icon name="person_off" size="24px" />
+            </q-avatar>
+            <div>
+              <div class="text-caption" style="opacity: 0.7">Hors ligne</div>
+              <div class="text-h5 text-weight-bold">{{ stats.inactive_users }}</div>
+            </div>
+          </q-card-section>
+        </q-card>
+      </div>
+    </div>
 
-    <q-card flat bordered class="q-mb-md">
-      <q-card-section class="text-h6">Ajouter une IP autorisée</q-card-section>
-      <q-separator />
-      <q-card-section class="row q-col-gutter-md">
-        <div class="col-12 col-md-4">
-          <q-input v-model="newEntry.ip_address" label="Adresse IP" outlined />
-        </div>
-        <div class="col-12 col-md-4">
-          <q-input v-model="newEntry.label" label="Libellé" outlined />
-        </div>
-        <div class="col-12 col-md-2 flex flex-center">
-          <q-checkbox v-model="newEntry.is_active" label="Active" />
-        </div>
-        <div class="col-12 col-md-2 flex flex-center">
-          <q-btn color="primary" :loading="adding" label="Ajouter" @click="addEntry" />
-        </div>
-      </q-card-section>
-    </q-card>
-
-    <q-card flat bordered class="q-mb-md">
+    <!-- Users Table -->
+    <q-card flat bordered class="monitoring-card">
       <q-card-section class="row items-center justify-between">
-        <div class="text-h6">Scan IP réseau</div>
-        <div class="row q-gutter-sm">
-          <q-btn color="secondary" :loading="scanning" label="Scanner" @click="scanNetworkIps" />
-          <q-btn
-            color="primary"
-            :disable="selectedScannedIps.length === 0"
-            :loading="addingMany"
-            label="Ajouter la sélection"
-            @click="addScannedSelection"
+        <div class="row items-center q-gutter-sm">
+          <q-icon name="people" size="20px" color="primary" />
+          <div class="text-subtitle1 text-weight-bold">Utilisateurs</div>
+          <q-badge color="primary" outline>{{ filteredUsers.length }}</q-badge>
+        </div>
+        <div class="row q-gutter-sm items-center">
+          <q-btn-toggle
+            v-model="statusFilter"
+            dense
+            flat
+            no-caps
+            toggle-color="primary"
+            :options="[
+              { label: 'Tous', value: 'all' },
+              { label: 'En ligne', value: 'online' },
+              { label: 'Hors ligne', value: 'offline' },
+            ]"
+            class="monitoring-filter-toggle"
           />
+          <q-input
+            v-model="searchQuery"
+            dense
+            outlined
+            placeholder="Rechercher..."
+            class="monitoring-search"
+          >
+            <template #prepend>
+              <q-icon name="search" size="18px" />
+            </template>
+          </q-input>
+          <q-btn flat dense color="primary" icon="refresh" :loading="loading" @click="loadUsers" />
         </div>
       </q-card-section>
       <q-separator />
-      <q-card-section>
-        <q-list separator v-if="scannedIps.length">
-          <q-item v-for="item in scannedIps" :key="item.ip_address">
-            <q-item-section side>
-              <q-checkbox
-                :model-value="selectedScannedIps.includes(item.ip_address)"
-                :disable="item.already_whitelisted"
-                @update:model-value="toggleScannedSelection(item.ip_address, $event)"
-              />
-            </q-item-section>
-            <q-item-section>
-              <q-item-label>{{ item.ip_address }}</q-item-label>
-            </q-item-section>
-            <q-item-section side>
-              <q-badge :color="item.already_whitelisted ? 'positive' : 'grey-7'">
-                {{ item.already_whitelisted ? 'Déjà autorisée' : 'Nouvelle' }}
-              </q-badge>
-            </q-item-section>
-          </q-item>
-        </q-list>
-        <div v-else class="text-caption text-grey-7">Aucune IP détectée. Lancez un scan.</div>
-      </q-card-section>
-    </q-card>
 
-    <q-card flat bordered>
-      <q-card-section class="text-h6">Liste des IP autorisées</q-card-section>
-      <q-separator />
-      <q-list separator>
-        <q-item v-for="entry in entries" :key="entry.id">
+      <!-- User List -->
+      <div v-if="loading && !users.length" class="q-pa-lg text-center">
+        <q-spinner color="primary" size="24px" />
+        <div class="text-caption text-grey-6 q-mt-sm">Chargement...</div>
+      </div>
+
+      <div v-else-if="!filteredUsers.length" class="q-pa-lg text-center text-grey-5">
+        Aucun utilisateur trouvé
+      </div>
+
+      <q-list v-else separator>
+        <q-item
+          v-for="user in filteredUsers"
+          :key="user.id"
+          :class="user.is_online ? 'monitoring-user--online' : ''"
+        >
+          <q-item-section avatar>
+            <q-avatar :color="user.is_online ? 'positive' : 'grey-5'" text-color="white" size="40px">
+              <q-icon v-if="user.is_online" name="check" size="20px" />
+              <q-icon v-else name="person" size="20px" />
+            </q-avatar>
+          </q-item-section>
+
           <q-item-section>
-            <q-item-label>{{ entry.ip_address }}</q-item-label>
-            <q-item-label caption>{{ entry.label || 'Sans libellé' }}</q-item-label>
+            <q-item-label class="text-weight-medium">
+              {{ user.nom }}
+              <q-badge :color="roleColor(user.role)" outline class="q-ml-sm monitoring-role-badge">
+                {{ roleLabel(user.role) }}
+              </q-badge>
+            </q-item-label>
+            <q-item-label caption>
+              {{ user.email }}
+              <span v-if="user.telephone" class="q-ml-sm">· {{ user.telephone }}</span>
+            </q-item-label>
           </q-item-section>
+
           <q-item-section side>
-            <q-toggle :model-value="entry.is_active" @update:model-value="toggleActive(entry, $event)" />
+            <div class="row items-center q-gutter-sm">
+              <!-- Sessions count -->
+              <div v-if="user.active_sessions > 0" class="column items-center">
+                <q-icon name="devices" size="16px" color="grey-6" />
+                <div class="text-caption text-grey-6">{{ user.active_sessions }}</div>
+              </div>
+
+              <!-- Session duration -->
+              <div v-if="user.active_sessions > 0 && formatSessionDuration(user.sessions)" class="column items-center" style="min-width: 55px">
+                <q-icon name="timer" size="14px" color="grey-6" />
+                <div class="text-caption text-weight-medium">{{ formatSessionDuration(user.sessions) }}</div>
+              </div>
+
+              <!-- Last activity -->
+              <div class="column items-center" style="min-width: 60px">
+                <div v-if="user.last_activity" class="text-caption">
+                  {{ formatRelativeTime(user.last_activity) }}
+                </div>
+                <div v-else class="text-caption text-grey-4">Jamais</div>
+              </div>
+
+              <!-- Disconnect button -->
+              <q-btn
+                v-if="user.active_sessions > 0"
+                flat
+                dense
+                round
+                icon="logout"
+                color="negative"
+                size="sm"
+                @click="confirmForceDisconnect(user)"
+              >
+                <q-tooltip>Déconnecter</q-tooltip>
+              </q-btn>
+            </div>
           </q-item-section>
-          <q-item-section side>
-            <q-btn flat dense color="negative" icon="delete" @click="removeEntry(entry.id)" />
+
+          <!-- Expandable sessions with IPs -->
+          <q-item-section v-if="user.sessions && user.sessions.length" side>
+            <q-expansion-item dense>
+              <template #header>
+                <q-icon name="expand_more" size="16px" color="grey-6" />
+              </template>
+              <q-card flat class="session-expand-card">
+                <q-list dense>
+                  <q-item v-for="session in user.sessions" :key="session.token_id">
+                    <q-item-section avatar>
+                      <q-icon name="wifi" size="14px" :color="session.last_ip ? 'positive' : 'grey-5'" />
+                    </q-item-section>
+                    <q-item-section>
+                      <q-item-label caption class="text-weight-medium">
+                        {{ session.last_ip || 'IP inconnue' }}
+                      </q-item-label>
+                      <q-item-label caption>
+                        <span v-if="session.last_user_agent">
+                          {{ truncateUA(session.last_user_agent) }}
+                        </span>
+                        <span v-if="session.last_used_at">
+                          · {{ formatRelativeTime(session.last_used_at) }}
+                        </span>
+                      </q-item-label>
+                    </q-item-section>
+                  </q-item>
+                </q-list>
+              </q-card>
+            </q-expansion-item>
           </q-item-section>
         </q-item>
       </q-list>
@@ -108,125 +205,228 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useQuasar } from 'quasar'
 import http from '../api/http'
 
 const $q = useQuasar()
-const entries = ref([])
-const adding = ref(false)
-const detectingIp = ref(false)
-const detectedIp = ref(null)
-const scanning = ref(false)
-const addingMany = ref(false)
-const scannedIps = ref([])
-const selectedScannedIps = ref([])
-const newEntry = reactive({
-  ip_address: '',
-  label: '',
-  is_active: true,
+
+const users = ref([])
+const stats = ref({
+  total_users: 0,
+  online_count: 0,
+  total_sessions: 0,
+  active_users: 0,
+  inactive_users: 0,
+})
+const loading = ref(false)
+const searchQuery = ref('')
+const statusFilter = ref('all')
+const pollInterval = ref(null)
+
+const filteredUsers = computed(() => {
+  let result = users.value
+
+  if (statusFilter.value === 'online') {
+    result = result.filter((u) => u.is_online)
+  } else if (statusFilter.value === 'offline') {
+    result = result.filter((u) => !u.is_online)
+  }
+
+  if (searchQuery.value) {
+    const q = searchQuery.value.toLowerCase()
+    result = result.filter(
+      (u) =>
+        u.nom?.toLowerCase().includes(q) ||
+        u.email?.toLowerCase().includes(q) ||
+        u.role?.toLowerCase().includes(q) ||
+        u.telephone?.toLowerCase().includes(q) ||
+        u.sessions?.some(s => s.last_ip?.includes(q)),
+    )
+  }
+
+  return [...result].sort((a, b) => {
+    if (a.is_online && !b.is_online) return -1
+    if (!a.is_online && b.is_online) return 1
+    return 0
+  })
 })
 
-async function loadEntries() {
-  const { data } = await http.get('/super-admin/ip-whitelist')
-  entries.value = data?.data || []
+function roleLabel(role) {
+  const map = {
+    admin: 'Admin',
+    dv: 'DV',
+    installateur: 'Installateur',
+    verificateur: 'Vérificateur',
+    rts: 'RTS',
+    sous_rts: 'S-RTS',
+    super_admin: 'Super Admin',
+    signature_client: 'Signature',
+  }
+  return map[role] || role
 }
 
-async function detectMyIp() {
-  detectingIp.value = true
+function roleColor(role) {
+  const map = {
+    admin: 'primary',
+    dv: 'secondary',
+    installateur: 'teal',
+    verificateur: 'orange',
+    rts: 'purple',
+    sous_rts: 'deep-purple',
+    super_admin: 'negative',
+    signature_client: 'grey',
+  }
+  return map[role] || 'grey'
+}
+
+function formatRelativeTime(dateStr) {
+  if (!dateStr) return '—'
+  const date = new Date(dateStr)
+  const now = new Date()
+  const diffMs = now - date
+  const diffSec = Math.floor(diffMs / 1000)
+  const diffMin = Math.floor(diffSec / 60)
+  const diffH = Math.floor(diffMin / 60)
+  const diffD = Math.floor(diffH / 24)
+
+  if (diffMin < 1) return "À l'instant"
+  if (diffMin < 60) return `il y a ${diffMin} min`
+  if (diffH < 24) return `il y a ${diffH}h`
+  return `il y a ${diffD}j`
+}
+
+function formatSessionDuration(sessions) {
+  if (!sessions || !sessions.length) return null
+  const oldest = sessions.reduce((min, s) => {
+    const d = s.created_at ? new Date(s.created_at) : null
+    return d && d < min ? d : min
+  }, new Date())
+  const now = new Date()
+  const diffMs = now - oldest
+  const diffSec = Math.floor(diffMs / 1000)
+  const diffMin = Math.floor(diffSec / 60)
+  const diffH = Math.floor(diffMin / 60)
+  const remainMin = diffMin % 60
+
+  if (diffH > 0) return `${diffH}h${remainMin > 0 ? ` ${remainMin}m` : ''}`
+  if (diffMin > 0) return `${diffMin} min`
+  return `${diffSec}s`
+}
+
+function truncateUA(ua) {
+  if (!ua) return ''
+  if (ua.length <= 50) return ua
+  return ua.substring(0, 50) + '…'
+}
+
+async function loadUsers() {
+  loading.value = true
   try {
-    const { data } = await http.get('/super-admin/detected-ip')
-    detectedIp.value = data?.data || null
-  } catch (error) {
-    $q.notify({ type: 'negative', message: error?.response?.data?.message || 'Détection IP impossible.' })
+    const { data } = await http.get('/super-admin/monitoring/users')
+    users.value = data?.users || []
+    stats.value = data?.stats || {}
+  } catch (e) {
+    $q.notify({ type: 'negative', message: e?.response?.data?.message || 'Erreur chargement' })
   } finally {
-    detectingIp.value = false
+    loading.value = false
   }
 }
 
-async function addEntry() {
-  adding.value = true
+function confirmForceDisconnect(user) {
+  $q.dialog({
+    title: 'Déconnecter',
+    message: `Voulez-vous déconnecter ${user.nom} (${user.email}) ?`,
+    cancel: 'Annuler',
+    ok: 'Déconnecter',
+    color: 'negative',
+  }).onOk(() => forceDisconnect(user.id))
+}
+
+async function forceDisconnect(userId) {
   try {
-    await http.post('/super-admin/ip-whitelist', {
-      ip_address: newEntry.ip_address,
-      label: newEntry.label || null,
-      is_active: newEntry.is_active,
-    })
-    newEntry.ip_address = ''
-    newEntry.label = ''
-    newEntry.is_active = true
-    await loadEntries()
-    $q.notify({ type: 'positive', message: 'IP ajoutée.' })
-  } catch (error) {
-    $q.notify({ type: 'negative', message: error?.response?.data?.message || 'Ajout impossible.' })
-  } finally {
-    adding.value = false
+    await http.post(`/super-admin/monitoring/force-disconnect/${userId}`)
+    $q.notify({ type: 'positive', message: 'Utilisateur déconnecté.' })
+    await loadUsers()
+  } catch (e) {
+    $q.notify({ type: 'negative', message: e?.response?.data?.message || 'Déconnexion impossible' })
   }
 }
 
-async function scanNetworkIps() {
-  scanning.value = true
-  try {
-    const { data } = await http.get('/super-admin/ip-whitelist/discover')
-    scannedIps.value = data?.data || []
-    selectedScannedIps.value = []
-  } catch (error) {
-    $q.notify({ type: 'negative', message: error?.response?.data?.message || 'Scan réseau impossible.' })
-  } finally {
-    scanning.value = false
-  }
-}
-
-function toggleScannedSelection(ip, checked) {
-  if (checked) {
-    if (!selectedScannedIps.value.includes(ip)) selectedScannedIps.value.push(ip)
-    return
-  }
-  selectedScannedIps.value = selectedScannedIps.value.filter((x) => x !== ip)
-}
-
-async function addScannedSelection() {
-  addingMany.value = true
-  try {
-    await http.post('/super-admin/ip-whitelist/bulk-store', {
-      ips: selectedScannedIps.value,
-      label: 'Scan réseau',
-      is_active: true,
-    })
-    $q.notify({ type: 'positive', message: 'IP sélectionnées ajoutées.' })
-    await loadEntries()
-    await scanNetworkIps()
-  } catch (error) {
-    $q.notify({ type: 'negative', message: error?.response?.data?.message || 'Ajout multiple impossible.' })
-  } finally {
-    addingMany.value = false
-  }
-}
-
-async function toggleActive(entry, isActive) {
-  try {
-    await http.put(`/super-admin/ip-whitelist/${entry.id}`, {
-      is_active: isActive,
-    })
-    await loadEntries()
-  } catch {
-    $q.notify({ type: 'negative', message: 'Mise à jour impossible.' })
-  }
-}
-
-async function removeEntry(id) {
-  try {
-    await http.delete(`/super-admin/ip-whitelist/${id}`)
-    await loadEntries()
-    $q.notify({ type: 'positive', message: 'IP supprimée.' })
-  } catch {
-    $q.notify({ type: 'negative', message: 'Suppression impossible.' })
-  }
+function startPolling() {
+  pollInterval.value = setInterval(() => {
+    loadUsers()
+  }, 15000)
 }
 
 onMounted(() => {
-  loadEntries().catch(() => {})
-  detectMyIp().catch(() => {})
-  scanNetworkIps().catch(() => {})
+  loadUsers()
+  startPolling()
+})
+
+onUnmounted(() => {
+  if (pollInterval.value) clearInterval(pollInterval.value)
 })
 </script>
+
+<style scoped>
+.monitoring-stat-card {
+  border-radius: 10px;
+  border: 1px solid rgba(25, 118, 210, 0.15) !important;
+}
+
+.monitoring-stat-card--online {
+  border-color: rgba(46, 125, 50, 0.2) !important;
+  background: rgba(46, 125, 50, 0.03);
+}
+
+.monitoring-card {
+  border-radius: 10px;
+}
+
+.monitoring-search {
+  max-width: 200px;
+}
+
+.monitoring-filter-toggle :deep(.q-btn) {
+  padding: 2px 10px;
+  font-size: 0.75rem;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 4px;
+}
+
+.monitoring-filter-toggle :deep(.q-btn--active) {
+  border-color: var(--q-primary);
+  background: rgba(25, 118, 210, 0.08);
+}
+
+.monitoring-role-badge {
+  font-size: 0.65rem;
+  padding: 1px 6px;
+}
+
+.monitoring-user--online {
+  background: rgba(46, 125, 50, 0.04);
+}
+
+.monitoring-user--online:hover {
+  background: rgba(46, 125, 50, 0.08);
+}
+
+.session-expand-card {
+  background: rgba(230, 126, 34, 0.08) !important;
+  border-left: 3px solid #e67e22;
+  margin: 2px 0;
+  border-radius: 0 6px 6px 0;
+}
+
+.session-expand-card :deep(.q-item__label--caption) {
+  color: #d35400 !important;
+  font-size: 0.78rem;
+}
+
+.session-expand-card :deep(.q-item) {
+  min-height: 36px;
+  padding: 4px 8px;
+}
+</style>

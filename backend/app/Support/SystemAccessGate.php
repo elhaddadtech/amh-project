@@ -15,9 +15,8 @@ class SystemAccessGate
             && (bool) $license->is_activated
             && $license->hasValidSerial()
             && static::machineMacMatchesLicense();
-        $hasActiveWhitelist = IpWhitelistEntry::query()->where('is_active', true)->exists();
 
-        return $hasActiveLicense && $hasActiveWhitelist;
+        return $hasActiveLicense;
     }
 
     public static function machineMacMatchesLicense(): bool
@@ -45,28 +44,8 @@ class SystemAccessGate
 
     public static function isIpAllowed(Request $request): bool
     {
-        $candidates = self::requestIpCandidates($request);
-        if ($candidates === []) {
-            return false;
-        }
-
-        $allowList = IpWhitelistEntry::query()
-            ->where('is_active', true)
-            ->pluck('ip_address')
-            ->map(fn ($ip) => trim((string) $ip))
-            ->filter()
-            ->values()
-            ->all();
-
-        foreach ($candidates as $candidate) {
-            foreach ($allowList as $allowed) {
-                if (self::ipMatches($candidate, $allowed)) {
-                    return true;
-                }
-            }
-        }
-
-        return false;
+        // IP whitelist check disabled — all IPs are allowed.
+        return true;
     }
 
     /**
