@@ -156,43 +156,83 @@
           </template>
 
           <template v-else>
-            <div class="text-subtitle2 q-mb-sm row items-center q-gutter-sm">
-              <q-icon name="summarize" color="primary" />
-              Synthèse
+            <q-card flat bordered class="demande-apercu-synthese-card q-mb-md">
+              <q-card-section>
+                <div class="text-subtitle2 q-mb-sm row items-center q-gutter-sm">
+                  <q-icon name="summarize" color="primary" />
+                  Synthèse
+                </div>
+                <div class="row q-col-gutter-xs">
+                  <div class="col-6">
+                    <div class="demande-apercu-synthese-item">
+                      <q-icon name="directions_car" color="grey-6" size="16px" />
+                      <div>
+                        <div class="text-caption" style="opacity: 0.7">Propriétaire</div>
+                        <div class="text-weight-medium">{{ displayUpperText(detail.vehicule?.proprietaire) }}</div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="col-6">
+                    <div class="demande-apercu-synthese-item">
+                      <q-icon name="person" color="grey-6" size="16px" />
+                      <div>
+                        <div class="text-caption" style="opacity: 0.7">Chauffeur</div>
+                        <div class="text-weight-medium">{{ displayUpperText(detail.chauffeur_nom) }}</div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="col-6">
+                    <div class="demande-apercu-synthese-item">
+                      <q-icon name="confirmation_number" color="grey-6" size="16px" />
+                      <div>
+                        <div class="text-caption" style="opacity: 0.7">Véhicule</div>
+                        <div class="text-weight-medium">{{ displayUpperText(detail.vehicule?.immatriculation) }}</div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="col-6">
+                    <div class="demande-apercu-synthese-item">
+                      <q-icon name="phone" color="grey-6" size="16px" />
+                      <div>
+                        <div class="text-caption" style="opacity: 0.7">Téléphone</div>
+                        <div class="text-weight-medium">{{ displayUpperText(detail.chauffeur_tel) }}</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </q-card-section>
+            </q-card>
+
+            <q-card
+              v-if="authStore.hasRole('admin')"
+              flat
+              bordered
+              class="demande-apercu-type-card q-mb-md"
+            >
+              <q-card-section class="row items-center no-wrap q-gutter-md">
+                <q-avatar color="secondary" text-color="white" size="40px">
+                  <q-icon name="swap_horiz" size="20px" />
+                </q-avatar>
+                <div class="col">
+                  <div class="text-caption" style="opacity: 0.7">Type de demande</div>
+                  <div class="text-subtitle2 text-weight-bold">{{ demandePrestationLabel }}</div>
+                </div>
+                <q-btn
+                  unelevated
+                  color="secondary"
+                  icon="swap_horiz"
+                  label="Changer le type"
+                  no-caps
+                  class="demande-apercu-type-btn"
+                  @click="openChangeTypeDialog"
+                />
+              </q-card-section>
+            </q-card>
+
+            <div v-else class="q-mb-md">
+              <div class="text-caption demande-apercu-muted q-mb-xs">Type de demande</div>
+              <div class="text-weight-bold">{{ demandePrestationLabel }}</div>
             </div>
-            <q-list bordered dense class="rounded-borders q-mb-lg">
-              <q-item>
-                <q-item-section>
-                  <q-item-label caption>Propriétaire</q-item-label>
-                  <q-item-label>{{ displayUpperText(detail.vehicule?.proprietaire) }}</q-item-label>
-                </q-item-section>
-              </q-item>
-              <q-item>
-                <q-item-section>
-                  <q-item-label caption>Véhicule</q-item-label>
-                  <q-item-label>{{ displayUpperText(detail.vehicule?.immatriculation) }}</q-item-label>
-                </q-item-section>
-              </q-item>
-              <q-item>
-                <q-item-section>
-                  <q-item-label caption>Type de demande</q-item-label>
-                  <q-item-label>{{ demandePrestationLabel }}</q-item-label>
-                </q-item-section>
-                <q-item-section v-if="authStore.hasRole('admin')" side>
-                  <q-btn
-                    flat
-                    dense
-                    round
-                    size="sm"
-                    icon="edit"
-                    color="primary"
-                    @click="openChangeTypeDialog"
-                  >
-                    <q-tooltip>Changer le type de demande</q-tooltip>
-                  </q-btn>
-                </q-item-section>
-              </q-item>
-            </q-list>
 
             <q-card
               v-if="showDemandeCorrectionsBanner || showDemandeCorrectionsOptional"
@@ -1946,6 +1986,31 @@ async function submitManagerUnassign() {
   border-radius: 8px;
   font-weight: 500;
   white-space: nowrap;
+}
+
+.demande-apercu-type-card {
+  border: 1px solid rgba(245, 124, 0, 0.3) !important;
+  background: rgba(245, 124, 0, 0.05);
+  border-radius: 10px;
+}
+
+.demande-apercu-type-btn {
+  border-radius: 8px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.demande-apercu-synthese-card {
+  border: 1px solid rgba(25, 118, 210, 0.2) !important;
+  background: rgba(25, 118, 210, 0.03);
+  border-radius: 10px;
+}
+
+.demande-apercu-synthese-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 4px 0;
 }
 
 </style>
