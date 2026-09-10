@@ -22,7 +22,6 @@ class DatabaseSeeder extends Seeder
         foreach (
             [
                 ['code' => 'installation', 'libelle' => 'Installation + VAI', 'actif' => true],
-                ['code' => 'vai', 'libelle' => 'Vérification après installation', 'actif' => false],
                 ['code' => 'vp', 'libelle' => 'Vérification périodique', 'actif' => true],
             ] as $row
         ) {

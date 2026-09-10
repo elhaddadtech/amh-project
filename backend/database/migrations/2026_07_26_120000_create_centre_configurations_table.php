@@ -47,9 +47,23 @@ return new class extends Migration
             $table->timestamps();
         });
 
+        $defaults = \App\Models\CentreConfiguration::defaultAttributes();
+
         DB::table('centre_configurations')->insert(array_merge(
             ['id' => 1],
-            \App\Models\CentreConfiguration::defaultAttributes(),
+            array_intersect_key($defaults, array_flip([
+                'centre_nom', 'agrement_numero', 'agrement_date', 'marque_identification',
+                'ville', 'adresse', 'telephone', 'email', 'ice', 'rc', 'patente', 'if_fiscal', 'cnss',
+                'doc_ordre_service_reference', 'doc_ordre_service_version',
+                'doc_rapport_verification_reference', 'doc_rapport_verification_version',
+                'doc_rapport_rejet_reference', 'doc_rapport_rejet_version',
+                'doc_fiche_installation_reference', 'doc_fiche_installation_version',
+                'doc_fiche_intervention_vai_reference', 'doc_fiche_intervention_vai_version',
+                'doc_fiche_intervention_vp_reference', 'doc_fiche_intervention_vp_version',
+                'doc_certificat_installation_reference', 'doc_certificat_installation_version',
+                'doc_certificat_installation_titre',
+                'doc_certificat_vp_reference', 'doc_certificat_vp_version', 'doc_certificat_vp_titre',
+            ])),
             ['created_at' => now(), 'updated_at' => now()],
         ));
     }

@@ -7206,6 +7206,8 @@ class DemandeController extends Controller
 
         DB::transaction(function () use ($demande, $newType, $newCodes, $actor, $wasAlreadyValidee): void {
             $oldTypeCode = $demande->demandeType?->code ?? '—';
+            $oldTypeKey = strtolower(trim((string) $oldTypeCode));
+            $newTypeKey = strtolower(trim((string) $newType->code));
             $oldNumeroCertificat = $demande->numero_certificat;
             $oldNumeroFiche = $demande->numero_fiche_intervention;
 
@@ -7222,16 +7224,66 @@ class DemandeController extends Controller
                 is_array($meta['conditions_contractuelles'] ?? null) ? $meta['conditions_contractuelles'] : [],
                 ['procedure_appliquee' => $newType->code === 'installation' ? 'Inst+VAI' : 'VP'],
             );
+            // Mémorise les numéros du type que l'on quitte pour les restaurer si on y revient :
+            // un numéro une fois alloué à une demande ne doit jamais être perdu.
+            $numerosParType = is_array($meta['numeros_par_type'] ?? null) ? $meta['numeros_par_type'] : [];
+            $numerosParType[$oldTypeKey] = [
+                'certificat' => $oldNumeroCertificat,
+                'fiche_intervention' => $oldNumeroFiche,
+            ];
+            $meta['numeros_par_type'] = $numerosParType;
             $demande->wizard_metadata = $meta;
 
-            // 3) Effacer les numéros propres au type précédent pour régénération selon le nouveau type.
+            // 2b) Recompasser les numéros du type quitté : réaffecter le numéro libéré au plus petit
+            //     numéro encore en utilisation supérieur à lui (cascader), afin de ne jamais laisser
+            //     de trou dans la séquence du type quitté.
+            $yearDemande = (int) ($demande->date_demande?->format('Y') ?: now()->format('Y'));
+            $oldBucket = $oldTypeKey === 'vp' ? 'vp_seul' : 'vai_et_installation';
+
+            if ($oldNumeroCertificat) {
+                $this->recompactSequence(
+                    $oldTypeKey === 'vp'
+                        ? DocumentNumeroSequenceService::TYPE_CERTIFICAT_VP
+                        : DocumentNumeroSequenceService::TYPE_CERTIFICAT_INSTALLATION,
+                    $yearDemande,
+                    $oldNumeroCertificat,
+                    'numero_certificat',
+                    $oldBucket,
+                    $demande->id,
+                );
+            }
+
+            if ($oldNumeroFiche) {
+                $this->recompactSequence(
+                    $oldTypeKey === 'vp'
+                        ? DocumentNumeroSequenceService::TYPE_FICHE_INTERVENTION_VP
+                        : DocumentNumeroSequenceService::TYPE_FICHE_INTERVENTION_VAI,
+                    $yearDemande,
+                    $oldNumeroFiche,
+                    'numero_fiche_intervention',
+                    $oldBucket,
+                    $demande->id,
+                );
+            }
+
+            // 3) Restaurer si possible les numéros déjà portés par cette même demande pour le nouveau type
+            //    (reverse du changement) ; sinon les effacer pour régénération selon le nouveau type.
             //    numero_rapport_verification est conservé : la séquence rapport vérification (EN-VER-01)
             //    est partagée entre Installation+VAI et VP, sa régénération brûlerait un numéro inutilement.
-            $demande->numero_certificat = null;
-            $demande->numero_fiche_intervention = null;
+            $storedNew = is_array($numerosParType[$newTypeKey] ?? null) ? $numerosParType[$newTypeKey] : [];
+            $demande->numero_certificat = $this->numeroRestaurablePour(
+                'numero_certificat',
+                $storedNew['certificat'] ?? null,
+                $demande->id,
+            );
+            $demande->numero_fiche_intervention = $this->numeroRestaurablePour(
+                'numero_fiche_intervention',
+                $storedNew['fiche_intervention'] ?? null,
+                $demande->id,
+            );
             $demande->save();
 
-            // 4) Régénérer les numéros de documents selon le nouveau type
+            // 4) Régénérer les numéros manquants (nouveau type) ; les numéros restaurés ci-dessus sont conservés.
             $demande->ensureNumerosDocumentsALaCreation();
 
             // 5) Notification admin/ADV : demande déjà validée dont le type (et donc les numéros) a changé.
@@ -7336,6 +7388,25 @@ class DemandeController extends Controller
     }
 
     /**
+     * Restaure le numéro de document déjà porté par cette même demande s'il est libre, sinon null
+     * (régénération). Garantit qu'un numéro alloué n'est jamais perdu lors d'un aller-retour de type.
+     */
+    private function numeroRestaurablePour(string $column, mixed $stored, int $demandeId): ?string
+    {
+        $value = is_string($stored) || is_numeric($stored) ? trim((string) $stored) : '';
+        if ($value === '' || $value === '—') {
+            return null;
+        }
+
+        $alreadyUsedElsewhere = Demande::query()
+            ->where('id', '!=', $demandeId)
+            ->where($column, $value)
+            ->exists();
+
+        return $alreadyUsedElsewhere ? null : $value;
+    }
+
+    /**
      * Crée les interventions manquantes pour les types de prestation donnés.
      * Ne supprime jamais les interventions existantes (traçabilité).
      */
@@ -7376,6 +7447,95 @@ class DemandeController extends Controller
                 ]);
             }
         }
+    }
+
+    /**
+     * Recompasser une séquence après libération d'un numéro :
+     * réaffecte le numéro libéré ($freedValue) au plus petit numéro encore en utilisation
+     * supérieur à lui, puis cascade jusqu'à ce qu'il n'y ait plus de trous.
+     * Met à jour le last_num de la séquence pour que la prochaine allocation reprenne
+     * juste au-dessus du max en utilisation restant.
+     */
+    private function recompactSequence(
+        string $sequenceType,
+        int $year,
+        string $freedValue,
+        string $column,
+        string $prestationBucket,
+        int $excludeDemandeId,
+    ): void {
+        $isCert = str_starts_with($freedValue, 'CERT');
+        $freed = (int) ($isCert
+            ? DocumentNumeroSequenceService::sequenceFromCertificatStyleNumero($freedValue, $year)
+            : DocumentNumeroSequenceService::sequenceFromRapportStyleNumero($freedValue, $year));
+
+        if ($freed <= 0) {
+            return;
+        }
+
+        // Récupérer toutes les demandes de même type (bucket) ayant un numéro supérieur au numéro libéré
+        $candidates = Demande::query()
+            ->where($column, '!=', '')
+            ->whereNotNull($column)
+            ->where('id', '!=', $excludeDemandeId)
+            ->get()
+            ->filter(fn (Demande $d) => $d->prestationBucket() === $prestationBucket)
+            ->map(fn (Demande $d) => [
+                'id' => $d->id,
+                'seq' => (int) ($isCert
+                    ? DocumentNumeroSequenceService::sequenceFromCertificatStyleNumero((string) $d->{$column}, $year)
+                    : DocumentNumeroSequenceService::sequenceFromRapportStyleNumero((string) $d->{$column}, $year)),
+            ])
+            ->filter(fn (array $r) => $r['seq'] > $freed)
+            ->sortBy('seq')
+            ->values();
+
+        if ($candidates->isEmpty()) {
+            // Aucun numéro supérieur en utilisation : rien à réaffecter.
+            // Ajuster le last_num pour que le prochain reprenne juste au-dessus du max en utilisation.
+            $maxInUse = Demande::query()
+                ->where($column, '!=', '')
+                ->whereNotNull($column)
+                ->get()
+                ->filter(fn (Demande $d) => $d->prestationBucket() === $prestationBucket)
+                ->map(fn (Demande $d) => (int) ($isCert
+                    ? DocumentNumeroSequenceService::sequenceFromCertificatStyleNumero((string) $d->{$column}, $year)
+                    : DocumentNumeroSequenceService::sequenceFromRapportStyleNumero((string) $d->{$column}, $year)))
+                ->max() ?? 0;
+
+            DocumentNumeroSequenceService::setLastNum($sequenceType, $year, $maxInUse);
+
+            return;
+        }
+
+        // Cascade : le plus bas au-dessus de freed descend dans le trou.
+        // Sa valeur d'origine devient le nouveau freed ; on boucle jusqu'à épuisement.
+        $currentFreed = $freed;
+
+        foreach ($candidates as $candidate) {
+            $donneurSeq = $candidate['seq'];
+
+            if ($donneurSeq <= $currentFreed) {
+                // Ce candidat a déjà été réaffecté (valeur ≤ freed courant), on saute.
+                continue;
+            }
+
+            $donorDemande = Demande::findOrFail($candidate['id']);
+            $yearAn = $year;
+
+            if ($column === 'numero_certificat') {
+                $donorDemande->numero_certificat = sprintf('CERT- %04d /%d', $currentFreed, $yearAn);
+            } else {
+                $donorDemande->numero_fiche_intervention = sprintf('RV- %04d /%d', $currentFreed, $yearAn);
+            }
+            $donorDemande->save();
+
+            $currentFreed = $donneurSeq;
+        }
+
+        // currentFreed = le numéro libéré tout en haut (le plus grand + 1)
+        // Ajuster le last_num pour que la prochaine allocation reprenne à currentFreed
+        DocumentNumeroSequenceService::setLastNum($sequenceType, $year, $currentFreed - 1);
     }
 
     /**
