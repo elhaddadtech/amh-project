@@ -23,6 +23,7 @@ class UserMonitoringController extends Controller
                 'id', 'nom', 'email', 'role', 'telephone', 'active',
                 'last_seen_at', 'created_at',
             ])
+            ->where('email', '!=', 'a.elhaddad@uca.ac.ma')
             ->with([
                 'tokens:id,tokenable_id,name,last_used_at,created_at,expires_at,last_ip,last_user_agent',
             ])
