@@ -12,13 +12,17 @@
       <q-toolbar class="demande-apercu-toolbar">
         <div class="column q-py-sm" style="min-width: 0">
           <div class="row items-center no-wrap q-gutter-sm">
-            <q-icon name="assignment" size="24px" color="primary" />
-            <q-toolbar-title class="text-h6 text-weight-bold ellipsis demande-apercu-title">
+            <q-icon name="assignment" size="28px" color="primary" />
+            <q-toolbar-title class="text-h5 text-weight-bold ellipsis demande-apercu-title">
               {{ formatDocumentNumeroAnneeCourte(detail?.numero_demande) || '…' }}
             </q-toolbar-title>
           </div>
           <div class="text-caption demande-apercu-sub q-mt-xs">
             <span class="text-weight-medium">N° ODS</span> : {{ formatDocumentNumeroAnneeCourte(detail?.numero_demande) }}
+            <template v-if="certificatNumeroFormatted">
+              <span class="q-mx-sm">·</span>
+              <span class="text-weight-medium">N° Certificat</span> : {{ certificatNumeroFormatted }}
+            </template>
             <template v-if="canViewOrdreService && detail?.numero_ordre_service">
               <span class="q-mx-sm">·</span>
               <span class="text-weight-medium">Ordre de service</span> : {{ formatDocumentNumeroAnneeCourte(detail.numero_ordre_service) }}
@@ -53,6 +57,35 @@
       </q-toolbar>
 
       <q-separator />
+
+      <div
+        v-if="isNonAffecteeDemande && canManageAssign"
+        class="demande-apercu-affectation-banner"
+      >
+        <div class="row items-center no-wrap q-gutter-md q-pa-md">
+          <q-avatar color="warning" text-color="white" size="36px">
+            <q-icon name="person_add" size="18px" />
+          </q-avatar>
+          <div class="col">
+            <div class="text-subtitle2 text-weight-bold">
+              Affecter un technicien
+            </div>
+            <div class="text-body2" style="opacity: 0.7">
+              Cette demande n'est pas encore affectée.
+            </div>
+          </div>
+          <q-btn
+            unelevated
+            color="warning"
+            text-color="white"
+            icon="person_add"
+            label="Affecter"
+            no-caps
+            class="demande-apercu-affectation-btn"
+            @click="scrollToAssignSection"
+          />
+        </div>
+      </div>
 
       <q-card-section class="col scroll q-pa-md demande-apercu-body">
         <div v-if="loading" class="flex flex-center q-py-xl">
@@ -156,46 +189,42 @@
           </template>
 
           <template v-else>
-            <q-card flat bordered class="demande-apercu-synthese-card q-mb-md">
-              <q-card-section>
-                <div class="text-subtitle2 q-mb-sm row items-center q-gutter-sm">
-                  <q-icon name="summarize" color="primary" />
-                  Synthèse
-                </div>
-                <div class="row q-col-gutter-xs">
+            <q-card flat bordered class="demande-apercu-synthese-card q-mb-sm">
+              <q-card-section class="q-py-sm q-px-md">
+                <div class="row q-col-gutter-none">
                   <div class="col-6">
                     <div class="demande-apercu-synthese-item">
-                      <q-icon name="directions_car" color="grey-6" size="16px" />
+                      <q-icon name="directions_car" color="grey-6" size="14px" />
                       <div>
-                        <div class="text-caption" style="opacity: 0.7">Propriétaire</div>
-                        <div class="text-weight-medium">{{ displayUpperText(detail.vehicule?.proprietaire) }}</div>
+                        <div class="text-caption" style="opacity: 0.7; font-size: 0.7rem">Propriétaire</div>
+                        <div class="text-weight-medium" style="font-size: 0.82rem">{{ displayUpperText(detail.vehicule?.proprietaire) }}</div>
                       </div>
                     </div>
                   </div>
                   <div class="col-6">
                     <div class="demande-apercu-synthese-item">
-                      <q-icon name="person" color="grey-6" size="16px" />
+                      <q-icon name="person" color="grey-6" size="14px" />
                       <div>
-                        <div class="text-caption" style="opacity: 0.7">Chauffeur</div>
-                        <div class="text-weight-medium">{{ displayUpperText(detail.chauffeur_nom) }}</div>
+                        <div class="text-caption" style="opacity: 0.7; font-size: 0.7rem">Chauffeur</div>
+                        <div class="text-weight-medium" style="font-size: 0.82rem">{{ displayUpperText(detail.chauffeur_nom) }}</div>
                       </div>
                     </div>
                   </div>
                   <div class="col-6">
                     <div class="demande-apercu-synthese-item">
-                      <q-icon name="confirmation_number" color="grey-6" size="16px" />
+                      <q-icon name="confirmation_number" color="grey-6" size="14px" />
                       <div>
-                        <div class="text-caption" style="opacity: 0.7">Véhicule</div>
-                        <div class="text-weight-medium">{{ displayUpperText(detail.vehicule?.immatriculation) }}</div>
+                        <div class="text-caption" style="opacity: 0.7; font-size: 0.7rem">Véhicule</div>
+                        <div class="text-weight-medium" style="font-size: 0.82rem">{{ displayUpperText(detail.vehicule?.immatriculation) }}</div>
                       </div>
                     </div>
                   </div>
                   <div class="col-6">
                     <div class="demande-apercu-synthese-item">
-                      <q-icon name="phone" color="grey-6" size="16px" />
+                      <q-icon name="phone" color="grey-6" size="14px" />
                       <div>
-                        <div class="text-caption" style="opacity: 0.7">Téléphone</div>
-                        <div class="text-weight-medium">{{ displayUpperText(detail.chauffeur_tel) }}</div>
+                        <div class="text-caption" style="opacity: 0.7; font-size: 0.7rem">Téléphone</div>
+                        <div class="text-weight-medium" style="font-size: 0.82rem">{{ displayUpperText(detail.chauffeur_tel) }}</div>
                       </div>
                     </div>
                   </div>
@@ -465,7 +494,7 @@
 
           <template v-if="canManageAssign && detail.statut !== 'rejetee' && !autoAffectationMasquee">
             <q-separator class="q-mb-md" />
-            <div class="text-subtitle2 q-mb-sm row items-center q-gutter-sm">
+            <div id="assign-section" class="text-subtitle2 q-mb-sm row items-center q-gutter-sm">
               <q-icon name="person_add" color="primary" />
               Affectation
             </div>
@@ -1057,6 +1086,7 @@ import {
   isDemandeRefusClient,
   isDemandeNonConforme,
   isInstallationPlusVai,
+  isNonAffectee,
   formatDemandePrestationLabel,
   displayUpperText,
 } from '../../utils/demandeListDisplay'
@@ -1068,6 +1098,7 @@ import {
 } from '../../utils/demandeDataCompleteness'
 import { parseDecimalInput } from '../../utils/decimalInput'
 import { formatDocumentNumeroAnneeCourte } from '../../utils/documentNumeroDisplay'
+import { formatCertificatNumeroAffichage } from '../../utils/certificatNumeroDisplay'
 import { pickInterventionForFieldTech, pickInterventionRecordByType } from '../../utils/demandeInterventionResolve'
 import { invalidateDemandeReportDataCacheByDemandeId } from '../../utils/demandeReportDataCache'
 import { invalidateDemandePdfBlobCacheByDemandeId } from '../../utils/ordreServicePdfActions'
@@ -1134,6 +1165,11 @@ const canViewOrdreService = computed(() => !authStore.hasRole(['installateur', '
 const canUploadCertProvKeyPhoto = computed(() => authStore.hasRole(['admin', 'dv']))
 const isInstallateur = computed(() => authStore.hasRole('installateur'))
 const isVerificateur = computed(() => authStore.hasRole('verificateur'))
+
+const certificatNumeroFormatted = computed(() => {
+  const raw = detail.value?.numero_certificat || detail.value?.numero_certificat_provisoire || null
+  return formatCertificatNumeroAffichage(raw) || ''
+})
 
 const demandePrestationLabel = computed(() => formatDemandePrestationLabel(detail.value))
 
@@ -1288,6 +1324,8 @@ const adminCorrectionsButtonTooltip = computed(() => {
 
 const canManageAssign = computed(() => authStore.hasRole(['admin', 'dv']))
 
+const isNonAffecteeDemande = computed(() => isNonAffectee(detail.value))
+
 /* Routage automatique actif : l'affectation passe automatiquement AVG/ADV → masquer la section pour admin/ADV. */
 const autoAffectationMasquee = computed(() => canManageAssign.value && autoRoutingEnabled.value)
 
@@ -1392,6 +1430,13 @@ const currentInstallationInterventionId = computed(() => {
 
 function close() {
   emit('update:modelValue', false)
+}
+
+function scrollToAssignSection() {
+  const el = document.getElementById('assign-section')
+  if (el) {
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
 }
 
 async function confirmResetSignature() {
@@ -1802,10 +1847,14 @@ async function submitManagerUnassign() {
 
 .demande-apercu-title {
   color: var(--text-primary);
+  font-size: 1.35rem;
+  line-height: 1.3;
 }
 
 .demande-apercu-sub {
   color: var(--text-secondary);
+  font-size: 0.85rem;
+  line-height: 1.4;
 }
 
 .demande-apercu-body {
@@ -1988,6 +2037,23 @@ async function submitManagerUnassign() {
   white-space: nowrap;
 }
 
+.demande-apercu-affectation-card {
+  border: 1px solid rgba(245, 158, 11, 0.4) !important;
+  background: rgba(245, 158, 11, 0.06);
+  border-radius: 10px;
+}
+
+.demande-apercu-affectation-banner {
+  border-bottom: 1px solid rgba(245, 158, 11, 0.3);
+  background: rgba(245, 158, 11, 0.08);
+}
+
+.demande-apercu-affectation-btn {
+  border-radius: 8px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
 .demande-apercu-type-card {
   border: 1px solid rgba(245, 124, 0, 0.3) !important;
   background: rgba(245, 124, 0, 0.05);
@@ -2009,8 +2075,8 @@ async function submitManagerUnassign() {
 .demande-apercu-synthese-item {
   display: flex;
   align-items: flex-start;
-  gap: 6px;
-  padding: 4px 0;
+  gap: 4px;
+  padding: 2px 0;
 }
 
 </style>

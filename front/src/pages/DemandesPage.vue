@@ -154,7 +154,17 @@
     >
       <template #body-cell-ods="props">
         <q-td :props="props" :title="demandeRowHoverTitle(props.row)">
-          <span class="text-weight-medium">{{ formatDocumentNumeroAnneeCourte(props.row.numero_demande) }}</span>
+          <div class="demandes-table__cell-inline">
+            <q-icon
+              v-if="isNonAffectee(props.row)"
+              name="person_add"
+              size="18px"
+              class="demandes-table__ico-demandeur"
+            >
+              <q-tooltip>Affecter un technicien</q-tooltip>
+            </q-icon>
+            <span class="text-weight-medium">{{ formatDocumentNumeroAnneeCourte(props.row.numero_demande) }}</span>
+          </div>
         </q-td>
       </template>
       <template #body-cell-certificat="props">
@@ -664,6 +674,7 @@ import {
   demandeRapportDemandeRejeteeAccessible,
   demandeSupportsPlaquetteInstallation,
   isDemandeNonConforme,
+  isNonAffectee,
 } from '../utils/demandeListDisplay'
 import { syncDemandesTabNewIndicators } from '../utils/demandeTabNewIndicators'
 import { downloadDemandesExcel } from '../utils/demandeExportExcel'
@@ -1026,7 +1037,9 @@ function confirmResetSignature(row) {
 }
 
 function rowClassDemande(row) {
-  return row?.statut === 'rejetee' ? 'demandes-table__row--rejetee' : ''
+  if (row?.statut === 'rejetee') return 'demandes-table__row--rejetee'
+  if (isNonAffectee(row)) return 'demandes-table__row--non-affectee'
+  return ''
 }
 
 function onRowClick(_evt, row) {
@@ -1397,6 +1410,15 @@ useDataRefreshListener(refresh)
     background: rgba(239, 68, 68, 0.14) !important;
   }
 
+  :deep(tr.demandes-table__row--non-affectee) {
+    background: rgba(245, 158, 11, 0.06) !important;
+    box-shadow: inset 3px 0 0 0 rgba(245, 158, 11, 0.6);
+  }
+
+  :deep(tr.demandes-table__row--non-affectee:hover) {
+    background: rgba(245, 158, 11, 0.10) !important;
+  }
+
   :deep(.q-table__bottom) {
     background: var(--bg-secondary);
     color: var(--text-secondary);
@@ -1483,6 +1505,23 @@ useDataRefreshListener(refresh)
   height: 20px;
   color: var(--text-secondary);
   opacity: 0.95;
+}
+
+.demandes-table__ico-demandeur {
+  flex-shrink: 0;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  color: var(--status-warning);
+  animation: pulse-warning 2s ease-in-out infinite;
+}
+
+@keyframes pulse-warning {
+  0%, 100% { opacity: 0.7; }
+  50% { opacity: 1; }
 }
 
 .demandes-table__muted {

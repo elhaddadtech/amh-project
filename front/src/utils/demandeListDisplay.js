@@ -294,6 +294,15 @@ export function rtcTraitementNom(row) {
   return rtc?.utilisateur?.nom || ''
 }
 
+/** La demande n'a aucun technicien affecté (installateur ou vérificateur selon le type). */
+export function isNonAffectee(row) {
+  if (!row) return false
+  const s = row.statut
+  if (['rejetee', 'annulee', 'validee'].includes(s)) return false
+  if (s === 'en_cours' || s === 'terminee_technicien' || s === 'en_attente_validation_rts') return false
+  return !row.assigned_user && !row.assigned_to
+}
+
 function reaffectRoleConstraint(row) {
   const role = String(row?.wizard_metadata?.reaffect_role_cible || '')
     .toLowerCase()
