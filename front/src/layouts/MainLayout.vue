@@ -314,7 +314,9 @@ async function pollNotifications() {
   if (authStore.hasRole(['signature_client'])) return
   const newItems = await notifPollStore.poll()
   if (newItems && newItems.length > 0) {
-    playSound()
+    if (notifPollStore.soundsEnabled) {
+      playSound()
+    }
     for (const n of newItems) {
       $q.notify({
         message: n.message,

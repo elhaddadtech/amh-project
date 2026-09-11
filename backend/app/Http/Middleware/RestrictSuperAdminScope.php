@@ -36,6 +36,7 @@ class RestrictSuperAdminScope
             'api/super-admin/ip-whitelist',
             'api/super-admin/ip-whitelist/discover',
             'api/super-admin/ip-whitelist/bulk-store',
+            'api/super-admin/notification-sound',
             'api/monitoring/users',
             'api/monitoring/detected-ip',
         ];

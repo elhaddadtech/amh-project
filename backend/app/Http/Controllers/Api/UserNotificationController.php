@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\AppSetting;
 use App\Models\UserNotification;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -22,6 +23,7 @@ class UserNotificationController extends Controller
         return response()->json([
             'notifications' => $notifications,
             'unread_count' => $notifications->count(),
+            'sounds_enabled' => AppSetting::notificationSoundsEnabled(),
         ]);
     }
 

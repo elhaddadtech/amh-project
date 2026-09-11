@@ -108,8 +108,68 @@
             (préemption au clic sur « Traiter »). Désactivé : le système fonctionne avec
             l'affectation manuelle existante (ADV / administrateur).
           </div>
+          <q-separator />
+          <q-toggle
+            v-model="notificationSoundsEnabled"
+            label="Sons de notification activés"
+            color="primary"
+            :disable="savingTerrain"
+            @update:model-value="saveTerrainSettings({ sound: $event })"
+          />
+          <div class="text-caption text-grey-7">
+            Valeur stockée dans <code>app_settings.notification_sounds_enabled</code>.
+            Activé : les techniciens et administrateurs entendent un son quand une notification arrive.
+            Désactivé : les notifications sont silencieuses (toast visuel uniquement).
+          </div>
           <q-spinner v-if="savingTerrain" color="primary" size="24px" />
         </div>
+      </q-card-section>
+    </q-card>
+
+    <q-card flat bordered>
+      <q-card-section class="text-h6">Son de notification</q-card-section>
+      <q-separator />
+      <q-card-section>
+        <div v-if="soundInfo.exists" class="row items-center q-gutter-md q-mb-md">
+          <q-icon name="audio_file" size="32px" color="primary" />
+          <div>
+            <div class="text-body2">Fichier actuel : <strong>{{ soundInfo.filename }}</strong></div>
+            <div class="text-caption text-grey-6">{{ formatFileSize(soundInfo.size_bytes) }}</div>
+          </div>
+          <q-btn flat dense color="primary" icon="play_arrow" label="Écouter" @click="previewSound" />
+        </div>
+        <div v-else class="text-caption text-grey-6 q-mb-md">
+          Aucun fichier sonore configuré. Le son par défaut sera utilisé.
+        </div>
+        <q-file
+          v-model="soundFile"
+          label="Uploader un nouveau fichier .mp3"
+          accept=".mp3"
+          outlined
+          dense
+          clearable
+          :disable="uploadingSound"
+          class="max-w-400"
+        >
+          <template #prepend>
+            <q-icon name="audiotrack" />
+          </template>
+          <template #hint>
+            Max 10 Mo. Le fichier écrasera l'ancien avec le même nom (notification.mp3).
+          </template>
+        </q-file>
+        <q-btn
+          v-if="soundFile"
+          color="primary"
+          unelevated
+          no-caps
+          dense
+          icon="upload"
+          label="Uploader"
+          :loading="uploadingSound"
+          class="q-mt-sm"
+          @click="uploadSound"
+        />
       </q-card-section>
     </q-card>
   </q-page>
@@ -127,12 +187,16 @@ const loadingTerrain = ref(false)
 const savingTerrain = ref(false)
 const terrainReverificationRequired = ref(true)
 const autoRoutingEnabled = ref(false)
+const notificationSoundsEnabled = ref(true)
 const activated = ref(false)
 const currentSerial = ref('')
 const serialValid = ref(false)
 const generatedSerial = ref('')
 const machineMacMatches = ref(false)
 const detectedMachineMacs = ref([])
+const soundFile = ref(null)
+const uploadingSound = ref(false)
+const soundInfo = ref({ exists: false, filename: 'notification.mp3', size_bytes: 0, url: '' })
 const form = reactive({
   mac_address: '',
   notes: '',
@@ -179,6 +243,7 @@ async function loadTerrainSettings() {
     const { data } = await http.get('/super-admin/app-settings/terrain')
     terrainReverificationRequired.value = data?.reverification_fiche_terrain !== false
     autoRoutingEnabled.value = data?.auto_routing_enabled === true
+    notificationSoundsEnabled.value = data?.notification_sounds_enabled !== false
   } catch (error) {
     $q.notify({ type: 'negative', message: error?.response?.data?.message || 'Impossible de charger le paramètre terrain.' })
   } finally {
@@ -192,15 +257,24 @@ async function saveTerrainSettings(val) {
     const { data } = await http.put('/super-admin/app-settings/terrain', {
       reverification_fiche_terrain: !!terrainReverificationRequired.value,
       auto_routing_enabled: !!autoRoutingEnabled.value,
+      notification_sounds_enabled: !!notificationSoundsEnabled.value,
     })
     terrainReverificationRequired.value = data?.reverification_fiche_terrain !== false
     autoRoutingEnabled.value = data?.auto_routing_enabled === true
+    notificationSoundsEnabled.value = data?.notification_sounds_enabled !== false
     if (typeof val === 'object' && val?.routing !== undefined) {
       $q.notify({
         type: 'positive',
         message: val.routing
           ? 'Routage automatique des demandes activé.'
           : 'Affectation manuelle activée (routage auto désactivé).',
+      })
+    } else if (typeof val === 'object' && val?.sound !== undefined) {
+      $q.notify({
+        type: 'positive',
+        message: val.sound
+          ? 'Sons de notification activés.'
+          : 'Sons de notification désactivés.',
       })
     } else {
       $q.notify({
@@ -213,6 +287,8 @@ async function saveTerrainSettings(val) {
   } catch (error) {
     if (typeof val === 'object' && val?.routing !== undefined) {
       autoRoutingEnabled.value = !val.routing
+    } else if (typeof val === 'object' && val?.sound !== undefined) {
+      notificationSoundsEnabled.value = !val.sound
     } else {
       terrainReverificationRequired.value = !val
     }
@@ -239,8 +315,53 @@ async function save() {
   }
 }
 
+async function loadSoundInfo() {
+  try {
+    const { data } = await http.get('/super-admin/notification-sound')
+    soundInfo.value = data
+  } catch {
+    // silent
+  }
+}
+
+async function uploadSound() {
+  if (!soundFile.value) return
+  uploadingSound.value = true
+  try {
+    const payload = new FormData()
+    payload.append('file', soundFile.value)
+    const { data } = await http.post('/super-admin/notification-sound', payload, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+    soundInfo.value = data
+    soundFile.value = null
+    $q.notify({ type: 'positive', message: 'Son de notification mis à jour.' })
+  } catch (error) {
+    $q.notify({ type: 'negative', message: error?.response?.data?.message || 'Upload impossible.' })
+  } finally {
+    uploadingSound.value = false
+  }
+}
+
+function previewSound() {
+  if (!soundInfo.value.url) return
+  const audio = new Audio(soundInfo.value.url)
+  audio.volume = 0.8
+  audio.play().catch(() => {
+    $q.notify({ type: 'warning', message: 'Impossible de lire le fichier sonore.' })
+  })
+}
+
+function formatFileSize(bytes) {
+  if (!bytes) return '0 o'
+  if (bytes < 1024) return bytes + ' o'
+  if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' Ko'
+  return (bytes / 1048576).toFixed(1) + ' Mo'
+}
+
 onMounted(() => {
   load().catch(() => {})
   loadTerrainSettings().catch(() => {})
+  loadSoundInfo().catch(() => {})
 })
 </script>

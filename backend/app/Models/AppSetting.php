@@ -11,6 +11,8 @@ class AppSetting extends Model
 
     public const KEY_AUTO_ROUTING_ENABLED = 'auto_routing_enabled';
 
+    public const KEY_NOTIFICATION_SOUNDS_ENABLED = 'notification_sounds_enabled';
+
     protected $fillable = [
         'key',
         'value',
@@ -67,5 +69,10 @@ class AppSetting extends Model
     public static function autoRoutingEnabled(): bool
     {
         return self::getBool(self::KEY_AUTO_ROUTING_ENABLED, false);
+    }
+
+    public static function notificationSoundsEnabled(): bool
+    {
+        return self::getBool(self::KEY_NOTIFICATION_SOUNDS_ENABLED, true);
     }
 }

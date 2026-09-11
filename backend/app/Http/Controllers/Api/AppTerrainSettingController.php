@@ -14,6 +14,7 @@ class AppTerrainSettingController extends Controller
         return response()->json([
             'reverification_fiche_terrain' => AppSetting::reverificationFicheTerrainRequired(),
             'auto_routing_enabled' => AppSetting::autoRoutingEnabled(),
+            'notification_sounds_enabled' => AppSetting::notificationSoundsEnabled(),
         ]);
     }
 
@@ -27,6 +28,7 @@ class AppTerrainSettingController extends Controller
         $data = $request->validate([
             'reverification_fiche_terrain' => ['required', 'boolean'],
             'auto_routing_enabled' => ['sometimes', 'boolean'],
+            'notification_sounds_enabled' => ['sometimes', 'boolean'],
         ]);
 
         AppSetting::setValue(
@@ -38,6 +40,13 @@ class AppTerrainSettingController extends Controller
             AppSetting::setValue(
                 AppSetting::KEY_AUTO_ROUTING_ENABLED,
                 (bool) $data['auto_routing_enabled'],
+            );
+        }
+
+        if (array_key_exists('notification_sounds_enabled', $data)) {
+            AppSetting::setValue(
+                AppSetting::KEY_NOTIFICATION_SOUNDS_ENABLED,
+                (bool) $data['notification_sounds_enabled'],
             );
         }
 

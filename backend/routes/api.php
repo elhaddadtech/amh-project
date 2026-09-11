@@ -24,6 +24,7 @@ use App\Http\Controllers\Api\IpWhitelistController;
 use App\Http\Controllers\Api\LicenseAdminController;
 use App\Http\Controllers\Api\MaterielControleController;
 use App\Http\Controllers\Api\MarquePneuController;
+use App\Http\Controllers\Api\NotificationSoundController;
 use App\Http\Controllers\Api\PhotoDocumentController;
 use App\Http\Controllers\Api\PhotoVehiculeController;
 use App\Http\Controllers\Api\PublicSignatureController;
@@ -196,6 +197,9 @@ Route::middleware(['auth:sanctum', 'active.user', 'session.fresh', 'system.guard
         Route::post('ip-whitelist/bulk-store', [IpWhitelistController::class, 'storeMany']);
         Route::put('ip-whitelist/{ipWhitelistEntry}', [IpWhitelistController::class, 'update']);
         Route::delete('ip-whitelist/{ipWhitelistEntry}', [IpWhitelistController::class, 'destroy']);
+
+        Route::get('notification-sound', [NotificationSoundController::class, 'show']);
+        Route::post('notification-sound', [NotificationSoundController::class, 'upload']);
     });
 
     Route::prefix('monitoring')->group(function () {

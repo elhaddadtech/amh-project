@@ -5,6 +5,7 @@ export const useNotificationPollStore = defineStore('notificationPoll', {
   state: () => ({
     notifications: [],
     unreadCount: 0,
+    soundsEnabled: true,
     loading: false,
     lastPollAt: null,
     knownIds: new Set(),
@@ -17,6 +18,7 @@ export const useNotificationPollStore = defineStore('notificationPoll', {
         const { data } = await http.get('/notifications/pending', { skipLoadingBar: true })
         const list = Array.isArray(data.notifications) ? data.notifications : []
         this.unreadCount = typeof data.unread_count === 'number' ? data.unread_count : 0
+        this.soundsEnabled = data.sounds_enabled !== false
 
         const newItems = []
         for (const n of list) {
