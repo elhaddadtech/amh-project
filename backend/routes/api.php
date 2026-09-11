@@ -210,6 +210,7 @@ Route::middleware(['auth:sanctum', 'active.user', 'session.fresh', 'system.guard
         Route::apiResource('marques-pneu', MarquePneuController::class)->parameters([
             'marques-pneu' => 'marquePneu',
         ]);
+        Route::post('marques-pneu/reorder', [MarquePneuController::class, 'reorder']);
 
         Route::apiResource('causes-rejet', CauseRejetController::class)->parameters([
             'causes-rejet' => 'causeRejet',
@@ -229,12 +230,15 @@ Route::middleware(['auth:sanctum', 'active.user', 'session.fresh', 'system.guard
         Route::post('chrono-marques', [AdminChronoReferenceController::class, 'storeMarque']);
         Route::put('chrono-marques/{chrono_marque}', [AdminChronoReferenceController::class, 'updateMarque']);
         Route::delete('chrono-marques/{chrono_marque}', [AdminChronoReferenceController::class, 'destroyMarque']);
+        Route::post('chrono-marques/reorder', [AdminChronoReferenceController::class, 'reorderMarques']);
         Route::post('chrono-marque-options', [AdminChronoReferenceController::class, 'storeOption']);
         Route::put('chrono-marque-options/{chrono_marque_option}', [AdminChronoReferenceController::class, 'updateOption']);
         Route::delete('chrono-marque-options/{chrono_marque_option}', [AdminChronoReferenceController::class, 'destroyOption']);
+        Route::post('chrono-marque-options/reorder', [AdminChronoReferenceController::class, 'reorderOptions']);
         Route::post('chrono-v-max-options', [AdminChronoReferenceController::class, 'storeVmax']);
         Route::put('chrono-v-max-options/{chrono_v_max_option}', [AdminChronoReferenceController::class, 'updateVmax']);
         Route::delete('chrono-v-max-options/{chrono_v_max_option}', [AdminChronoReferenceController::class, 'destroyVmax']);
+        Route::post('chrono-v-max-options/reorder', [AdminChronoReferenceController::class, 'reorderVmax']);
 
         Route::post('intervention-reports/clear-cache', [AdminInterventionReportCacheController::class, 'clear']);
     });

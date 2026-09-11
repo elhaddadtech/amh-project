@@ -234,6 +234,60 @@ class AdminChronoReferenceController extends Controller
         return response()->json(null, 204);
     }
 
+    public function reorderMarques(Request $request): JsonResponse
+    {
+        $this->assertAdmin($request);
+
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer', 'exists:chrono_marques,id'],
+        ]);
+
+        foreach (array_values($data['ids']) as $index => $id) {
+            ChronoMarque::query()->whereKey($id)->update(['ordre' => $index + 1]);
+        }
+
+        $this->forgetChronoPublicCache();
+
+        return response()->json(['message' => 'Ordre mis à jour.']);
+    }
+
+    public function reorderOptions(Request $request): JsonResponse
+    {
+        $this->assertAdmin($request);
+
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer', 'exists:chrono_marque_options,id'],
+        ]);
+
+        foreach (array_values($data['ids']) as $index => $id) {
+            ChronoMarqueOption::query()->whereKey($id)->update(['ordre' => $index + 1]);
+        }
+
+        $this->forgetChronoPublicCache();
+
+        return response()->json(['message' => 'Ordre mis à jour.']);
+    }
+
+    public function reorderVmax(Request $request): JsonResponse
+    {
+        $this->assertAdmin($request);
+
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer', 'exists:chrono_v_max_options,id'],
+        ]);
+
+        foreach (array_values($data['ids']) as $index => $id) {
+            ChronoVMaxOption::query()->whereKey($id)->update(['ordre' => $index + 1]);
+        }
+
+        $this->forgetChronoPublicCache();
+
+        return response()->json(['message' => 'Ordre mis à jour.']);
+    }
+
     private function forgetChronoPublicCache(): void
     {
         Cache::forget(ApiCacheKeys::CHRONO_REFERENCES_INDEX);

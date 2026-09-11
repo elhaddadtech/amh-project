@@ -80,4 +80,20 @@ class MarquePneuController extends Controller
 
         return response()->json(['message' => 'Marque pneu supprimée.']);
     }
+
+    public function reorder(Request $request): JsonResponse
+    {
+        $this->authorize('reorder', MarquePneu::class);
+
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer', 'exists:marques_pneu,id'],
+        ]);
+
+        foreach (array_values($data['ids']) as $index => $id) {
+            MarquePneu::query()->whereKey($id)->update(['ordre' => $index + 1]);
+        }
+
+        return response()->json(['message' => 'Ordre mis à jour.']);
+    }
 }

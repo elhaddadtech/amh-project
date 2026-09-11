@@ -1050,13 +1050,30 @@ function openMarque(row) {
 async function saveMarque() {
   savingChrono.value = true
   try {
+    let savedId
     if (editMarqueId.value) {
       await http.put(`/admin/chrono-marques/${editMarqueId.value}`, marqueForm.value)
+      savedId = editMarqueId.value
     } else {
-      await http.post('/admin/chrono-marques', marqueForm.value)
+      const { data } = await http.post('/admin/chrono-marques', marqueForm.value)
+      savedId = data?.id
     }
     notify.success('Enregistré')
     modalMarque.value = false
+    await afterChronoMutation()
+    const marques = chronoRefsStore.adminMarques || []
+    const sorted = [...marques].sort((a, b) => (Number(a.ordre) || 0) - (Number(b.ordre) || 0) || (a.id || 0) - (b.id || 0))
+    if (savedId) {
+      const moved = sorted.find((q) => q.id === savedId)
+      if (moved) {
+        const targetPos = Math.min(Math.max(Number(moved.ordre) || 1, 1), sorted.length) - 1
+        const others = sorted.filter((q) => q.id !== savedId)
+        others.splice(targetPos, 0, moved)
+        await reorderList('/admin/chrono-marques/reorder', others)
+      }
+    } else {
+      await reorderList('/admin/chrono-marques/reorder', sorted)
+    }
     await afterChronoMutation()
   } catch (e) {
     notify.error(e?.response?.data?.message || 'Erreur')
@@ -1089,6 +1106,10 @@ async function delMarque(row) {
     await http.delete(`/admin/chrono-marques/${row.id}`)
     notify.success('Supprimé')
     await afterChronoMutation()
+    const marques = chronoRefsStore.adminMarques || []
+    const sorted = [...marques].sort((a, b) => (Number(a.ordre) || 0) - (Number(b.ordre) || 0) || (a.id || 0) - (b.id || 0))
+    await reorderList('/admin/chrono-marques/reorder', sorted)
+    await afterChronoMutation()
   } catch (e) {
     notify.error(e?.response?.data?.message || 'Erreur')
   }
@@ -1117,6 +1138,7 @@ function openOption(marqueRow, optionType, row) {
 async function saveOption() {
   savingChrono.value = true
   try {
+    let savedId
     if (editOptionId.value) {
       await http.put(`/admin/chrono-marque-options/${editOptionId.value}`, {
         option_type: optionForm.value.option_type,
@@ -1124,12 +1146,33 @@ async function saveOption() {
         ordre: optionForm.value.ordre,
         actif: optionForm.value.actif,
       })
+      savedId = editOptionId.value
     } else {
-      await http.post('/admin/chrono-marque-options', optionForm.value)
+      const { data } = await http.post('/admin/chrono-marque-options', optionForm.value)
+      savedId = data?.id
     }
     notify.success('Enregistré')
     modalOption.value = false
     await afterChronoMutation()
+    const marque = (chronoRefsStore.adminMarques || []).find((m) => m.id === optionForm.value.chrono_marque_id)
+    if (marque) {
+      const typeKey = optionForm.value.option_type
+      const allOpts = (marque.types || []).concat(marque.homologations || [])
+      const sameType = allOpts.filter((o) => o.option_type === typeKey)
+      const sorted = [...sameType].sort((a, b) => (Number(a.ordre) || 0) - (Number(b.ordre) || 0) || (a.id || 0) - (b.id || 0))
+      if (savedId) {
+        const moved = sorted.find((q) => q.id === savedId)
+        if (moved) {
+          const targetPos = Math.min(Math.max(Number(moved.ordre) || 1, 1), sorted.length) - 1
+          const others = sorted.filter((q) => q.id !== savedId)
+          others.splice(targetPos, 0, moved)
+          await reorderList('/admin/chrono-marque-options/reorder', others)
+        }
+      } else {
+        await reorderList('/admin/chrono-marque-options/reorder', sorted)
+      }
+      await afterChronoMutation()
+    }
   } catch (e) {
     notify.error(e?.response?.data?.message || 'Erreur')
   } finally {
@@ -1161,6 +1204,14 @@ async function delOption(row) {
     await http.delete(`/admin/chrono-marque-options/${row.id}`)
     notify.success('Supprimé')
     await afterChronoMutation()
+    const marque = (chronoRefsStore.adminMarques || []).find((m) => m.id === row.chrono_marque_id)
+    if (marque) {
+      const allOpts = (marque.types || []).concat(marque.homologations || [])
+      const sameType = allOpts.filter((o) => o.option_type === row.option_type)
+      const sorted = [...sameType].sort((a, b) => (Number(a.ordre) || 0) - (Number(b.ordre) || 0) || (a.id || 0) - (b.id || 0))
+      await reorderList('/admin/chrono-marque-options/reorder', sorted)
+      await afterChronoMutation()
+    }
   } catch (e) {
     notify.error(e?.response?.data?.message || 'Erreur')
   }
@@ -1177,13 +1228,30 @@ function openVmax(row) {
 async function saveVmax() {
   savingChrono.value = true
   try {
+    let savedId
     if (editVmaxId.value) {
       await http.put(`/admin/chrono-v-max-options/${editVmaxId.value}`, vmaxForm.value)
+      savedId = editVmaxId.value
     } else {
-      await http.post('/admin/chrono-v-max-options', vmaxForm.value)
+      const { data } = await http.post('/admin/chrono-v-max-options', vmaxForm.value)
+      savedId = data?.id
     }
     notify.success('Enregistré')
     modalVmax.value = false
+    await afterChronoMutation()
+    const vmaxOptions = chronoRefsStore.adminVmaxOptions || []
+    const sorted = [...vmaxOptions].sort((a, b) => (Number(a.ordre) || 0) - (Number(b.ordre) || 0) || (a.id || 0) - (b.id || 0))
+    if (savedId) {
+      const moved = sorted.find((q) => q.id === savedId)
+      if (moved) {
+        const targetPos = Math.min(Math.max(Number(moved.ordre) || 1, 1), sorted.length) - 1
+        const others = sorted.filter((q) => q.id !== savedId)
+        others.splice(targetPos, 0, moved)
+        await reorderList('/admin/chrono-v-max-options/reorder', others)
+      }
+    } else {
+      await reorderList('/admin/chrono-v-max-options/reorder', sorted)
+    }
     await afterChronoMutation()
   } catch (e) {
     notify.error(e?.response?.data?.message || 'Erreur')
@@ -1215,6 +1283,10 @@ async function delVmax(row) {
   try {
     await http.delete(`/admin/chrono-v-max-options/${row.id}`)
     notify.success('Supprimé')
+    await afterChronoMutation()
+    const vmaxOptions = chronoRefsStore.adminVmaxOptions || []
+    const sorted = [...vmaxOptions].sort((a, b) => (Number(a.ordre) || 0) - (Number(b.ordre) || 0) || (a.id || 0) - (b.id || 0))
+    await reorderList('/admin/chrono-v-max-options/reorder', sorted)
     await afterChronoMutation()
   } catch (e) {
     notify.error(e?.response?.data?.message || 'Erreur')
@@ -1294,13 +1366,37 @@ function openMp(row) {
   modalMp.value = true
 }
 
+async function reorderList(url, items) {
+  const ids = items.map((q) => q.id)
+  if (ids.length) await http.post(url, { ids })
+}
+
 async function saveMp() {
   savingMp.value = true
   try {
-    if (editMp.value) await http.put(`/admin/marques-pneu/${editMp.value}`, mpForm.value)
-    else await http.post('/admin/marques-pneu', mpForm.value)
+    let savedId
+    if (editMp.value) {
+      await http.put(`/admin/marques-pneu/${editMp.value}`, mpForm.value)
+      savedId = editMp.value
+    } else {
+      const { data } = await http.post('/admin/marques-pneu', mpForm.value)
+      savedId = data?.id
+    }
     notify.success('OK')
     modalMp.value = false
+    await loadMarquesPneu()
+    const sorted = [...marquesPneu.value].sort((a, b) => (Number(a.ordre) || 0) - (Number(b.ordre) || 0) || (a.id || 0) - (b.id || 0))
+    if (savedId) {
+      const moved = sorted.find((q) => q.id === savedId)
+      if (moved) {
+        const targetPos = Math.min(Math.max(Number(moved.ordre) || 1, 1), sorted.length) - 1
+        const others = sorted.filter((q) => q.id !== savedId)
+        others.splice(targetPos, 0, moved)
+        await reorderList('/admin/marques-pneu/reorder', others)
+      }
+    } else {
+      await reorderList('/admin/marques-pneu/reorder', sorted)
+    }
     await loadMarquesPneu()
   } catch (e) {
     notify.error(e?.response?.data?.message || 'Erreur')
@@ -1323,6 +1419,9 @@ async function delMp(row) {
   const ok = await confirmDelete(`Supprimer la marque pneu « ${row.libelle} » ?`)
   if (!ok) return
   await http.delete(`/admin/marques-pneu/${row.id}`)
+  await loadMarquesPneu()
+  const sorted = [...marquesPneu.value].sort((a, b) => (Number(a.ordre) || 0) - (Number(b.ordre) || 0) || (a.id || 0) - (b.id || 0))
+  await reorderList('/admin/marques-pneu/reorder', sorted)
   await loadMarquesPneu()
 }
 

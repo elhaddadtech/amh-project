@@ -31,4 +31,9 @@ class MarquePneuPolicy
     {
         return $user->active && $user->hasRole('admin');
     }
+
+    public function reorder(User $user): bool
+    {
+        return $user->active && $user->hasRole('admin');
+    }
 }
