@@ -1228,6 +1228,23 @@ watch(
   },
 )
 
+watch(
+  () => qForm.value.categorie,
+  (newCat) => {
+    qForm.value.ordre = nextOrdreInCategory(newCat)
+  },
+)
+
+function nextOrdreInCategory(cat) {
+  const key = (cat || '').trim().toUpperCase()
+  const maxOrdre = questions.value.reduce((max, q) => {
+    if ((q.categorie || '').trim().toUpperCase() !== key) return max
+    const n = Number(q?.ordre)
+    return Number.isFinite(n) ? Math.max(max, n) : max
+  }, 0)
+  return maxOrdre + 1
+}
+
 function openQ(row) {
   editQ.value = row?.id || null
   if (row) {
@@ -1239,15 +1256,12 @@ function openQ(row) {
     modalQ.value = true
     return
   }
-  const maxOrdre = questions.value.reduce((max, q) => {
-    const n = Number(q?.ordre)
-    return Number.isFinite(n) ? Math.max(max, n) : max
-  }, 0)
+  const defaultCat = 'VAI'
   qForm.value = {
-    categorie: 'VAI',
+    categorie: defaultCat,
     question_text: '',
     type_reponse: 'ok_nok',
-    ordre: maxOrdre + 1,
+    ordre: nextOrdreInCategory(defaultCat),
     actif: true,
   }
   modalQ.value = true
@@ -1324,13 +1338,42 @@ function openM(row) {
   modalM.value = true
 }
 
+async function reorderQuestionsInCategory(cat, movedId = null) {
+  const key = (cat || '').trim().toUpperCase()
+  let catQuestions = questions.value
+    .filter((q) => (q.categorie || '').trim().toUpperCase() === key)
+    .sort((a, b) => (Number(a.ordre) || 0) - (Number(b.ordre) || 0) || (a.id || 0) - (b.id || 0))
+
+  if (movedId) {
+    const moved = catQuestions.find((q) => q.id === movedId)
+    if (moved) {
+      const targetPos = Math.min(Math.max(Number(moved.ordre) || 1, 1), catQuestions.length) - 1
+      const others = catQuestions.filter((q) => q.id !== movedId)
+      others.splice(targetPos, 0, moved)
+      catQuestions = others
+    }
+  }
+
+  const ids = catQuestions.map((q) => q.id)
+  if (ids.length) await http.post('/admin/questions/reorder', { ids })
+}
+
 async function saveQ() {
   saving.value = true
   try {
-    if (editQ.value) await http.put(`/admin/questions/${editQ.value}`, qForm.value)
-    else await http.post('/admin/questions', qForm.value)
+    const cat = (qForm.value.categorie || '').trim().toUpperCase()
+    let savedId
+    if (editQ.value) {
+      await http.put(`/admin/questions/${editQ.value}`, qForm.value)
+      savedId = editQ.value
+    } else {
+      const { data } = await http.post('/admin/questions', qForm.value)
+      savedId = data?.id
+    }
     notify.success('OK')
     modalQ.value = false
+    await loadQuestions()
+    await reorderQuestionsInCategory(cat, savedId)
     await loadQuestions()
   } catch (e) {
     notify.error(e?.response?.data?.message || 'Erreur')
@@ -1357,7 +1400,10 @@ async function saveM() {
 async function delQ(x) {
   const ok = await confirmDelete('Supprimer cette question ?')
   if (!ok) return
+  const cat = (x.categorie || '').trim().toUpperCase()
   await http.delete(`/admin/questions/${x.id}`)
+  await loadQuestions()
+  await reorderQuestionsInCategory(cat)
   await loadQuestions()
 }
 async function delM(x) {

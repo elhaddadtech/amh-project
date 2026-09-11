@@ -45,7 +45,7 @@ class QuestionControleController extends Controller
 
         $data['created_by'] = $request->user()->id;
         if (! isset($data['ordre'])) {
-            $data['ordre'] = (int) (QuestionControle::query()->max('ordre') ?? 0) + 1;
+            $data['ordre'] = (int) (QuestionControle::query()->where('categorie', $data['categorie'])->max('ordre') ?? 0) + 1;
         }
 
         $q = QuestionControle::query()->create($data);
@@ -100,7 +100,7 @@ class QuestionControleController extends Controller
         ]);
 
         foreach (array_values($data['ids']) as $index => $id) {
-            QuestionControle::query()->whereKey($id)->update(['ordre' => $index]);
+            QuestionControle::query()->whereKey($id)->update(['ordre' => $index + 1]);
         }
 
         return response()->json(['message' => 'Ordre mis à jour.']);
