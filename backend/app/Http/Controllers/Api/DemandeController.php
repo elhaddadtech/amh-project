@@ -258,14 +258,7 @@ class DemandeController extends Controller
                         $q->where('technicien_id', $user->id);
                     });
             } elseif ($scope === 'technicien_non_traitees') {
-                $query->where(function (Builder $w) use ($user) {
-                    $w->where('assigned_to', $user->id);
-
-                    $claimableIds = $this->autoRoutingClaimableDemandeIds($user);
-                    if ($claimableIds !== []) {
-                        $w->orWhereIn('id', $claimableIds);
-                    }
-                })
+                $query->where('assigned_to', $user->id)
                     ->whereIn('statut', ['brouillon', 'en_attente_affectation', 'en_cours']);
             } elseif (in_array($scope, ['verificateur_traitees', 'technicien_traitees'], true)) {
                 $query->whereHas('interventions', function ($q) use ($user) {
@@ -273,14 +266,7 @@ class DemandeController extends Controller
                 })
                     ->whereIn('statut', ['terminee_technicien', 'en_attente_validation_rts', 'validee', 'rejetee']);
             } else {
-                $query->where(function (Builder $w) use ($user) {
-                    $w->where('assigned_to', $user->id);
-
-                    $claimableIds = $this->autoRoutingClaimableDemandeIds($user);
-                    if ($claimableIds !== []) {
-                        $w->orWhereIn('id', $claimableIds);
-                    }
-                });
+                $query->where('assigned_to', $user->id);
             }
         }
 
@@ -296,14 +282,7 @@ class DemandeController extends Controller
          * (l'ADV/administrateur affecte le RTC avant la soumission à validation).
          * L'onglet « Toutes » liste donc leurs propres demandes, pas tout le parc. */
         if ($user->hasRole(['rts', 'sous_rts']) && ! $user->hasRole(['admin', 'dv'])) {
-            $query->where(function (Builder $w) use ($user) {
-                $w->where('assigned_to', $user->id);
-
-                $claimableIds = $this->autoRoutingClaimableDemandeIds($user);
-                if ($claimableIds !== []) {
-                    $w->orWhereIn('id', $claimableIds);
-                }
-            });
+            $query->where('assigned_to', $user->id);
         }
 
         /* Rejetées : visibles dans « Toutes » (et onglet dédié) ; exclues des onglets par type de prestation. */
