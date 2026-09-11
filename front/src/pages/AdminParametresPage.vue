@@ -86,47 +86,62 @@
         <q-separator />
         <div class="admin-list-wrap">
           <q-skeleton v-if="loadingQuestions && !questions.length" type="rect" height="220px" class="q-ma-md" />
-          <q-banner
-            v-else-if="questions.length && !questionsGrouped.length"
-            dense
-            rounded
-            class="q-ma-md bg-grey-3 text-grey-9"
-          >
-            Aucune question ne correspond à ces filtres. Modifiez la recherche ou réinitialisez les filtres.
-          </q-banner>
-          <q-list v-else bordered separator>
+          <div v-else-if="questions.length && !questionsGrouped.length" class="q-pa-lg text-center">
+            <q-icon name="search_off" size="48px" color="grey-4" class="q-mb-sm" />
+            <div class="text-body1 text-grey-6">Aucune question ne correspond à ces filtres.</div>
+            <div class="text-caption text-grey-5 q-mt-xs">Modifiez la recherche ou réinitialisez les filtres.</div>
+          </div>
+          <div v-else class="q-pa-sm">
             <template v-for="g in questionsGrouped" :key="g.key">
-              <q-item-label header class="admin-ref-group-header text-weight-medium">
-                {{ g.label }}
-                <span class="text-grey-6 text-weight-regular">({{ g.count }})</span>
-              </q-item-label>
-              <q-item v-for="x in g.items" :key="x.id">
-                <q-item-section>
-                  <q-item-label class="text-weight-medium">{{ x.question_text }}</q-item-label>
-                  <q-item-label caption class="row items-center q-gutter-x-sm">
-                    <span>{{ x.type_reponse }} — ordre {{ x.ordre }}</span>
-                    <q-chip
-                      dense
-                      square
-                      size="sm"
-                      :color="isActiveRow(x) ? 'positive' : 'grey-8'"
-                      text-color="white"
-                      :icon="isActiveRow(x) ? 'check_circle' : 'visibility_off'"
-                    >
-                      {{ isActiveRow(x) ? 'Actif' : 'Inactif' }}
-                    </q-chip>
-                  </q-item-label>
-                </q-item-section>
-                <q-item-section side>
-                  <q-btn flat dense icon="edit" @click="openQ(x)"><q-tooltip>Modifier</q-tooltip></q-btn>
-                  <q-btn flat dense icon="delete" color="negative" @click="delQ(x)"><q-tooltip>Supprimer</q-tooltip></q-btn>
-                </q-item-section>
-              </q-item>
+              <div class="admin-ref-group-header row items-center q-gutter-sm q-mt-md q-mb-sm">
+                <q-icon :name="g.key === 'INSTALLATION' ? 'build' : g.key === 'VAI' ? 'verified' : g.key === 'VP' ? 'directions_car' : 'help_outline'" size="18px" color="primary" />
+                <span class="text-weight-bold text-primary text-uppercase" style="letter-spacing: 0.04em; font-size: 0.8rem;">{{ g.label }}</span>
+                <q-badge outline color="primary" class="text-weight-medium">{{ g.count }}</q-badge>
+              </div>
+              <div class="row q-col-gutter-sm q-mb-sm">
+                <div v-for="x in g.items" :key="x.id" class="col-12">
+                  <q-card flat bordered class="admin-ref-item-card">
+                    <q-card-section class="row items-center no-wrap q-py-sm q-px-md">
+                      <div class="admin-ref-item-order q-mr-md">
+                        <q-badge :color="isActiveRow(x) ? 'primary' : 'grey-6'" rounded class="text-weight-bold" style="width: 28px; height: 28px; line-height: 28px; font-size: 0.85rem; text-align: center; padding: 0;">
+                          {{ x.ordre }}
+                        </q-badge>
+                      </div>
+                      <div class="col">
+                        <div class="text-body2 text-weight-medium">{{ x.question_text }}</div>
+                        <div class="text-caption text-grey-6 q-mt-xs">
+                          <q-icon name="label" size="12px" class="q-mr-xs" />
+                          {{ x.type_reponse }}
+                        </div>
+                      </div>
+                      <q-chip
+                        dense
+                        square
+                        size="sm"
+                        :color="isActiveRow(x) ? 'positive' : 'grey-5'"
+                        text-color="white"
+                        :icon="isActiveRow(x) ? 'check_circle' : 'visibility_off'"
+                        class="q-mr-sm"
+                      >
+                        {{ isActiveRow(x) ? 'Actif' : 'Inactif' }}
+                      </q-chip>
+                      <q-btn flat dense round icon="edit" size="sm" color="primary" @click="openQ(x)">
+                        <q-tooltip>Modifier</q-tooltip>
+                      </q-btn>
+                      <q-btn flat dense round icon="delete" size="sm" color="negative" @click="delQ(x)">
+                        <q-tooltip>Supprimer</q-tooltip>
+                      </q-btn>
+                    </q-card-section>
+                  </q-card>
+                </div>
+              </div>
             </template>
-            <q-item v-if="!questions.length">
-              <q-item-section class="text-grey-6">Aucune question disponible.</q-item-section>
-            </q-item>
-          </q-list>
+            <div v-if="!questions.length" class="q-pa-lg text-center">
+              <q-icon name="quiz" size="56px" color="grey-3" class="q-mb-sm" />
+              <div class="text-body1 text-grey-5">Aucune question disponible.</div>
+              <div class="text-caption text-grey-4 q-mt-xs">Cliquez sur « Ajouter » pour créer la première question.</div>
+            </div>
+          </div>
         </div>
       </q-card>
     </q-tab-panel>
@@ -207,56 +222,60 @@
         <q-separator />
         <div class="admin-list-wrap">
           <q-skeleton v-if="loadingMateriels && !materiels.length" type="rect" height="220px" class="q-ma-md" />
-          <q-banner
-            v-else-if="materiels.length && !materielsGrouped.length"
-            dense
-            rounded
-            class="q-ma-md bg-grey-3 text-grey-9"
-          >
-            Aucun matériel ne correspond à ces filtres. Modifiez la recherche ou réinitialisez les filtres.
-          </q-banner>
-          <q-list v-else bordered separator>
+          <div v-else-if="materiels.length && !materielsGrouped.length" class="q-pa-lg text-center">
+            <q-icon name="search_off" size="48px" color="grey-4" class="q-mb-sm" />
+            <div class="text-body1 text-grey-6">Aucun matériel ne correspond à ces filtres.</div>
+            <div class="text-caption text-grey-5 q-mt-xs">Modifiez la recherche ou réinitialisez les filtres.</div>
+          </div>
+          <div v-else class="q-pa-sm">
             <template v-for="g in materielsGrouped" :key="g.key">
-              <q-item-label header class="admin-ref-group-header text-weight-medium">
-                {{ g.label }}
-                <span class="text-grey-6 text-weight-regular">({{ g.totalCount }})</span>
-              </q-item-label>
+              <div class="admin-ref-group-header row items-center q-gutter-sm q-mt-md q-mb-sm">
+                <q-icon :name="g.key === 'electronique' ? 'memory' : g.key === 'mécanique' ? 'settings' : 'category'" size="18px" color="secondary" />
+                <span class="text-weight-bold text-secondary text-uppercase" style="letter-spacing: 0.04em; font-size: 0.8rem;">{{ g.label }}</span>
+                <q-badge outline color="secondary" class="text-weight-medium">{{ g.totalCount }}</q-badge>
+              </div>
               <template v-for="sec in g.sections" :key="`${g.key}-${sec.key}`">
-                <q-item-label
-                  v-if="sec.items.length"
-                  header
-                  class="admin-ref-subgroup-header text-caption text-grey-7 text-weight-medium"
-                >
+                <div v-if="sec.items.length" class="text-caption text-grey-5 text-weight-medium q-ml-sm q-mb-xs" style="font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em;">
                   {{ sec.label }}
-                  <span class="text-grey-5">({{ sec.items.length }})</span>
-                </q-item-label>
-                <q-item v-for="x in sec.items" :key="x.id">
-                  <q-item-section>
-                    <q-item-label class="text-weight-medium">{{ x.code_amh }} — {{ x.designation }}</q-item-label>
-                    <q-item-label caption class="row items-center q-gutter-x-sm">
-                      <q-chip
-                        dense
-                        square
-                        size="sm"
-                        :color="isActiveRow(x) ? 'positive' : 'grey-8'"
-                        text-color="white"
-                        :icon="isActiveRow(x) ? 'check_circle' : 'visibility_off'"
-                      >
-                        {{ isActiveRow(x) ? 'Actif' : 'Inactif' }}
-                      </q-chip>
-                    </q-item-label>
-                  </q-item-section>
-                  <q-item-section side>
-                    <q-btn flat dense icon="edit" @click="openM(x)"><q-tooltip>Modifier</q-tooltip></q-btn>
-                    <q-btn flat dense icon="delete" color="negative" @click="delM(x)"><q-tooltip>Supprimer</q-tooltip></q-btn>
-                  </q-item-section>
-                </q-item>
+                </div>
+                <div class="row q-col-gutter-sm q-mb-sm">
+                  <div v-for="x in sec.items" :key="x.id" class="col-12">
+                    <q-card flat bordered class="admin-ref-item-card">
+                      <q-card-section class="row items-center no-wrap q-py-sm q-px-md">
+                        <q-avatar rounded :color="isActiveRow(x) ? 'secondary' : 'grey-5'" text-color="white" size="36px" icon="memory" class="q-mr-md" />
+                        <div class="col">
+                          <div class="text-body2 text-weight-medium">{{ x.code_amh }}</div>
+                          <div class="text-caption text-grey-6 q-mt-xs">{{ x.designation }}</div>
+                        </div>
+                        <q-chip
+                          dense
+                          square
+                          size="sm"
+                          :color="isActiveRow(x) ? 'positive' : 'grey-5'"
+                          text-color="white"
+                          :icon="isActiveRow(x) ? 'check_circle' : 'visibility_off'"
+                          class="q-mr-sm"
+                        >
+                          {{ isActiveRow(x) ? 'Actif' : 'Inactif' }}
+                        </q-chip>
+                        <q-btn flat dense round icon="edit" size="sm" color="secondary" @click="openM(x)">
+                          <q-tooltip>Modifier</q-tooltip>
+                        </q-btn>
+                        <q-btn flat dense round icon="delete" size="sm" color="negative" @click="delM(x)">
+                          <q-tooltip>Supprimer</q-tooltip>
+                        </q-btn>
+                      </q-card-section>
+                    </q-card>
+                  </div>
+                </div>
               </template>
             </template>
-            <q-item v-if="!materiels.length">
-              <q-item-section class="text-grey-6">Aucun matériel disponible.</q-item-section>
-            </q-item>
-          </q-list>
+            <div v-if="!materiels.length" class="q-pa-lg text-center">
+              <q-icon name="build" size="56px" color="grey-3" class="q-mb-sm" />
+              <div class="text-body1 text-grey-5">Aucun matériel disponible.</div>
+              <div class="text-caption text-grey-4 q-mt-xs">Cliquez sur « Ajouter » pour créer le premier matériel.</div>
+            </div>
+          </div>
         </div>
       </q-card>
     </q-tab-panel>
@@ -278,37 +297,54 @@
         </q-item>
         <q-separator />
         <q-skeleton v-if="loadingMarquesPneu && !marquesPneu.length" type="rect" height="220px" class="q-ma-md" />
-        <q-list v-else separator class="q-pa-sm">
-          <q-item v-for="row in marquesPneu" :key="row.id">
-            <q-item-section>
-              <q-item-label>{{ row.libelle }}</q-item-label>
-              <q-item-label caption>Ordre {{ row.ordre ?? 0 }}</q-item-label>
-            </q-item-section>
-            <q-item-section side>
-              <div class="row items-center no-wrap q-gutter-x-xs">
-                <q-chip
-                  dense
-                  size="sm"
-                  :color="row.actif ? 'positive' : 'grey-8'"
-                  text-color="white"
-                >
-                  {{ row.actif ? 'Active' : 'Inactive' }}
-                </q-chip>
-                <q-toggle
-                  dense
-                  color="positive"
-                  :model-value="!(row.actif === false || row.actif === 0 || row.actif === '0')"
-                  @update:model-value="(val) => patchMpActif(row, val)"
-                />
-                <q-btn flat dense icon="edit" @click="openMp(row)"><q-tooltip>Modifier</q-tooltip></q-btn>
-                <q-btn flat dense icon="delete" color="negative" @click="delMp(row)"><q-tooltip>Supprimer</q-tooltip></q-btn>
-              </div>
-            </q-item-section>
-          </q-item>
-          <q-item v-if="!marquesPneu.length">
-            <q-item-section class="text-grey-6">Aucune marque pneu — ajoutez au moins une entrée.</q-item-section>
-          </q-item>
-        </q-list>
+        <div v-else-if="!marquesPneu.length" class="q-pa-lg text-center">
+          <q-icon name="tire_repair" size="56px" color="grey-3" class="q-mb-sm" />
+          <div class="text-body1 text-grey-5">Aucune marque pneu disponible.</div>
+          <div class="text-caption text-grey-4 q-mt-xs">Cliquez sur « Ajouter » pour créer la première marque.</div>
+        </div>
+        <div v-else class="q-pa-sm">
+          <div class="row q-col-gutter-sm">
+            <div v-for="row in marquesPneu" :key="row.id" class="col-12">
+              <q-card flat bordered class="admin-ref-item-card">
+                <q-card-section class="row items-center no-wrap q-py-sm q-px-md">
+                  <div class="admin-ref-item-order q-mr-md">
+                    <q-badge :color="row.actif ? 'teal' : 'grey-6'" rounded class="text-weight-bold" style="width: 28px; height: 28px; line-height: 28px; font-size: 0.85rem; text-align: center; padding: 0;">
+                      {{ row.ordre ?? 0 }}
+                    </q-badge>
+                  </div>
+                  <q-avatar rounded :color="row.actif ? 'teal' : 'grey-5'" text-color="white" size="36px" icon="tire_repair" class="q-mr-md" />
+                  <div class="col">
+                    <div class="text-body2 text-weight-medium">{{ row.libelle }}</div>
+                  </div>
+                  <q-chip
+                    dense
+                    square
+                    size="sm"
+                    :color="row.actif ? 'positive' : 'grey-5'"
+                    text-color="white"
+                    :icon="row.actif ? 'check_circle' : 'visibility_off'"
+                    class="q-mr-sm"
+                  >
+                    {{ row.actif ? 'Active' : 'Inactive' }}
+                  </q-chip>
+                  <q-toggle
+                    dense
+                    color="positive"
+                    :model-value="!(row.actif === false || row.actif === 0 || row.actif === '0')"
+                    @update:model-value="(val) => patchMpActif(row, val)"
+                    class="q-mr-sm"
+                  />
+                  <q-btn flat dense round icon="edit" size="sm" color="teal" @click="openMp(row)">
+                    <q-tooltip>Modifier</q-tooltip>
+                  </q-btn>
+                  <q-btn flat dense round icon="delete" size="sm" color="negative" @click="delMp(row)">
+                    <q-tooltip>Supprimer</q-tooltip>
+                  </q-btn>
+                </q-card-section>
+              </q-card>
+            </div>
+          </div>
+        </div>
       </q-card>
     </q-tab-panel>
     <q-tab-panel name="chrono" class="q-pa-none chrono-ref-panel">
@@ -1522,24 +1558,6 @@ useDataRefreshListener(refreshAdminData)
 </script>
 
 <style scoped>
-.chrono-ref-page {
-  max-width: 1200px;
-}
-
-.chrono-ref-banner {
-  border: 1px solid rgba(0, 0, 0, 0.08);
-  background: rgba(245, 158, 11, 0.08);
-}
-
-.body--dark .chrono-ref-banner {
-  border-color: rgba(255, 255, 255, 0.12);
-  background: rgba(245, 158, 11, 0.1);
-}
-
-.chrono-ref-card {
-  overflow: hidden;
-}
-
 .admin-ref-card {
   overflow: hidden;
 }
@@ -1557,20 +1575,52 @@ useDataRefreshListener(refreshAdminData)
 }
 
 .admin-ref-group-header {
-  padding-top: 10px;
-  padding-bottom: 4px;
   letter-spacing: 0.02em;
 }
 
-.admin-ref-subgroup-header {
-  padding-top: 6px;
-  padding-bottom: 2px;
-  padding-left: 4px;
+.admin-ref-item-card {
+  border-radius: 8px;
+  transition: box-shadow 0.2s ease, transform 0.15s ease;
 }
 
-.body--dark .admin-ref-group-header,
-.body--dark .admin-ref-subgroup-header {
-  background: transparent;
+.admin-ref-item-card:hover {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  transform: translateY(-1px);
+}
+
+.body--dark .admin-ref-item-card:hover {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.admin-ref-item-order {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.admin-ref-item-order :deep(.q-badge) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.chrono-ref-page {
+  max-width: 1200px;
+}
+
+.chrono-ref-banner {
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  background: rgba(245, 158, 11, 0.08);
+}
+
+.body--dark .chrono-ref-banner {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(245, 158, 11, 0.1);
+}
+
+.chrono-ref-card {
+  overflow: hidden;
 }
 
 .chrono-ref-card-head {
