@@ -21,6 +21,7 @@ use App\Models\QuestionControle;
 use App\Models\ReponseQuestion;
 use App\Models\RejetDemande;
 use App\Models\User;
+use App\Models\UserNotification;
 use App\Models\Validation;
 use App\Models\Vehicule;
 use App\Models\WorkflowAffectation;
@@ -6943,6 +6944,13 @@ class DemandeController extends Controller
 
         $this->recordHistorique($demande, $oldStatut, $demande->statut, $actor->id, 'Affectation technicien');
 
+        $this->createNotification(
+            $assignee,
+            'assignment',
+            $demande,
+            'Une demande vous a été affectée — Demande #'.$demande->id
+        );
+
         $demande->refresh();
         $demande->ensureInterventionPhases($actor->id);
         $this->syncInterventionTechnicienForRole($demande, $assignee);
@@ -7579,6 +7587,8 @@ class DemandeController extends Controller
 
         $this->recordHistorique($demande, $old, $demande->statut, $request->user()->id, 'Soumission au RTC');
 
+        $this->notifyRole('rts', 'submitted_to_rts', $demande, 'Une demande a été soumise pour validation RTC — Demande #'.$demande->id);
+
         $this->syncDefaultMessengerParticipants($demande);
 
         $demande->load(['demandeType', 'client', 'vehicule', 'chronotachygraphe', 'creator', 'assignedUser']);
@@ -7591,6 +7601,9 @@ class DemandeController extends Controller
         $this->authorize('validateRts', $demande);
 
         $demande->markAsValideeByRts($request->user()->id, 'Validation RTC');
+
+        $this->notifyUser($demande->creator, 'validated', $demande, 'Votre demande #'.$demande->id.' a été validée');
+        $this->notifyUser($demande->assignedUser, 'validated', $demande, 'La demande #'.$demande->id.' a été validée');
 
         $this->syncDefaultMessengerParticipants($demande);
 
@@ -7626,6 +7639,9 @@ class DemandeController extends Controller
         ]);
 
         $this->recordHistorique($demande, $old, $demande->statut, $request->user()->id, 'Rejet RTC');
+
+        $this->notifyUser($demande->creator, 'rejected', $demande, 'Votre demande #'.$demande->id.' a été rejetée');
+        $this->notifyUser($demande->assignedUser, 'rejected', $demande, 'La demande #'.$demande->id.' a été rejetée');
 
         $this->syncDefaultMessengerParticipants($demande);
 
@@ -7891,6 +7907,30 @@ class DemandeController extends Controller
             \Log::warning('ar-php utf8Glyphs: '.$e->getMessage());
 
             return $text;
+        }
+    }
+
+    private function createNotification(User $user, string $type, ?Demande $demande, string $message): void
+    {
+        UserNotification::create([
+            'user_id' => $user->id,
+            'type' => $type,
+            'demande_id' => $demande?->id,
+            'message' => $message,
+        ]);
+    }
+
+    private function notifyRole(string $role, string $type, ?Demande $demande, string $message): void
+    {
+        User::query()->where('role', $role)->where('active', true)->each(function (User $user) use ($type, $demande, $message) {
+            $this->createNotification($user, $type, $demande, $message);
+        });
+    }
+
+    private function notifyUser(?User $user, string $type, ?Demande $demande, string $message): void
+    {
+        if ($user) {
+            $this->createNotification($user, $type, $demande, $message);
         }
     }
 }

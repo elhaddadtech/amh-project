@@ -31,6 +31,7 @@ use App\Http\Controllers\Api\SignatureMediaController;
 use App\Http\Controllers\Api\QuestionControleController;
 use App\Http\Controllers\Api\StatistiquesController;
 use App\Http\Controllers\Api\UserController;
+use App\Http\Controllers\Api\UserNotificationController;
 use App\Http\Controllers\Api\ValidationController;
 use App\Http\Controllers\Api\VehiculeController;
 use App\Http\Controllers\Api\WorkflowConfigController;
@@ -94,6 +95,10 @@ Route::middleware(['auth:sanctum', 'active.user', 'session.fresh', 'system.guard
     Route::post('messages', [MessageController::class, 'store']);
     Route::get('notifications/type-changes', [DemandeController::class, 'typeChangeNotifications']);
     Route::post('notifications/type-changes/{demande}/traitee', [DemandeController::class, 'markTypeChangeNotificationTreated']);
+    Route::get('notifications/pending', [UserNotificationController::class, 'pending']);
+    Route::get('notifications/unread-count', [UserNotificationController::class, 'unreadCount']);
+    Route::post('notifications/{notification}/read', [UserNotificationController::class, 'markRead']);
+    Route::post('notifications/read-all', [UserNotificationController::class, 'markAllRead']);
     Route::patch('messages/{message}/lu', [MessageController::class, 'markRead']);
 
     Route::get('conversations', [ConversationController::class, 'index']);

@@ -19,6 +19,7 @@ use App\Models\ReponseQuestion;
 use App\Models\RejetDemande;
 use App\Models\Test1000m;
 use App\Models\User;
+use App\Models\UserNotification;
 use App\Models\WorkflowAffectation;
 use App\Services\DemandeDefaultConversationSyncService;
 use App\Services\InterventionReportCacheService;
@@ -785,6 +786,9 @@ class InterventionController extends Controller
                 $this->autoRouteDemandeAfterTerminer($demande, $request->user());
             }
 
+            $this->notifyRole('admin', 'demande_completed', $demande, 'Une demande a été terminée par un technicien — Demande #'.$demande->id);
+            $this->notifyRole('adv', 'demande_completed', $demande, 'Une demande a été terminée par un technicien — Demande #'.$demande->id);
+
             app(DemandeDefaultConversationSyncService::class)->syncForDemande($demande);
         }
 
@@ -842,6 +846,20 @@ class InterventionController extends Controller
             'utilisateur_id' => $actor->id,
             'commentaire' => 'Routage automatique vers le rôle « '.$next.' ».',
         ]);
+
+        $this->notifyRole($next, 'new_demande', $demande, 'Nouvelle demande assignée — Demande #'.$demande->id);
+    }
+
+    private function notifyRole(string $role, string $type, Demande $demande, string $message): void
+    {
+        User::query()->where('role', $role)->where('active', true)->each(function (User $user) use ($type, $demande, $message) {
+            UserNotification::create([
+                'user_id' => $user->id,
+                'type' => $type,
+                'demande_id' => $demande->id,
+                'message' => $message,
+            ]);
+        });
     }
 
     public function rejeterDemande(Request $request, Intervention $intervention): JsonResponse|DemandeResource
