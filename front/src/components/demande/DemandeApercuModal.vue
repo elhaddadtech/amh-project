@@ -345,31 +345,6 @@
                 <q-separator />
                 <q-card-section>
                   <template v-if="currentInstallationInterventionId">
-                    <q-banner v-if="installationDistanceParcourueKm == null" rounded class="demande-apercu-banner demande-apercu-banner--warning q-mb-md">
-                      <template #avatar>
-                        <q-icon name="notifications_active" color="warning" size="md" />
-                      </template>
-                      <div class="text-weight-medium demande-apercu-warning-title q-mb-xs">
-                        Kilométrage parcouru obligatoire
-                      </div>
-                      <div class="text-body2 demande-apercu-muted">
-                        Renseignez le kilométrage parcouru (km) dans « Corriger les informations », onglet Véhicule,
-                        avant de commencer le traitement sur site.
-                      </div>
-                      <template #action>
-                        <q-btn
-                          outline
-                          color="primary"
-                          no-caps
-                          dense
-                          class="demande-apercu-action-btn"
-                          @click="correctionsOpen = true"
-                        >
-                          <q-icon name="notifications_active" size="18px" left />
-                          Corriger les informations
-                        </q-btn>
-                      </template>
-                    </q-banner>
                     <q-btn
                       color="primary"
                       unelevated
@@ -416,64 +391,6 @@
                     @click="declineDialogOpen = true"
                   />
                 </template>
-              </q-banner>
-              <div class="text-subtitle2 q-mb-sm row items-center q-gutter-sm">
-                <q-icon name="fact_check" color="primary" />
-                Traitement sur la demande
-              </div>
-              <template v-if="isVerificateur && currentVerificationInterventionId">
-                <q-banner
-                  v-if="fieldTechTraitementIssues.length > 0"
-                  rounded
-                  class="demande-apercu-banner demande-apercu-banner--warning q-mb-lg"
-                >
-                  <template #avatar>
-                    <q-icon name="notifications_active" color="warning" size="md" />
-                  </template>
-                  <div class="text-weight-medium demande-apercu-warning-title q-mb-xs">
-                    {{ isInstallationPlusVaiDemande ? 'Informations à valider avant la VAI' : 'Données à compléter' }}
-                  </div>
-                  <p class="text-body2 demande-apercu-muted q-mb-sm q-mt-xs">
-                    {{
-                      isInstallationPlusVaiDemande
-                        ? 'Vérifiez le véhicule, le chronotachygraphe et le kilométrage parcouru dans « Corriger les informations » avant d’ouvrir le traitement vérificateur.'
-                        : 'Renseignez les informations demandées avant de commencer la vérification sur site.'
-                    }}
-                  </p>
-                  <ul class="q-pl-md q-my-none demande-apercu-issue-list">
-                    <li v-for="iss in fieldTechTraitementIssues" :key="iss.id">{{ iss.label }}</li>
-                  </ul>
-                  <template #action>
-                    <q-btn
-                      outline
-                      color="primary"
-                      no-caps
-                      dense
-                      class="demande-apercu-action-btn"
-                      @click="correctionsOpen = true"
-                    >
-                      <q-icon name="edit_note" size="18px" left />
-                      Corriger les informations
-                    </q-btn>
-                  </template>
-                </q-banner>
-                <q-btn
-                  color="primary"
-                  unelevated
-                  icon="play_circle"
-                  label="Commencer le traitement"
-                  no-caps
-                  class="demande-apercu-action-btn"
-                  :disable="!canStartVerificateurTraitement"
-                  @click="openVerificateurTraitementModal"
-                />
-                <div v-if="!canStartVerificateurTraitement" class="text-caption demande-apercu-muted q-mt-sm">
-                  Complétez d'abord les informations demandées avant d'ouvrir l'écran de traitement.
-                </div>
-              </template>
-              <q-banner v-else-if="isVerificateur && !currentVerificationInterventionId" rounded class="demande-apercu-banner q-mb-lg">
-                Aucune intervention de vérification (VAI / VP) n’est encore disponible pour cette demande. Vérifiez
-                l’affectation ou contactez le gestionnaire.
               </q-banner>
             </template>
           </template>
