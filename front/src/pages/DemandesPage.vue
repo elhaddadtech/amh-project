@@ -1349,7 +1349,8 @@ useDataRefreshListener(refresh)
   flex-shrink: 0;
 }
 
-.demandes-page__search-btn {
+.demandes-page__search-btn,
+.demandes-page__export-btn {
   min-height: 40px;
   border-width: 1px;
   font-weight: 600;
