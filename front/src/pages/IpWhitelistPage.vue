@@ -302,20 +302,27 @@ function formatRelativeTime(dateStr) {
 
 function formatSessionDuration(sessions) {
   if (!sessions || !sessions.length) return null
-  const oldest = sessions.reduce((min, s) => {
-    const d = s.created_at ? new Date(s.created_at) : null
-    return d && d < min ? d : min
-  }, new Date())
   const now = new Date()
-  const diffMs = now - oldest
-  const diffSec = Math.floor(diffMs / 1000)
-  const diffMin = Math.floor(diffSec / 60)
-  const diffH = Math.floor(diffMin / 60)
-  const remainMin = diffMin % 60
+  let totalMs = 0
 
-  if (diffH > 0) return `${diffH}h${remainMin > 0 ? ` ${remainMin}m` : ''}`
-  if (diffMin > 0) return `${diffMin} min`
-  return `${diffSec}s`
+  for (const s of sessions) {
+    const login = s.created_at ? new Date(s.created_at) : null
+    if (!login) continue
+
+    const isActive = !s.expires_at || new Date(s.expires_at) > now
+    const end = isActive ? now : (s.last_used_at ? new Date(s.last_used_at) : login)
+    totalMs += Math.max(0, end - login)
+  }
+
+  if (totalMs <= 0) return '0s'
+  const totalSec = Math.floor(totalMs / 1000)
+  const totalMin = Math.floor(totalSec / 60)
+  const h = Math.floor(totalMin / 60)
+  const m = totalMin % 60
+
+  if (h > 0) return `${h}h${m > 0 ? ` ${m}m` : ''}`
+  if (m > 0) return `${m} min`
+  return `${totalSec}s`
 }
 
 function truncateUA(ua) {
