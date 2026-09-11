@@ -297,6 +297,8 @@
           <q-separator class="q-my-md" />
           <DemandeChatPanel v-if="detail?.id && !isDemandeRefusClient(detail)" :demande-id="Number(detail.id)" />
 
+          <div class="q-mt-lg" />
+
           <template v-if="authStore.hasRole(['installateur', 'verificateur']) && detail.statut !== 'rejetee'">
             <template v-if="isInstallateur">
               <div class="text-caption demande-apercu-muted q-mb-sm text-weight-medium q-mt-md">Actions</div>
