@@ -13,6 +13,8 @@ class AppSetting extends Model
 
     public const KEY_NOTIFICATION_SOUNDS_ENABLED = 'notification_sounds_enabled';
 
+    public const KEY_REMINDER_INTERVAL_MINUTES = 'reminder_interval_minutes';
+
     protected $fillable = [
         'key',
         'value',
@@ -74,5 +76,10 @@ class AppSetting extends Model
     public static function notificationSoundsEnabled(): bool
     {
         return self::getBool(self::KEY_NOTIFICATION_SOUNDS_ENABLED, true);
+    }
+
+    public static function reminderIntervalMinutes(): int
+    {
+        return max(1, (int) self::getValue(self::KEY_REMINDER_INTERVAL_MINUTES, 5));
     }
 }

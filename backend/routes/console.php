@@ -59,6 +59,11 @@ $event->when(function () {
     }
 });
 
+Schedule::command('notifications:send-reminders')
+    ->everyFiveMinutes()
+    ->withoutOverlapping(300)
+    ->appendOutputTo(storage_path('logs/notifications-reminders.log'));
+
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');

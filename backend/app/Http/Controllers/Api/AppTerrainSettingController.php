@@ -15,6 +15,7 @@ class AppTerrainSettingController extends Controller
             'reverification_fiche_terrain' => AppSetting::reverificationFicheTerrainRequired(),
             'auto_routing_enabled' => AppSetting::autoRoutingEnabled(),
             'notification_sounds_enabled' => AppSetting::notificationSoundsEnabled(),
+            'reminder_interval_minutes' => AppSetting::reminderIntervalMinutes(),
         ]);
     }
 
@@ -29,6 +30,7 @@ class AppTerrainSettingController extends Controller
             'reverification_fiche_terrain' => ['required', 'boolean'],
             'auto_routing_enabled' => ['sometimes', 'boolean'],
             'notification_sounds_enabled' => ['sometimes', 'boolean'],
+            'reminder_interval_minutes' => ['sometimes', 'integer', 'min:1', 'max:60'],
         ]);
 
         AppSetting::setValue(
@@ -47,6 +49,13 @@ class AppTerrainSettingController extends Controller
             AppSetting::setValue(
                 AppSetting::KEY_NOTIFICATION_SOUNDS_ENABLED,
                 (bool) $data['notification_sounds_enabled'],
+            );
+        }
+
+        if (array_key_exists('reminder_interval_minutes', $data)) {
+            AppSetting::setValue(
+                AppSetting::KEY_REMINDER_INTERVAL_MINUTES,
+                (int) $data['reminder_interval_minutes'],
             );
         }
 

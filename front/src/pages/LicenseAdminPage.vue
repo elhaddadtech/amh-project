@@ -121,6 +121,25 @@
             Activé : les techniciens et administrateurs entendent un son quand une notification arrive.
             Désactivé : les notifications sont silencieuses (toast visuel uniquement).
           </div>
+          <q-separator />
+          <div class="row items-center q-gutter-md">
+            <q-input
+              v-model.number="reminderIntervalMinutes"
+              type="number"
+              min="1"
+              max="60"
+              label="Intervalle rappels (minutes)"
+              outlined
+              dense
+              class="col-4"
+              :disable="savingTerrain"
+              @blur="saveTerrainSettings({ reminder: $event })"
+            />
+            <div class="text-caption text-grey-7 col">
+              Valeur stockée dans <code>app_settings.reminder_interval_minutes</code>.
+              Fréquence des rappels pour les demandes en attente d'affectation ou de validation.
+            </div>
+          </div>
           <q-spinner v-if="savingTerrain" color="primary" size="24px" />
         </div>
       </q-card-section>
@@ -188,6 +207,7 @@ const savingTerrain = ref(false)
 const terrainReverificationRequired = ref(true)
 const autoRoutingEnabled = ref(false)
 const notificationSoundsEnabled = ref(true)
+const reminderIntervalMinutes = ref(5)
 const activated = ref(false)
 const currentSerial = ref('')
 const serialValid = ref(false)
@@ -244,6 +264,7 @@ async function loadTerrainSettings() {
     terrainReverificationRequired.value = data?.reverification_fiche_terrain !== false
     autoRoutingEnabled.value = data?.auto_routing_enabled === true
     notificationSoundsEnabled.value = data?.notification_sounds_enabled !== false
+    reminderIntervalMinutes.value = data?.reminder_interval_minutes ?? 5
   } catch (error) {
     $q.notify({ type: 'negative', message: error?.response?.data?.message || 'Impossible de charger le paramètre terrain.' })
   } finally {
@@ -258,10 +279,12 @@ async function saveTerrainSettings(val) {
       reverification_fiche_terrain: !!terrainReverificationRequired.value,
       auto_routing_enabled: !!autoRoutingEnabled.value,
       notification_sounds_enabled: !!notificationSoundsEnabled.value,
+      reminder_interval_minutes: reminderIntervalMinutes.value,
     })
     terrainReverificationRequired.value = data?.reverification_fiche_terrain !== false
     autoRoutingEnabled.value = data?.auto_routing_enabled === true
     notificationSoundsEnabled.value = data?.notification_sounds_enabled !== false
+    reminderIntervalMinutes.value = data?.reminder_interval_minutes ?? 5
     if (typeof val === 'object' && val?.routing !== undefined) {
       $q.notify({
         type: 'positive',
@@ -276,6 +299,11 @@ async function saveTerrainSettings(val) {
           ? 'Sons de notification activés.'
           : 'Sons de notification désactivés.',
       })
+    } else if (typeof val === 'object' && val?.reminder !== undefined) {
+      $q.notify({
+        type: 'positive',
+        message: `Intervalle de rappels défini à ${reminderIntervalMinutes.value} minutes.`,
+      })
     } else {
       $q.notify({
         type: 'positive',
@@ -289,6 +317,8 @@ async function saveTerrainSettings(val) {
       autoRoutingEnabled.value = !val.routing
     } else if (typeof val === 'object' && val?.sound !== undefined) {
       notificationSoundsEnabled.value = !val.sound
+    } else if (typeof val === 'object' && val?.reminder !== undefined) {
+      // restore on error
     } else {
       terrainReverificationRequired.value = !val
     }

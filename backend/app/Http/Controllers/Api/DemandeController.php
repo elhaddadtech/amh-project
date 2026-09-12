@@ -6872,6 +6872,10 @@ class DemandeController extends Controller
 
         $claimed->load(['demandeType', 'client', 'vehicule', 'chronotachygraphe', 'creator', 'assignedUser']);
 
+        $this->createNotification($user, 'assignment', $claimed, $user);
+        $this->notifyRole('admin', 'demande_claimed', $claimed, $user);
+        $this->notifyRole('adv', 'demande_claimed', $claimed, $user);
+
         return new DemandeResource($claimed->fresh());
     }
 
@@ -6944,12 +6948,7 @@ class DemandeController extends Controller
 
         $this->recordHistorique($demande, $oldStatut, $demande->statut, $actor->id, 'Affectation technicien');
 
-        $this->createNotification(
-            $assignee,
-            'assignment',
-            $demande,
-            'Une demande vous a été affectée — Demande #'.$demande->id
-        );
+        $this->createNotification($assignee, 'assignment', $demande, $actor);
 
         $demande->refresh();
         $demande->ensureInterventionPhases($actor->id);
@@ -7587,7 +7586,7 @@ class DemandeController extends Controller
 
         $this->recordHistorique($demande, $old, $demande->statut, $request->user()->id, 'Soumission au RTC');
 
-        $this->notifyRole('rts', 'submitted_to_rts', $demande, 'Une demande a été soumise pour validation RTC — Demande #'.$demande->id);
+        $this->notifyRole('rts', 'submitted_to_rts', $demande);
 
         $this->syncDefaultMessengerParticipants($demande);
 
@@ -7602,8 +7601,8 @@ class DemandeController extends Controller
 
         $demande->markAsValideeByRts($request->user()->id, 'Validation RTC');
 
-        $this->notifyUser($demande->creator, 'validated', $demande, 'Votre demande #'.$demande->id.' a été validée');
-        $this->notifyUser($demande->assignedUser, 'validated', $demande, 'La demande #'.$demande->id.' a été validée');
+        $this->notifyUser($demande->creator, 'validated', $demande);
+        $this->notifyUser($demande->assignedUser, 'validated', $demande);
 
         $this->syncDefaultMessengerParticipants($demande);
 
@@ -7640,8 +7639,8 @@ class DemandeController extends Controller
 
         $this->recordHistorique($demande, $old, $demande->statut, $request->user()->id, 'Rejet RTC');
 
-        $this->notifyUser($demande->creator, 'rejected', $demande, 'Votre demande #'.$demande->id.' a été rejetée');
-        $this->notifyUser($demande->assignedUser, 'rejected', $demande, 'La demande #'.$demande->id.' a été rejetée');
+        $this->notifyUser($demande->creator, 'rejected', $demande);
+        $this->notifyUser($demande->assignedUser, 'rejected', $demande);
 
         $this->syncDefaultMessengerParticipants($demande);
 
@@ -7910,27 +7909,62 @@ class DemandeController extends Controller
         }
     }
 
-    private function createNotification(User $user, string $type, ?Demande $demande, string $message): void
+    private function formatDemandeLabel(Demande $demande): string
     {
+        $demande->loadMissing(['demandeType', 'client']);
+        $type = $demande->demandeType?->libelle ?? 'Demande';
+        $numero = $demande->numero_demande ?? '#'.$demande->id;
+
+        return "{$type} n°{$numero}";
+    }
+
+    private function buildNotificationMessage(string $type, Demande $demande, ?User $actor = null): string
+    {
+        $label = $this->formatDemandeLabel($demande);
+        $client = $demande->client?->nom ?? 'inconnu';
+        $actorName = $actor?->nom ?? 'un technicien';
+
+        return match ($type) {
+            'assignment' => "Nouvelle {$label} affectée à vous — Client {$client}",
+            'submitted_to_rts' => "{$label} soumise pour validation RTC — Client {$client}",
+            'validated' => "Votre {$label} a été validée par le RTC",
+            'rejected' => "Votre {$label} a été rejetée par le RTC",
+            'demande_completed' => "{$label} terminée par {$actorName} — Veuillez l'assigner",
+            'demande_claimed' => "{$label} prise en charge par {$actorName} — Client {$client}",
+            'new_demande' => "Nouvelle {$label} à traiter — Client {$client}",
+            default => "{$label} — Client {$client}",
+        };
+    }
+
+    private function createNotification(User $user, string $type, ?Demande $demande, ?User $actor = null): void
+    {
+        if (! $demande) {
+            return;
+        }
+
         UserNotification::create([
             'user_id' => $user->id,
             'type' => $type,
-            'demande_id' => $demande?->id,
-            'message' => $message,
+            'demande_id' => $demande->id,
+            'message' => $this->buildNotificationMessage($type, $demande, $actor),
         ]);
     }
 
-    private function notifyRole(string $role, string $type, ?Demande $demande, string $message): void
+    private function notifyRole(string $role, string $type, ?Demande $demande, ?User $actor = null): void
     {
-        User::query()->where('role', $role)->where('active', true)->each(function (User $user) use ($type, $demande, $message) {
-            $this->createNotification($user, $type, $demande, $message);
+        if (! $demande) {
+            return;
+        }
+
+        User::query()->where('role', $role)->where('active', true)->each(function (User $user) use ($type, $demande, $actor) {
+            $this->createNotification($user, $type, $demande, $actor);
         });
     }
 
-    private function notifyUser(?User $user, string $type, ?Demande $demande, string $message): void
+    private function notifyUser(?User $user, string $type, ?Demande $demande, ?User $actor = null): void
     {
-        if ($user) {
-            $this->createNotification($user, $type, $demande, $message);
+        if ($user && $demande) {
+            $this->createNotification($user, $type, $demande, $actor);
         }
     }
 }

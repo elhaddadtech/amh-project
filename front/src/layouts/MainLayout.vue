@@ -433,6 +433,8 @@ function notifIcon(type) {
     validated: 'check_circle',
     rejected: 'cancel',
     demande_completed: 'task_alt',
+    demande_claimed: 'assignment_ind',
+    reminder: 'alarm',
   }
   return icons[type] || 'notifications'
 }
@@ -445,6 +447,8 @@ function notifIconColor(type) {
     validated: 'positive',
     rejected: 'negative',
     demande_completed: 'secondary',
+    demande_claimed: 'secondary',
+    reminder: 'warning',
   }
   return colors[type] || 'grey-7'
 }

@@ -786,8 +786,8 @@ class InterventionController extends Controller
                 $this->autoRouteDemandeAfterTerminer($demande, $request->user());
             }
 
-            $this->notifyRole('admin', 'demande_completed', $demande, 'Une demande a été terminée par un technicien — Demande #'.$demande->id);
-            $this->notifyRole('adv', 'demande_completed', $demande, 'Une demande a été terminée par un technicien — Demande #'.$demande->id);
+            $this->notifyRole('admin', 'demande_completed', $demande, $request->user());
+            $this->notifyRole('adv', 'demande_completed', $demande, $request->user());
 
             app(DemandeDefaultConversationSyncService::class)->syncForDemande($demande);
         }
@@ -830,6 +830,9 @@ class InterventionController extends Controller
                 'commentaire' => 'Soumission RTC automatique (routage auto).',
             ]);
 
+            $label = $this->formatDemandeLabel($demande);
+            $this->notifyRole('rts', 'submitted_to_rts', $demande);
+
             return;
         }
 
@@ -847,11 +850,37 @@ class InterventionController extends Controller
             'commentaire' => 'Routage automatique vers le rôle « '.$next.' ».',
         ]);
 
-        $this->notifyRole($next, 'new_demande', $demande, 'Nouvelle demande assignée — Demande #'.$demande->id);
+        $label = $this->formatDemandeLabel($demande);
+        $this->notifyRole($next, 'new_demande', $demande);
     }
 
-    private function notifyRole(string $role, string $type, Demande $demande, string $message): void
+    private function formatDemandeLabel(Demande $demande): string
     {
+        $demande->loadMissing(['demandeType', 'client']);
+        $type = $demande->demandeType?->libelle ?? 'Demande';
+        $numero = $demande->numero_demande ?? '#'.$demande->id;
+
+        return "{$type} n°{$numero}";
+    }
+
+    private function buildNotificationMessage(string $type, Demande $demande, ?User $actor = null): string
+    {
+        $label = $this->formatDemandeLabel($demande);
+        $client = $demande->client?->nom ?? 'inconnu';
+        $actorName = $actor?->nom ?? 'un technicien';
+
+        return match ($type) {
+            'assignment' => "Nouvelle {$label} affectée à vous — Client {$client}",
+            'submitted_to_rts' => "{$label} soumise pour validation RTC — Client {$client}",
+            'demande_completed' => "{$label} terminée par {$actorName} — Veuillez l'assigner",
+            'new_demande' => "Nouvelle {$label} à traiter — Client {$client}",
+            default => "{$label} — Client {$client}",
+        };
+    }
+
+    private function notifyRole(string $role, string $type, Demande $demande, ?User $actor = null): void
+    {
+        $message = $this->buildNotificationMessage($type, $demande, $actor);
         User::query()->where('role', $role)->where('active', true)->each(function (User $user) use ($type, $demande, $message) {
             UserNotification::create([
                 'user_id' => $user->id,
