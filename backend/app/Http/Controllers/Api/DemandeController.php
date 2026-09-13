@@ -242,6 +242,11 @@ class DemandeController extends Controller {
     $isTechOnly = $user->hasRole(['installateur', 'verificateur'])
     && !$user->hasRole(['admin', 'dv', 'rts', 'sous_rts', 'rc', 'dr', 'rq']);
 
+    /* Routage auto : demandes réclamables par le rôle (assigned_to null, statut selon
+     * le prochain rôle attendu). Mélangées aux demandes déjà affectées au user pour que
+     * la file partagée soit visible — le premier clic (prendre) la verrouille. */
+    $claimableIds = $this->autoRoutingClaimableDemandeIds($user);
+
     if ($isTechOnly) {
       if (in_array($tab, ['rejetees', 'non_conformes'], true)) {
         $query->whereRejetNonConforme()
@@ -249,15 +254,25 @@ class DemandeController extends Controller {
                 $q->where('technicien_id', $user->id);
               });
       } elseif ($scope === 'technicien_non_traitees') {
-        $query->where('assigned_to', $user->id)
-              ->whereIn('statut', ['brouillon', 'en_attente_affectation', 'en_cours']);
+        $query->where(function (Builder $q) use ($user, $claimableIds): void {
+          $q->where('assigned_to', $user->id)
+            ->whereIn('statut', ['brouillon', 'en_attente_affectation', 'en_cours']);
+          if ($claimableIds !== []) {
+            $q->orWhereIn('id', $claimableIds);
+          }
+        });
       } elseif (in_array($scope, ['verificateur_traitees', 'technicien_traitees'], true)) {
         $query->whereHas('interventions', function ($q) use ($user) {
                 $q->where('technicien_id', $user->id);
               })
               ->whereIn('statut', ['terminee_technicien', 'en_attente_validation_rts', 'validee', 'rejetee']);
       } else {
-        $query->where('assigned_to', $user->id);
+        $query->where(function (Builder $q) use ($user, $claimableIds): void {
+          $q->where('assigned_to', $user->id);
+          if ($claimableIds !== []) {
+            $q->orWhereIn('id', $claimableIds);
+          }
+        });
       }
     }
 
@@ -271,9 +286,16 @@ class DemandeController extends Controller {
 
     /* RTC / S-RTC : uniquement les demandes qui leur sont assignées
      * (l'ADV/administrateur affecte le RTC avant la soumission à validation).
-     * L'onglet « Toutes » liste donc leurs propres demandes, pas tout le parc. */
+     * L'onglet « Toutes » liste donc leurs propres demandes, pas tout le parc.
+     * Avec le routage auto, les demandes réclamables (en_attente_validation_rts,
+     * assigned_to null) apparaissent dans la file partagée. */
     if ($user->hasRole(['rts', 'sous_rts']) && !$user->hasRole(['admin', 'dv'])) {
-      $query->where('assigned_to', $user->id);
+      $query->where(function (Builder $q) use ($user, $claimableIds): void {
+        $q->where('assigned_to', $user->id);
+        if ($claimableIds !== []) {
+          $q->orWhereIn('id', $claimableIds);
+        }
+      });
     }
 
     /* Rejetées : visibles dans « Toutes » (et onglet dédié) ; exclues des onglets par type de prestation. */
@@ -6704,6 +6726,10 @@ class DemandeController extends Controller {
     $this->notifyRole('admin', 'demande_claimed', $claimed, $user);
     $this->notifyRole('adv', 'demande_claimed', $claimed, $user);
 
+    /* La demande quitte la file réclamable : purge du cache pour que les collègues
+     * connectés la voient retirée de la liste dès le prochain rafraîchissement. */
+    Cache::forget('auto_routing_claimable:' . $role);
+
     return new DemandeResource($claimed->fresh());
   }
 
@@ -6765,11 +6791,20 @@ class DemandeController extends Controller {
       return;
     }
 
-    $assignee = User::query()
+    $online = User::query()
       ->onlineForRole($role)
       ->orderByDesc('last_seen_at')
       ->orderBy('id')
-      ->first();
+      ->get();
+
+    /* Répartition « premier clic gagne » : plusieurs comptes du rôle en ligne
+     * simultanément → pas de pré-affectation, la demande reste réclamable. */
+    if ($online->count() >= 2) {
+      $this->notifyRole($role, 'new_demande', $demande, $actor);
+      return;
+    }
+
+    $assignee = $online->first();
 
     if (!$assignee) {
       $assignee = User::query()

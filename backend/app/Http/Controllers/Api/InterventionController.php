@@ -840,8 +840,9 @@ class InterventionController extends Controller {
     $assignee = $this->pickAutoRoutingAssignee([$next]);
 
     if (!$assignee) {
-      /* Aucun compte disponible pour le rôle attendu : on laisse la demande en attente
-       * d'affectation (avec le rôle cible en méta) et on notifie le rôle concerné. */
+      /* Aucun compte disponible pour le rôle attendu OU plusieurs comptes en ligne en
+       * même temps (« premier clic gagne ») : la demande reste en file partagée,
+       * réclamable par le premier technicien du rôle qui l'ouvre (prendre). */
       $demande->statut             = 'en_attente_affectation';
       $demande->assigned_to        = null;
       $meta['reaffect_role_cible'] = $next;
@@ -872,17 +873,28 @@ class InterventionController extends Controller {
    * Sélectionne le technicien / RTC à affecter pour le routage auto :
    * priorité aux comptes en ligne (les plus récemment actifs), sinon premier compte actif.
    *
+   * Répartition « premier clic gagne » : lorsque plusieurs comptes du rôle sont en
+   * ligne simultanément, on n'en désigne aucun — la demande reste réclamable (file
+   * partagée, prise par le premier technicien qui l'ouvre). Un seul compte en ligne
+   * (ou aucun) : affectation directe.
+   *
    * @param  list<string>  $roles
    */
   private function pickAutoRoutingAssignee(array $roles): ?User {
-    $assignee = User::query()
+    $online = User::query()
       ->onlineForRole($roles)
       ->orderByDesc('last_seen_at')
       ->orderBy('id')
-      ->first();
+      ->get();
 
-    if ($assignee) {
-      return $assignee;
+    if ($online->count() >= 2) {
+      /* Plusieurs comptes en ligne du rôle : pas de pré-affectation, la demande
+       * reste réclamable — le premier clic (prendre) remporte la demande. */
+      return null;
+    }
+
+    if ($online->count() === 1) {
+      return $online->first();
     }
 
     return User::query()
