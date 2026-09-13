@@ -59,12 +59,13 @@ class SendReminderNotificationsCommand extends Command
         $sent = 0;
         $demandes = Demande::query()
             ->whereIn('id', $demandes)
-            ->with(['demandeType', 'client'])
+            ->with(['demandeType', 'vehicule'])
             ->get();
 
         foreach ($demandes as $demande) {
             $label = $this->formatDemandeLabel($demande);
             $temps = $this->formatDuration($demande->updated_at);
+            $proprietaire = $demande->vehicule?->proprietaire ?? 'inconnu';
 
             foreach ($roleUsers as $userId) {
                 if (isset($recentlyNotified[$demande->id][$userId])) {
@@ -75,7 +76,7 @@ class SendReminderNotificationsCommand extends Command
                     'user_id' => $userId,
                     'type' => 'reminder',
                     'demande_id' => $demande->id,
-                    'message' => "Rappel : {$label} — Client {$demande->client?->nom ?? 'inconnu'} attend une affectation depuis {$temps}",
+                    'message' => "Rappel : {$label} — Propriétaire {$proprietaire} attend une affectation depuis {$temps}",
                     'created_at' => now(),
                 ]);
                 $sent++;
@@ -116,12 +117,13 @@ class SendReminderNotificationsCommand extends Command
         $sent = 0;
         $demandes = Demande::query()
             ->whereIn('id', $demandes)
-            ->with(['demandeType', 'client'])
+            ->with(['demandeType', 'vehicule'])
             ->get();
 
         foreach ($demandes as $demande) {
             $label = $this->formatDemandeLabel($demande);
             $temps = $this->formatDuration($demande->updated_at);
+            $proprietaire = $demande->vehicule?->proprietaire ?? 'inconnu';
 
             foreach ($roleUsers as $userId) {
                 if (isset($recentlyNotified[$demande->id][$userId])) {
@@ -132,7 +134,7 @@ class SendReminderNotificationsCommand extends Command
                     'user_id' => $userId,
                     'type' => 'reminder',
                     'demande_id' => $demande->id,
-                    'message' => "Rappel : {$label} — Client {$demande->client?->nom ?? 'inconnu'} attend la validation RTC depuis {$temps}",
+                    'message' => "Rappel : {$label} — Propriétaire {$proprietaire} attend la validation RTC depuis {$temps}",
                     'created_at' => now(),
                 ]);
                 $sent++;

@@ -32,21 +32,23 @@
             dense
             icon="notifications"
             class="action-btn"
+            @click="notifPollStore.poll()"
           >
             <q-badge v-if="notifUnreadCount > 0" floating color="info" :label="notifUnreadCount > 99 ? '99+' : String(notifUnreadCount)" />
             <q-tooltip>Notifications</q-tooltip>
             <q-menu anchor="bottom right" self="top right" :offset="[0, 8]">
-              <q-list style="min-width: 360px; max-width: 460px" separator>
+              <q-list style="min-width: 380px; max-width: 480px" separator>
                 <q-item-label header class="notif-header row items-center justify-between">
-                  <span>Notifications</span>
+                  <span>Mes notifications</span>
                   <q-btn
                     v-if="notifPollStore.notifications.length > 0"
                     flat
                     dense
                     no-caps
-                    color="primary"
+                    color="negative"
                     size="sm"
-                    label="Tout marquer lu"
+                    icon="delete_sweep"
+                    label="Tout supprimer"
                     @click="notifPollStore.markAllRead()"
                   />
                 </q-item-label>
@@ -57,6 +59,7 @@
                     class="notif-item"
                     clickable
                     v-ripple
+                    @click="openDemandeFromNotif(n)"
                   >
                     <q-item-section avatar>
                       <q-avatar :color="notifIconColor(n.type)" text-color="white" size="36px">
@@ -65,7 +68,15 @@
                     </q-item-section>
                     <q-item-section>
                       <q-item-label class="text-body2">{{ n.message }}</q-item-label>
-                      <q-item-label caption>{{ formatNotifTime(n.created_at) }}</q-item-label>
+                      <q-item-label caption class="row items-center q-gutter-xs">
+                        <q-badge v-if="n.numero_demande" :color="notifBadgeColor(n.statut)" outline size="sm">
+                          {{ n.numero_demande }}
+                        </q-badge>
+                        <q-badge v-if="n.demande_type" color="primary" outline size="sm">
+                          {{ n.demande_type }}
+                        </q-badge>
+                        <span class="q-ml-xs">{{ formatNotifTime(n.created_at) }}</span>
+                      </q-item-label>
                     </q-item-section>
                     <q-item-section side>
                       <q-btn
@@ -73,17 +84,20 @@
                         round
                         dense
                         color="grey-7"
-                        icon="done"
+                        icon="close"
                         size="sm"
                         @click.stop="notifPollStore.markRead(n.id)"
                       >
-                        <q-tooltip>Marquer comme lu</q-tooltip>
+                        <q-tooltip>Supprimer</q-tooltip>
                       </q-btn>
                     </q-item-section>
                   </q-item>
                   <q-item v-if="notifPollStore.notifications.length === 0" class="notif-item">
                     <q-item-section>
-                      <q-item-label caption class="text-center q-py-sm">Aucune notification</q-item-label>
+                      <q-item-label caption class="text-center q-py-lg">
+                        <q-icon name="notifications_none" size="32px" color="grey-5" class="q-mb-sm" /><br />
+                        Aucune notification
+                      </q-item-label>
                     </q-item-section>
                   </q-item>
                 </q-scroll-area>
@@ -285,7 +299,7 @@ const mailboxStore = useMailboxStore()
 const dataRefreshStore = useDataRefreshStore()
 const typeChangeNotifsStore = useTypeChangeNotificationsStore()
 const notifPollStore = useNotificationPollStore()
-const { markUserInteracted, playSound } = useNotificationSound()
+const { playSound } = useNotificationSound()
 
 const mailboxUnread = computed(() => mailboxStore.unreadCount)
 const typeChangeNotifCount = computed(() => typeChangeNotifsStore.count)
@@ -307,6 +321,7 @@ let notifPollTimerId = null
 let removeBeforeEachHook = null
 let removeAfterEachHook = null
 let removeOnErrorHook = null
+let firstNotifPollDone = false
 
 const NOTIF_POLL_MS = 10000
 
@@ -314,20 +329,23 @@ async function pollNotifications() {
   if (authStore.hasRole(['signature_client'])) return
   const newItems = await notifPollStore.poll()
   if (newItems && newItems.length > 0) {
-    if (notifPollStore.soundsEnabled) {
-      playSound()
-    }
-    for (const n of newItems) {
-      $q.notify({
-        message: n.message,
-        type: 'info',
-        icon: 'notifications',
-        timeout: 5000,
-        position: 'top-right',
-        classes: 'notification-toast',
-      })
+    if (firstNotifPollDone) {
+      if (notifPollStore.soundsEnabled) {
+        playSound()
+      }
+      for (const n of newItems) {
+        $q.notify({
+          message: n.message,
+          type: 'info',
+          icon: 'notifications',
+          timeout: 5000,
+          position: 'top-right',
+          classes: 'notification-toast',
+        })
+      }
     }
   }
+  firstNotifPollDone = true
 }
 
 /** Pool clients du wizard (recherche étape 1) : doit suivre les créations hors assistant. */
@@ -355,8 +373,6 @@ const canSeeTypeChangeNotifications = computed(
 )
 
 onMounted(() => {
-  document.addEventListener('click', markUserInteracted, { once: true })
-
   if (isSuperAdminOnlyUser.value) {
     if (
       route.path !== '/configuration-centre' &&
@@ -409,7 +425,6 @@ onUnmounted(() => {
     window.clearInterval(notifPollTimerId)
     notifPollTimerId = null
   }
-  document.removeEventListener('click', markUserInteracted)
   if (typeof removeBeforeEachHook === 'function') removeBeforeEachHook()
   if (typeof removeAfterEachHook === 'function') removeAfterEachHook()
   if (typeof removeOnErrorHook === 'function') removeOnErrorHook()
@@ -577,7 +592,22 @@ async function markTypeChangeNotifTreated(id) {
 /** Ouvre la page demandes ciblée sur la demande (query ?demande_id=). */
 function openDemandeFromNotif(item) {
   if (!item?.id) return
-  router.push({ path: '/demandes', query: { demande_id: String(item.id) } })
+  const demandeId = item.demande_id || item.id
+  notifPollStore.markRead(item.id)
+  router.push({ path: '/demandes', query: { demande_id: String(demandeId) } })
+}
+
+function notifBadgeColor(statut) {
+  const colors = {
+    en_attente_affectation: 'orange',
+    en_cours: 'primary',
+    terminee_technicien: 'positive',
+    en_attente_validation_rts: 'warning',
+    validee: 'positive',
+    rejetee: 'negative',
+    brouillon: 'grey',
+  }
+  return colors[statut] || 'grey'
 }
 </script>
 

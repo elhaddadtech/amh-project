@@ -12,7 +12,7 @@ export const useNotificationPollStore = defineStore('notificationPoll', {
   }),
   actions: {
     async poll() {
-      if (this.loading) return
+      if (this.loading) return []
       this.loading = true
       try {
         const { data } = await http.get('/notifications/pending', { skipLoadingBar: true })

@@ -786,6 +786,7 @@ class InterventionController extends Controller
                 $this->autoRouteDemandeAfterTerminer($demande, $request->user());
             }
 
+            $this->clearDemandeNotifications($demande);
             $this->notifyRole('admin', 'demande_completed', $demande, $request->user());
             $this->notifyRole('adv', 'demande_completed', $demande, $request->user());
 
@@ -856,25 +857,30 @@ class InterventionController extends Controller
 
     private function formatDemandeLabel(Demande $demande): string
     {
-        $demande->loadMissing(['demandeType', 'client']);
+        $demande->loadMissing(['demandeType', 'vehicule']);
         $type = $demande->demandeType?->libelle ?? 'Demande';
         $numero = $demande->numero_demande ?? '#'.$demande->id;
 
         return "{$type} n°{$numero}";
     }
 
+    private function getProprietaire(Demande $demande): string
+    {
+        return $demande->vehicule?->proprietaire ?? 'inconnu';
+    }
+
     private function buildNotificationMessage(string $type, Demande $demande, ?User $actor = null): string
     {
         $label = $this->formatDemandeLabel($demande);
-        $client = $demande->client?->nom ?? 'inconnu';
+        $proprietaire = $this->getProprietaire($demande);
         $actorName = $actor?->nom ?? 'un technicien';
 
         return match ($type) {
-            'assignment' => "Nouvelle {$label} affectée à vous — Client {$client}",
-            'submitted_to_rts' => "{$label} soumise pour validation RTC — Client {$client}",
+            'assignment' => "Nouvelle {$label} affectée à vous — Propriétaire {$proprietaire}",
+            'submitted_to_rts' => "{$label} soumise pour validation RTC — Propriétaire {$proprietaire}",
             'demande_completed' => "{$label} terminée par {$actorName} — Veuillez l'assigner",
-            'new_demande' => "Nouvelle {$label} à traiter — Client {$client}",
-            default => "{$label} — Client {$client}",
+            'new_demande' => "Nouvelle {$label} à traiter — Propriétaire {$proprietaire}",
+            default => "{$label} — Propriétaire {$proprietaire}",
         };
     }
 
@@ -887,8 +893,16 @@ class InterventionController extends Controller
                 'type' => $type,
                 'demande_id' => $demande->id,
                 'message' => $message,
+                'created_at' => now(),
             ]);
         });
+    }
+
+    private function clearDemandeNotifications(Demande $demande): void
+    {
+        UserNotification::query()
+            ->where('demande_id', $demande->id)
+            ->delete();
     }
 
     public function rejeterDemande(Request $request, Intervention $intervention): JsonResponse|DemandeResource

@@ -16,6 +16,7 @@ class UserNotification extends Model
         'demande_id',
         'message',
         'read_at',
+        'created_at',
     ];
 
     protected function casts(): array

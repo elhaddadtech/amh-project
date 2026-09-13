@@ -15,10 +15,24 @@ class UserNotificationController extends Controller
         $notifications = UserNotification::query()
             ->forUser($request->user()->id)
             ->unread()
-            ->with('demande:id,numero_certificat,statut')
+            ->with([
+                'demande:id,numero_demande,statut,type_demande_id',
+                'demande.demandeType:id,libelle',
+            ])
             ->orderByDesc('created_at')
             ->limit(50)
-            ->get();
+            ->get()
+            ->map(fn ($n) => [
+                'id' => $n->id,
+                'type' => $n->type,
+                'message' => $n->message,
+                'demande_id' => $n->demande_id,
+                'numero_demande' => $n->demande?->numero_demande,
+                'statut' => $n->demande?->statut,
+                'demande_type' => $n->demande?->demandeType?->libelle,
+                'created_at' => $n->created_at?->toISOString(),
+            ])
+            ->values();
 
         return response()->json([
             'notifications' => $notifications,
@@ -43,9 +57,9 @@ class UserNotificationController extends Controller
             return response()->json(['message' => 'Non autorisé.'], 403);
         }
 
-        $notification->update(['read_at' => now()]);
+        $notification->delete();
 
-        return response()->json(['message' => 'Notification marquée comme lue.']);
+        return response()->json(['message' => 'Notification supprimée.']);
     }
 
     public function markAllRead(Request $request): JsonResponse
@@ -53,8 +67,8 @@ class UserNotificationController extends Controller
         UserNotification::query()
             ->forUser($request->user()->id)
             ->unread()
-            ->update(['read_at' => now()]);
+            ->delete();
 
-        return response()->json(['message' => 'Toutes les notifications ont été marquées comme lues.']);
+        return response()->json(['message' => 'Toutes les notifications ont été supprimées.']);
     }
 }

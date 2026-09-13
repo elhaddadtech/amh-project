@@ -517,6 +517,9 @@ class DemandeController extends Controller
 
             $demande->load(['demandeType', 'client', 'vehicule', 'chronotachygraphe', 'creator', 'assignedUser']);
 
+            $this->notifyRole('admin', 'new_demande', $demande);
+            $this->notifyRole('adv', 'new_demande', $demande);
+
             return new DemandeResource($demande);
         });
     }
@@ -709,6 +712,14 @@ class DemandeController extends Controller
             }
 
             $demande->load(['demandeType', 'client', 'vehicule', 'chronotachygraphe', 'creator', 'assignedUser', 'photosDocuments']);
+
+            if (! $isClientRefusal) {
+                $this->notifyRole('admin', 'new_demande', $demande);
+                $this->notifyRole('adv', 'new_demande', $demande);
+                if ($assignedToId) {
+                    $this->createNotification($assignee, 'assignment', $demande, $user);
+                }
+            }
 
             return new DemandeResource($demande);
         });
@@ -6872,6 +6883,7 @@ class DemandeController extends Controller
 
         $claimed->load(['demandeType', 'client', 'vehicule', 'chronotachygraphe', 'creator', 'assignedUser']);
 
+        $this->clearDemandeNotifications($claimed);
         $this->createNotification($user, 'assignment', $claimed, $user);
         $this->notifyRole('admin', 'demande_claimed', $claimed, $user);
         $this->notifyRole('adv', 'demande_claimed', $claimed, $user);
@@ -6948,6 +6960,7 @@ class DemandeController extends Controller
 
         $this->recordHistorique($demande, $oldStatut, $demande->statut, $actor->id, 'Affectation technicien');
 
+        $this->clearDemandeNotifications($demande);
         $this->createNotification($assignee, 'assignment', $demande, $actor);
 
         $demande->refresh();
@@ -7601,6 +7614,7 @@ class DemandeController extends Controller
 
         $demande->markAsValideeByRts($request->user()->id, 'Validation RTC');
 
+        $this->clearDemandeNotifications($demande);
         $this->notifyUser($demande->creator, 'validated', $demande);
         $this->notifyUser($demande->assignedUser, 'validated', $demande);
 
@@ -7639,6 +7653,7 @@ class DemandeController extends Controller
 
         $this->recordHistorique($demande, $old, $demande->statut, $request->user()->id, 'Rejet RTC');
 
+        $this->clearDemandeNotifications($demande);
         $this->notifyUser($demande->creator, 'rejected', $demande);
         $this->notifyUser($demande->assignedUser, 'rejected', $demande);
 
@@ -7673,7 +7688,10 @@ class DemandeController extends Controller
         $this->recordHistorique($demande, $old, $demande->statut, $request->user()->id, 'Réaffectation après rejet');
 
         if (! empty($data['assigned_to'])) {
-            $this->syncInterventionTechnicienForRole($demande->refresh(), User::query()->findOrFail($data['assigned_to']));
+            $assignee = User::query()->findOrFail($data['assigned_to']);
+            $this->clearDemandeNotifications($demande);
+            $this->createNotification($assignee, 'assignment', $demande, $request->user());
+            $this->syncInterventionTechnicienForRole($demande->refresh(), $assignee);
         }
 
         $this->syncDefaultMessengerParticipants($demande);
@@ -7911,28 +7929,33 @@ class DemandeController extends Controller
 
     private function formatDemandeLabel(Demande $demande): string
     {
-        $demande->loadMissing(['demandeType', 'client']);
+        $demande->loadMissing(['demandeType', 'vehicule']);
         $type = $demande->demandeType?->libelle ?? 'Demande';
         $numero = $demande->numero_demande ?? '#'.$demande->id;
 
         return "{$type} n°{$numero}";
     }
 
+    private function getProprietaire(Demande $demande): string
+    {
+        return $demande->vehicule?->proprietaire ?? 'inconnu';
+    }
+
     private function buildNotificationMessage(string $type, Demande $demande, ?User $actor = null): string
     {
         $label = $this->formatDemandeLabel($demande);
-        $client = $demande->client?->nom ?? 'inconnu';
+        $proprietaire = $this->getProprietaire($demande);
         $actorName = $actor?->nom ?? 'un technicien';
 
         return match ($type) {
-            'assignment' => "Nouvelle {$label} affectée à vous — Client {$client}",
-            'submitted_to_rts' => "{$label} soumise pour validation RTC — Client {$client}",
+            'assignment' => "Nouvelle {$label} affectée à vous — Propriétaire {$proprietaire}",
+            'submitted_to_rts' => "{$label} soumise pour validation RTC — Propriétaire {$proprietaire}",
             'validated' => "Votre {$label} a été validée par le RTC",
             'rejected' => "Votre {$label} a été rejetée par le RTC",
             'demande_completed' => "{$label} terminée par {$actorName} — Veuillez l'assigner",
-            'demande_claimed' => "{$label} prise en charge par {$actorName} — Client {$client}",
-            'new_demande' => "Nouvelle {$label} à traiter — Client {$client}",
-            default => "{$label} — Client {$client}",
+            'demande_claimed' => "{$label} prise en charge par {$actorName} — Propriétaire {$proprietaire}",
+            'new_demande' => "Nouvelle {$label} à traiter — Propriétaire {$proprietaire}",
+            default => "{$label} — Propriétaire {$proprietaire}",
         };
     }
 
@@ -7947,6 +7970,7 @@ class DemandeController extends Controller
             'type' => $type,
             'demande_id' => $demande->id,
             'message' => $this->buildNotificationMessage($type, $demande, $actor),
+            'created_at' => now(),
         ]);
     }
 
@@ -7966,5 +7990,12 @@ class DemandeController extends Controller
         if ($user && $demande) {
             $this->createNotification($user, $type, $demande, $actor);
         }
+    }
+
+    private function clearDemandeNotifications(Demande $demande): void
+    {
+        UserNotification::query()
+            ->where('demande_id', $demande->id)
+            ->delete();
     }
 }
