@@ -20,7 +20,7 @@
 
         <q-space />
 
-        <div class="header-actions">
+        <div class="header-actions ">
           <q-btn v-if="!isSignatureOnlyLayout" flat round dense icon="mail_outline" class="action-btn" @click="$router.push('/messages')">
             <q-badge v-if="mailboxUnread > 0" floating color="negative" :label="mailboxUnread > 99 ? '99+' : String(mailboxUnread)" />
             <q-tooltip>Messages et notifications</q-tooltip>
@@ -31,12 +31,12 @@
             round
             dense
             icon="notifications"
-            class="action-btn"
-            @click="notifPollStore.poll()"
+            class="action-btn hidden"
+            @click="openNotifications"
           >
             <q-badge v-if="notifUnreadCount > 0" floating color="info" :label="notifUnreadCount > 99 ? '99+' : String(notifUnreadCount)" />
             <q-tooltip>Notifications</q-tooltip>
-            <q-menu anchor="bottom right" self="top right" :offset="[0, 8]">
+            <q-menu v-model="notifMenuOpen" anchor="bottom right" self="top right" :offset="[0, 8]">
               <q-list style="min-width: 380px; max-width: 480px" separator>
                 <q-item-label header class="notif-header row items-center justify-between">
                   <span>Mes notifications</span>
@@ -315,6 +315,7 @@ const canViewDemandeHistorique = computed(() =>
 
 const leftDrawerOpen = ref(true)
 const navigating = ref(false)
+const notifMenuOpen = ref(false)
 
 let refreshTimerId = null
 let notifPollTimerId = null
@@ -346,6 +347,11 @@ async function pollNotifications() {
     }
   }
   firstNotifPollDone = true
+}
+
+function openNotifications() {
+  notifMenuOpen.value = true
+  notifPollStore.poll().catch(() => {})
 }
 
 /** Pool clients du wizard (recherche étape 1) : doit suivre les créations hors assistant. */
