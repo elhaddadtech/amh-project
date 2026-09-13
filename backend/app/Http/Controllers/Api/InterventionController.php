@@ -768,13 +768,18 @@ class InterventionController extends Controller {
         'commentaire'    => 'Intervention terminée (phase ' . $intervention->phase . ')',
       ]);
 
+      $this->clearDemandeNotifications($demande);
+
+      $autoRouted = false;
       if (AppSetting::autoRoutingEnabled()) {
-        $this->autoRouteDemandeAfterTerminer($demande, $request->user());
+        $autoRouted = $this->autoRouteDemandeAfterTerminer($demande, $request->user());
       }
 
-      $this->clearDemandeNotifications($demande);
-      $this->notifyRole('admin', 'demande_completed', $demande, $request->user());
-      $this->notifyRole('adv', 'demande_completed', $demande, $request->user());
+      if (!$autoRouted) {
+        /* Routage manuel : l'ADV / l'administrateur doit assigner le prochain rôle. */
+        $this->notifyRole('admin', 'demande_completed', $demande, $request->user());
+        $this->notifyRole('adv', 'demande_completed', $demande, $request->user());
+      }
 
       app(DemandeDefaultConversationSyncService::class)->syncForDemande($demande);
     }
@@ -788,22 +793,24 @@ class InterventionController extends Controller {
 
   /**
    * Routage automatique (workflow auto) : après la clôture d'une étape par le technicien,
-   * achemine la demande vers le rôle suivant (vérificateur ou RTC) au lieu de la laisser
-   * en attente d'une action manuelle ADV. Ne rien faire si le toggle est désactivé ou si
-   * aucune suite n'est automatisable.
+   * affecte directement la demande au rôle suivant (vérificateur ou RTC) — sans attendre
+   * une action manuelle ADV. Retourne true si la demande a été routée automatiquement,
+   * false sinon (aucune suite automatisable : l'ADV devra être notifié).
    */
-  private function autoRouteDemandeAfterTerminer(Demande $demande, User $actor): void {
+  private function autoRouteDemandeAfterTerminer(Demande $demande, User $actor): bool {
     $next = $demande->nextAutoRole();
     if ($next === null) {
-      return;
+      return false;
     }
 
     $old  = $demande->statut;
     $meta = is_array($demande->wizard_metadata) ? $demande->wizard_metadata : [];
 
     if ($next === 'rts') {
+      $assignee = $this->pickAutoRoutingAssignee(['rts', 'sous_rts']);
+
       $demande->statut      = 'en_attente_validation_rts';
-      $demande->assigned_to = null;
+      $demande->assigned_to = $assignee?->id;
       unset($meta['reaffect_role_cible']);
       $demande->wizard_metadata = $meta;
       $demande->save();
@@ -816,28 +823,84 @@ class InterventionController extends Controller {
         'commentaire'    => 'Soumission RTC automatique (routage auto).',
       ]);
 
-      $label = $this->formatDemandeLabel($demande);
-      $this->notifyRole('rts', 'submitted_to_rts', $demande);
+      if ($assignee) {
+        $this->notifyUser($assignee, 'submitted_to_rts', $demande, $actor);
+      } else {
+        $this->notifyRole('rts', 'submitted_to_rts', $demande);
+        $this->notifyRole('sous_rts', 'submitted_to_rts', $demande);
+      }
 
-      return;
+      return true;
     }
 
-    $demande->statut             = 'en_attente_affectation';
-    $demande->assigned_to        = null;
-    $meta['reaffect_role_cible'] = $next;
-    $demande->wizard_metadata    = $meta;
-    $demande->save();
+    if (!in_array($next, ['installateur', 'verificateur'], true)) {
+      return false;
+    }
 
-    HistoriqueDemande::query()->create([
-      'demande_id'     => $demande->id,
-      'ancien_statut'  => $old,
-      'nouveau_statut' => $demande->statut,
-      'utilisateur_id' => $actor->id,
-      'commentaire'    => 'Routage automatique vers le rôle « ' . $next . ' ».',
+    $assignee = $this->pickAutoRoutingAssignee([$next]);
+
+    if (!$assignee) {
+      /* Aucun compte disponible pour le rôle attendu : on laisse la demande en attente
+       * d'affectation (avec le rôle cible en méta) et on notifie le rôle concerné. */
+      $demande->statut             = 'en_attente_affectation';
+      $demande->assigned_to        = null;
+      $meta['reaffect_role_cible'] = $next;
+      $demande->wizard_metadata    = $meta;
+      $demande->save();
+
+      HistoriqueDemande::query()->create([
+        'demande_id'     => $demande->id,
+        'ancien_statut'  => $old,
+        'nouveau_statut' => $demande->statut,
+        'utilisateur_id' => $actor->id,
+        'commentaire'    => 'Routage automatique vers le rôle « ' . $next . ' » (aucun compte en ligne).',
+      ]);
+
+      $this->notifyRole($next, 'new_demande', $demande, $actor);
+
+      return true;
+    }
+
+    /* Le rôle suivant dispose d'un compte : affectation directe (statut en_cours,
+     * WorkflowAffectation, interventions du stade, notification d'affectation). */
+    app(DemandeController::class)->applyTechnicianAssignment($demande, $assignee, $actor);
+
+    return true;
+  }
+
+  /**
+   * Sélectionne le technicien / RTC à affecter pour le routage auto :
+   * priorité aux comptes en ligne (les plus récemment actifs), sinon premier compte actif.
+   *
+   * @param  list<string>  $roles
+   */
+  private function pickAutoRoutingAssignee(array $roles): ?User {
+    $assignee = User::query()
+      ->onlineForRole($roles)
+      ->orderByDesc('last_seen_at')
+      ->orderBy('id')
+      ->first();
+
+    if ($assignee) {
+      return $assignee;
+    }
+
+    return User::query()
+      ->whereIn('role', $roles)
+      ->where('active', true)
+      ->orderBy('id')
+      ->first();
+  }
+
+  private function notifyUser(User $user, string $type, Demande $demande, ?User $actor = null): void {
+    $message = $this->buildNotificationMessage($type, $demande, $actor);
+    UserNotification::create([
+      'user_id'    => $user->id,
+      'type'       => $type,
+      'demande_id' => $demande->id,
+      'message'    => $message,
+      'created_at' => now(),
     ]);
-
-    $label = $this->formatDemandeLabel($demande);
-    $this->notifyRole($next, 'new_demande', $demande);
   }
 
   private function formatDemandeLabel(Demande $demande): string {

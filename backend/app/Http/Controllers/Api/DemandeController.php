@@ -497,6 +497,9 @@ class DemandeController extends Controller {
         }
         $this->applyTechnicianAssignment($demande, $assignee, $request->user());
         $demande->refresh();
+      } elseif (AppSetting::autoRoutingEnabled()) {
+        $this->autoAssignDemandeOnCreation($demande, $request->user());
+        $demande->refresh();
       }
 
       $demande->ensureNumerosDocumentsALaCreation();
@@ -668,6 +671,9 @@ class DemandeController extends Controller {
           ]);
         }
         $this->applyTechnicianAssignment($demande, $assignee, $user);
+        $demande->refresh();
+      } elseif (AppSetting::autoRoutingEnabled()) {
+        $this->autoAssignDemandeOnCreation($demande, $user);
         $demande->refresh();
       }
 
@@ -6735,7 +6741,52 @@ class DemandeController extends Controller {
     });
   }
 
-  private function applyTechnicianAssignment(Demande $demande, User $assignee, User $actor): void {
+  /**
+   * Routage auto push : à la création, si le routage automatique est activé et qu'aucun
+   * technicien n'a été choisi, affecte la demande au prochain rôle attendu (installateur
+   * pour Installation/Installation+VAI, vérificateur pour VP) dès qu'un compte actif est
+   * disponible — pour que le workflow démarre automatiquement.
+   */
+  private function autoAssignDemandeOnCreation(Demande $demande, User $actor): void {
+    if (!AppSetting::autoRoutingEnabled()) {
+      return;
+    }
+
+    if ((int) ($demande->assigned_to ?? 0) > 0) {
+      return;
+    }
+
+    if ($demande->isAwaitingClientSignatureOnTablet()) {
+      return;
+    }
+
+    $role = $demande->nextAutoRole();
+    if (!in_array($role, ['installateur', 'verificateur'], true)) {
+      return;
+    }
+
+    $assignee = User::query()
+      ->onlineForRole($role)
+      ->orderByDesc('last_seen_at')
+      ->orderBy('id')
+      ->first();
+
+    if (!$assignee) {
+      $assignee = User::query()
+        ->where('role', $role)
+        ->where('active', true)
+        ->orderBy('id')
+        ->first();
+    }
+
+    if (!$assignee) {
+      return;
+    }
+
+    $this->applyTechnicianAssignment($demande, $assignee, $actor);
+  }
+
+  public function applyTechnicianAssignment(Demande $demande, User $assignee, User $actor): void {
     $oldStatut            = $demande->statut;
     $demande->assigned_to = $assignee->id;
     $this->setAssignmentRoleConstraint($demande, null);
