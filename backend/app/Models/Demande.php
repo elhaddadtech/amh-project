@@ -564,7 +564,7 @@ class Demande extends Model
             return;
         }
 
-        if (! $this->assigned_to) {
+        if (! $this->assigned_to && $this->nextAutoRole() === null) {
             return;
         }
 

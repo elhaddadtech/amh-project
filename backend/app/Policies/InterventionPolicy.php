@@ -28,6 +28,17 @@ class InterventionPolicy
             return true;
         }
 
+        if ($user->hasRole(['installateur', 'verificateur'])) {
+            $allowedTypes = $user->hasRole('installateur') ? ['installation'] : ['vai', 'vp'];
+            if (
+                $intervention->demande
+                && in_array($intervention->type_intervention, $allowedTypes, true)
+                && $intervention->demande->isClaimableByRole(strtolower((string) $user->role))
+            ) {
+                return true;
+            }
+        }
+
         if ($intervention->technicien_id === $user->id) {
             return true;
         }
@@ -77,6 +88,14 @@ class InterventionPolicy
         $demande = $intervention->demande;
         if ($demande === null) {
             return false;
+        }
+
+        if ($user->hasRole(['installateur', 'verificateur'])) {
+            $allowedTypes = $user->hasRole('installateur') ? ['installation'] : ['vai', 'vp'];
+            if (in_array($intervention->type_intervention, $allowedTypes, true)
+                && $demande->isClaimableByRole(strtolower((string) $user->role))) {
+                return true;
+            }
         }
 
         return (int) $demande->assigned_to === (int) $user->id

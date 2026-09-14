@@ -29,6 +29,10 @@ class DemandePolicy
         }
 
         if ($user->hasRole(['installateur', 'verificateur'])) {
+            if ($demande->isClaimableByRole(strtolower((string) $user->role))) {
+                return true;
+            }
+
             return $demande->interventions()
                 ->where('technicien_id', $user->id)
                 ->exists();
@@ -56,7 +60,12 @@ class DemandePolicy
             return true;
         }
 
-        if ($user->hasRole(['installateur', 'verificateur']) && (int) $demande->assigned_to === (int) $user->id) {
+        if ($user->hasRole(['installateur', 'verificateur']) && $demande->assigned_to === $user->id) {
+            return true;
+        }
+
+        if ($user->hasRole(['installateur', 'verificateur'])
+            && $demande->isClaimableByRole(strtolower((string) $user->role))) {
             return true;
         }
 

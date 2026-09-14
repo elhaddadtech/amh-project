@@ -150,6 +150,11 @@ class InterventionController extends Controller {
       return $guard;
     }
 
+    $claimFail = $this->claimDemandeFromSharedQueue($request, $intervention);
+    if ($claimFail !== null) {
+      return $claimFail;
+    }
+
     $intervention->loadMissing([
       'demande.demandeType',
       'conditionsPrealable',
@@ -841,8 +846,8 @@ class InterventionController extends Controller {
 
     if (!$assignee) {
       /* Aucun compte disponible pour le rôle attendu OU plusieurs comptes en ligne en
-       * même temps (« premier clic gagne ») : la demande reste en file partagée,
-       * réclamable par le premier technicien du rôle qui l'ouvre (prendre). */
+       * même temps : la demande reste en file partagée, réclamable par le premier
+       * technicien du rôle qui enregistre le kilométrage (prendre à la sauvegarde). */
       $demande->statut             = 'en_attente_affectation';
       $demande->assigned_to        = null;
       $meta['reaffect_role_cible'] = $next;
@@ -873,10 +878,10 @@ class InterventionController extends Controller {
    * Sélectionne le technicien / RTC à affecter pour le routage auto :
    * priorité aux comptes en ligne (les plus récemment actifs), sinon premier compte actif.
    *
-   * Répartition « premier clic gagne » : lorsque plusieurs comptes du rôle sont en
-   * ligne simultanément, on n'en désigne aucun — la demande reste réclamable (file
-   * partagée, prise par le premier technicien qui l'ouvre). Un seul compte en ligne
-   * (ou aucun) : affectation directe.
+   * Répartition « premier kilométrage enregistré gagne » : lorsque plusieurs comptes du
+   * rôle sont en ligne simultanément, on n'en désigne aucun — la demande reste
+   * réclamable (file partagée, prise par le premier technicien du rôle qui enregistre
+   * le kilométrage). Un seul compte en ligne (ou aucun) : affectation directe.
    *
    * @param  list<string>  $roles
    */
@@ -889,7 +894,8 @@ class InterventionController extends Controller {
 
     if ($online->count() >= 2) {
       /* Plusieurs comptes en ligne du rôle : pas de pré-affectation, la demande
-       * reste réclamable — le premier clic (prendre) remporte la demande. */
+       * reste réclamable — le premier technicien qui enregistre le kilométrage
+       * (prendre à la sauvegarde) remporte la demande. */
       return null;
     }
 
@@ -970,6 +976,15 @@ class InterventionController extends Controller {
     $intervention->refresh();
     $intervention->loadMissing('demande');
     /** @var Demande|null $demande */
+    $demande = $intervention->demande;
+    if ($demande === null) {
+      return response()->json(['message' => 'Demande introuvable.'], 422);
+    }
+
+    $claimFail = $this->claimDemandeFromSharedQueue($request, $intervention, requireKilometrage: false);
+    if ($claimFail !== null) {
+      return $claimFail;
+    }
     $demande = $intervention->demande;
     if ($demande === null) {
       return response()->json(['message' => 'Demande introuvable.'], 422);
@@ -1126,6 +1141,52 @@ class InterventionController extends Controller {
     }
 
     return 'Rejet impossible : importez ' . implode(' et ', $missing) . ' avant de saisir le motif.';
+  }
+
+  private function claimDemandeFromSharedQueue(Request $request, Intervention $intervention, bool $requireKilometrage = true): ?JsonResponse {
+    $demande = $intervention->demande;
+    $user    = $request->user();
+    if ($demande === null || $user === null) {
+      return null;
+    }
+
+    $role = strtolower((string) $user->role);
+    if (!in_array($role, ['installateur', 'verificateur'], true)) {
+      return null;
+    }
+
+    if (!AppSetting::autoRoutingEnabled()) {
+      return null;
+    }
+
+    if ((int) ($demande->assigned_to ?? 0) === (int) $user->id) {
+      return null;
+    }
+
+    $controleDisque = $request->input('controle_disque');
+    $hasKilometrage = is_array($controleDisque)
+      && (
+        (isset($controleDisque['kilometrage_avant']) && $controleDisque['kilometrage_avant'] !== null && $controleDisque['kilometrage_avant'] !== '')
+        || (isset($controleDisque['kilometrage_apres']) && $controleDisque['kilometrage_apres'] !== null && $controleDisque['kilometrage_apres'] !== '')
+      );
+    if ($requireKilometrage && !$hasKilometrage) {
+      return null;
+    }
+
+    if (!$demande->isClaimableByRole($role)) {
+      return response()->json([
+        'message' => 'Cette demande vient d\'être prise par un collègue. La liste va se rafraîchir.',
+      ], 422);
+    }
+
+    $result = app(DemandeController::class)->prendre($request, $demande);
+    if ($result instanceof JsonResponse) {
+      return $result;
+    }
+
+    $intervention->unsetRelation('demande');
+    $intervention->load('demande');
+    return null;
   }
 
   /**

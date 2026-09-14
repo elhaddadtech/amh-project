@@ -1055,17 +1055,8 @@ function openTraitement(id) {
   const row = rows.value.find((r) => String(r.id) === String(id))
   if (!row) return
 
-  /* Routage auto : si la ligne est une demande de file pas encore réclamée par moi,
-     la préempter (prendre) avant d'ouvrir le formulaire. Avec le routage désactivé,
-     toutes les lignes visibles par un technicien lui sont déjà affectées (aucun appel). */
-  if (isTechRole.value && !rowAssignedToMe(row)) {
-    claimDemandeBeforeOpen(id, () => {
-      traitementDemandeId.value = id
-      traitementOpen.value = true
-    })
-    return
-  }
-
+  /* Routage auto : une demande de la file partagée n'est PAS verrouillée à l'ouverture.
+     Elle est prise par le premier technicien qui enregistre le kilométrage (backend). */
   traitementDemandeId.value = id
   traitementOpen.value = true
 }

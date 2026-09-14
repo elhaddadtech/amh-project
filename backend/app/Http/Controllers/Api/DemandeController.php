@@ -244,7 +244,8 @@ class DemandeController extends Controller {
 
     /* Routage auto : demandes réclamables par le rôle (assigned_to null, statut selon
      * le prochain rôle attendu). Mélangées aux demandes déjà affectées au user pour que
-     * la file partagée soit visible — le premier clic (prendre) la verrouille. */
+     * la file partagée soit visible — le premier technicien qui enregistre le
+     * kilométrage la verrouille (prendre à la sauvegarde). */
     $claimableIds = $this->autoRoutingClaimableDemandeIds($user);
 
     if ($isTechOnly) {
@@ -6386,6 +6387,11 @@ class DemandeController extends Controller {
       }
     }
 
+    $claimFail = $this->claimDemandeOnKilometrageCorrection($request, $demande);
+    if ($claimFail !== null) {
+      return $claimFail;
+    }
+
     $demande->update($data);
     $demande->refresh();
     $this->syncLinkedEntitiesFromWizardMetadata($demande, $rawWizardInput);
@@ -6410,6 +6416,45 @@ class DemandeController extends Controller {
     return new DemandeResource($demande->fresh()->load([
       'demandeType', 'client', 'vehicule', 'chronotachygraphe', 'creator', 'assignedUser',
     ]));
+  }
+
+  private function claimDemandeOnKilometrageCorrection(Request $request, Demande $demande): ?\Illuminate\Http\JsonResponse {
+    $user = $request->user();
+    if ($user === null) {
+      return null;
+    }
+
+    $role = strtolower((string) $user->role);
+    if (!in_array($role, ['installateur', 'verificateur'], true)) {
+      return null;
+    }
+
+    if (!AppSetting::autoRoutingEnabled()) {
+      return null;
+    }
+
+    if ((int) ($demande->assigned_to ?? 0) === (int) $user->id) {
+      return null;
+    }
+
+    $kilometrage = $request->input('wizard_metadata.distance_parcourue');
+    if ($kilometrage === null || $kilometrage === '') {
+      return null;
+    }
+
+    if (!$demande->isClaimableByRole($role)) {
+      return response()->json([
+        'message' => 'Cette demande vient d\'être prise par un collègue. La liste va se rafraîchir.',
+      ], 422);
+    }
+
+    $result = $this->prendre($request, $demande);
+    if ($result instanceof \Illuminate\Http\JsonResponse) {
+      return $result;
+    }
+
+    $demande->refresh();
+    return null;
   }
 
   /**
@@ -6797,8 +6842,9 @@ class DemandeController extends Controller {
       ->orderBy('id')
       ->get();
 
-    /* Répartition « premier clic gagne » : plusieurs comptes du rôle en ligne
-     * simultanément → pas de pré-affectation, la demande reste réclamable. */
+    /* Répartition « premier kilométrage enregistré gagne » : plusieurs comptes du rôle
+     * en ligne simultanément → pas de pré-affectation, la demande reste réclamable
+     * tant qu'aucun technicien n'a enregistré le kilométrage. */
     if ($online->count() >= 2) {
       $this->notifyRole($role, 'new_demande', $demande, $actor);
       return;

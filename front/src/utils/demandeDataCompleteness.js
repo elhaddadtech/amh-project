@@ -1,5 +1,6 @@
 import { parseDecimalInput } from './decimalInput'
 import { isInstallationPlusVai } from './demandeListDisplay'
+import { nextTechnicianRoleNeeded } from './demandeAssignWorkflow'
 
 /** wizard_metadata : fiche véhicule/chrono validée par le vérificateur (parcours Installation + VAI). */
 export const WIZARD_META_VERIFICATEUR_FICHE_TERRAIN_OK = 'verificateur_fiche_terrain_ok'
@@ -113,6 +114,21 @@ export function isBeforeTreatmentPhase(detail) {
 }
 
 /**
+ * File partagée (routage auto) : la demande est réclamable par le rôle tech donné
+ * — non affectée et le prochain rôle attendu correspond au rôle de l'utilisateur.
+ * Miroir frontend de Demande::isClaimableByRole.
+ * @param {Record<string, unknown>|null|undefined} detail
+ * @param {string|null|undefined} role
+ */
+export function isDemandeClaimableByRole(detail, role) {
+  if (!detail || !role) return false
+  if (['validee', 'rejetee', 'annulee'].includes(detail.statut)) return false
+  const assignedId = detail.assigned_user?.id ?? detail.assigned_to
+  if (assignedId != null && assignedId !== '') return false
+  return nextTechnicianRoleNeeded(detail) === String(role).toLowerCase()
+}
+
+/**
  * Droit de mise à jour des champs « fiche » (aligné sur la policy API).
  * @param {Record<string, unknown>|null|undefined} detail
  * @param {{ user: { id?: number, role?: string } | null, hasRole: (r: string|string[]) => boolean }} authStore
@@ -123,6 +139,7 @@ export function canUserEditDemandeFields(detail, authStore) {
   if (authStore.hasRole('dv') && detail.statut === 'brouillon') return true
   if (authStore.hasRole(['installateur', 'verificateur'])) {
     return Number(detail.assigned_user?.id) === Number(authStore.user.id)
+      || isDemandeClaimableByRole(detail, String(authStore.user.role || '').toLowerCase())
   }
   return false
 }
