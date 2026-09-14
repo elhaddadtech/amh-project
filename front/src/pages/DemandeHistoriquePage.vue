@@ -38,8 +38,15 @@
       @pointerup="endViewerDrag"
       @pointercancel="endViewerDrag"
     >
-      <img :src="viewer.src" class="pv-img" draggable="false" alt="Aperçu" />
-      <div class="pv-toolbar">
+      <img :src="viewer.src" class="pv-img" :style="viewerImgStyle" draggable="false" alt="Aperçu" />
+      <div
+        class="pv-toolbar"
+        @pointerdown.stop
+        @pointermove.stop
+        @pointerup.stop
+        @pointercancel.stop
+        @wheel.stop
+      >
         <q-btn round dense color="white" text-color="dark" icon="zoom_in" @click.stop="zoomStep(1.25)">
           <q-tooltip>Zoom avant (+)</q-tooltip>
         </q-btn>
@@ -196,7 +203,7 @@
             :href="ph.url"
             target="_blank"
             class="history-photo-card"
-            @click="onPhotoClick($event, ph)"
+            @click="openPhoto($event, ph)"
           >
             <q-img
               v-if="photoBlobUrls[ph.id]"
@@ -787,6 +794,10 @@ async function loadPhotoBlobs() {
 /** Visionneuse intégrée : zoom +/-, molette, déplacement — sans quitter la page. */
 const viewer = reactive({ open: false, src: '', scale: 1, tx: 0, ty: 0 })
 let viewerDrag = null
+
+const viewerImgStyle = computed(() => ({
+  transform: `translate(${viewer.tx}px, ${viewer.ty}px) scale(${viewer.scale})`,
+}))
 
 function clampScale(v) {
   return Math.min(8, Math.max(0.2, v))
