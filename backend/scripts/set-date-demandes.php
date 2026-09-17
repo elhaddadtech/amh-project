@@ -1,14 +1,22 @@
 <?php
 
 /**
- * Déplacer la date de saisie (date_demande / created_at) d'une plage de demandes.
- * ==============================================================================
+ * Déplacer la date d'une plage de demandes + toutes les dates affichées sur les documents.
+ * =======================================================================================
  *
- * Change UNIQUEMENT la date de saisie / création d'une demande, sans toucher au
- * statut, aux affectations, aux documents ni aux autres données.
+ * Met à jour TOUTES les dates liées à une demande pour qu'elles correspondent à la date
+ * cible. Cela garantit que les dates affichées sur les certificats, rapports, fiches et
+ * plaquettes sont cohérentes avec la nouvelle date de la demande.
+ *
+ * Tables modifiées :
+ *   - demandes            : date_demande, created_at, date_acceptation_client,
+ *                           date_fin_traitement, wizard_metadata.date_demande
+ *   - interventions       : date_intervention  (date_inspection, visa_*_date, plaquette)
+ *   - validations         : date_validation    (certificat date_emission)
+ *   - historique_demandes : date_changement    (fallback certificat date_emission)
  *
  * Les numéros acceptés sont cherchés dans DEUX colonnes :
- *   - numero_demande  (format 0216/2026)
+ *   - numero_demande    (format 0216/2026)
  *   - numero_certificat (format CERT- 0216 /2026)
  *
  * Accepte :
@@ -17,7 +25,7 @@
  *   - une plage           : "0216/26-0217/26"  (toutes les demandes entre les deux bornes)
  *
  * Date cible : "31/08/2026" (jj/mm/aaaa) ou "2026-08-31" (aaaa-mm-jj).
- * L'heure d'origine de chaque demande est préservée (seule la date change).
+ * L'heure d'origine de chaque timestamp est préservée (seule la date change).
  *
  * USAGE (depuis le dossier backend/) :
  *   php scripts/set-date-demandes.php "<range>" "<date>"            # SIMULATION
@@ -36,6 +44,9 @@ $app = require __DIR__.'/../bootstrap/app.php';
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 
 use App\Models\Demande;
+use App\Models\HistoriqueDemande;
+use App\Models\Intervention;
+use App\Models\Validation;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -101,6 +112,8 @@ foreach ($demandes as $d) {
 $missingPairs = array_values(array_filter($pairs, fn ($p) => ! in_array(sprintf('%04d', $p[0]), $foundSeqs, true)));
 
 foreach ($demandes as $d) {
+    $d->loadMissing(['interventions', 'validations', 'historique']);
+
     $old = $d->date_demande ?? $d->created_at;
     $time = $old ? $old->format('H:i:s') : '00:00:00';
     $nouvelle = $target->copy()->setTimeFromTimeString($time);
@@ -111,6 +124,49 @@ foreach ($demandes as $d) {
         $old ? $old->format('d/m/Y H:i:s') : '—',
         $nouvelle->format('d/m/Y H:i:s'),
     );
+
+    // Interventions
+    foreach ($d->interventions as $iv) {
+        $oldIv = $iv->date_intervention ? Carbon::instance($iv->date_intervention) : null;
+        $newIv = $target->toDateString();
+        if ($oldIv && $oldIv->format('Y-m-d') !== $newIv) {
+            echo sprintf("    └─ intervention #%d : %s -> %s\n", $iv->id, $oldIv->format('d/m/Y'), $newIv);
+        }
+    }
+
+    // Validations
+    foreach ($d->validations as $v) {
+        $oldV = $v->date_validation ? Carbon::instance($v->date_validation) : null;
+        $newV = $target->copy()->setTimeFromTimeString($oldV ? $oldV->format('H:i:s') : '00:00:00');
+        if ($oldV && $oldV->format('Y-m-d') !== $target->format('Y-m-d')) {
+            echo sprintf("    └─ validation #%d (%s) : %s -> %s\n", $v->id, $v->role ?? '?', $oldV->format('d/m/Y H:i:s'), $newV->format('d/m/Y H:i:s'));
+        }
+    }
+
+    // Historique
+    foreach ($d->historique as $h) {
+        $oldH = $h->date_changement ? Carbon::instance($h->date_changement) : null;
+        $newH = $target->copy()->setTimeFromTimeString($oldH ? $oldH->format('H:i:s') : '00:00:00');
+        if ($oldH && $oldH->format('Y-m-d') !== $target->format('Y-m-d')) {
+            echo sprintf("    └─ historique #%d (%s) : %s -> %s\n", $h->id, $h->nouveau_statut ?? '?', $oldH->format('d/m/Y H:i:s'), $newH->format('d/m/Y H:i:s'));
+        }
+    }
+
+    // date_acceptation_client
+    if ($d->date_acceptation_client) {
+        $oldAc = Carbon::instance($d->date_acceptation_client);
+        if ($oldAc->format('Y-m-d') !== $target->format('Y-m-d')) {
+            echo sprintf("    └─ date_acceptation_client : %s -> %s\n", $oldAc->format('d/m/Y H:i:s'), $target->copy()->setTimeFromTimeString($oldAc->format('H:i:s'))->format('d/m/Y H:i:s'));
+        }
+    }
+
+    // date_fin_traitement
+    if ($d->date_fin_traitement) {
+        $oldFt = Carbon::instance($d->date_fin_traitement);
+        if ($oldFt->format('Y-m-d') !== $target->format('Y-m-d')) {
+            echo sprintf("    └─ date_fin_traitement : %s -> %s\n", $oldFt->format('d/m/Y H:i:s'), $target->copy()->setTimeFromTimeString($oldFt->format('H:i:s'))->format('d/m/Y H:i:s'));
+        }
+    }
 }
 
 if ($missingPairs !== []) {
@@ -128,13 +184,53 @@ DB::transaction(function () use ($demandes, $target): void {
         $time = ($d->date_demande ?? $d->created_at)?->format('H:i:s') ?? '00:00:00';
         $nouvelle = $target->copy()->setTimeFromTimeString($time);
 
+        // ── demandes ──────────────────────────────────────────────
         $d->date_demande = $nouvelle;
-        $d->created_at = $nouvelle;
+        $d->created_at   = $nouvelle;
+
+        if ($d->date_acceptation_client !== null) {
+            $d->date_acceptation_client = $nouvelle->copy()
+                ->setTimeFromTimeString(Carbon::instance($d->date_acceptation_client)->format('H:i:s'));
+        }
+        if ($d->date_fin_traitement !== null) {
+            $d->date_fin_traitement = $nouvelle->copy()
+                ->setTimeFromTimeString(Carbon::instance($d->date_fin_traitement)->format('H:i:s'));
+        }
+
+        // wizard_metadata.date_demande
+        $meta = $d->wizard_metadata;
+        if (is_array($meta)) {
+            $meta['date_demande'] = $nouvelle->format('Y-m-d');
+            $d->wizard_metadata = $meta;
+        }
+
         $d->save();
+
+        // ── interventions (date_intervention → rapports, fiches, plaquettes) ──
+        foreach ($d->interventions as $iv) {
+            $iv->date_intervention = $target->toDateString();
+            $iv->save();
+        }
+
+        // ── validations (date_validation → certificat date_emission) ──
+        foreach ($d->validations as $v) {
+            $oldV = $v->date_validation ? Carbon::instance($v->date_validation) : null;
+            $v->date_validation = $nouvelle->copy()
+                ->setTimeFromTimeString($oldV ? $oldV->format('H:i:s') : '00:00:00');
+            $v->save();
+        }
+
+        // ── historique_demandes (date_changement → fallback certificat) ──
+        foreach ($d->historique as $h) {
+            $oldH = $h->date_changement ? Carbon::instance($h->date_changement) : null;
+            $h->date_changement = $nouvelle->copy()
+                ->setTimeFromTimeString($oldH ? $oldH->format('H:i:s') : '00:00:00');
+            $h->save();
+        }
     }
 });
 
-echo "\nTermine — ".$demandes->count()." mise(s) a jour effectuee(s).\n";
+echo "\nTermine — ".$demandes->count()." demande(s) mise(s) a jour (demandes + interventions + validations + historique).\n";
 exit(0);
 
 /**
