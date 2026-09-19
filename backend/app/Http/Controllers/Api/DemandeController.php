@@ -384,6 +384,14 @@ class DemandeController extends Controller {
     if ($request->filled('q')) {
       $raw = trim((string) $request->query('q'));
       if ($raw !== '') {
+        $searchType = trim((string) $request->query('search_type', ''));
+
+        if ($searchType !== '') {
+          $this->applyDemandeExactFieldSearch($query, $searchType, $raw);
+
+          return;
+        }
+
         $like     = '%' . $raw . '%';
         $patterns = $this->demandeNumeroSearchPatterns($raw);
         $query->where(function ($qq) use ($like, $patterns) {
@@ -397,8 +405,10 @@ class DemandeController extends Controller {
                  ->orWhere('ice', 'like', $like)
                  ->orWhere('contact_personne', 'like', $like);
              })
-             ->orWhereHas('vehicule', function ($v) use ($like) {
+             ->orWhereHas('vehicule', function ($v) use ($like, $raw) {
                $v->where('immatriculation', 'like', $like)
+                 ->orWhere('immatriculation', '=', $raw)
+                 ->orWhere(DB::raw("REPLACE(REPLACE(LOWER(immatriculation), ' ', ''), '-', '')"), '=', $this->compactImmatriculation($raw))
                  ->orWhere('numero_chassis', 'like', $like)
                  ->orWhere('marque', 'like', $like)
                  ->orWhere('proprietaire', 'like', $like);
@@ -434,6 +444,86 @@ class DemandeController extends Controller {
         }
       }
     });
+  }
+
+  /**
+   * Recherche exacte sur un champ précis (search_type) — choix explicite de l'utilisateur
+   * via le select « Critère » de la page demandes. Le terme saisi doit correspondre
+   * EXACTEMENT à la valeur du champ cible (sensibilité à la casse et aux espaces neutralisée).
+   *
+   * Champs acceptés : numero_demande, numero_ordre_service, numero_certificat,
+   * numero_rapport_verification, numero_chassis, immatriculation, client_nom, client_cin.
+   */
+  private function applyDemandeExactFieldSearch(Builder $query, string $field, string $raw): void {
+    switch ($field) {
+      case 'immatriculation':
+        $query->whereHas('vehicule', fn ($v) => $v->where(
+          DB::raw("REPLACE(REPLACE(LOWER(immatriculation), ' ', ''), '-', '')"),
+          '=',
+          $this->compactImmatriculation($raw),
+        ));
+        break;
+
+      case 'numero_chassis':
+        $query->whereHas('vehicule', fn ($v) => $v->where(
+          DB::raw("REPLACE(LOWER(numero_chassis), ' ', '')"),
+          '=',
+          strtolower((string) preg_replace('/\s+/u', '', trim($raw))),
+        ));
+        break;
+
+      case 'client_nom':
+        $query->whereHas('client', fn ($c) => $c->where(DB::raw('LOWER(nom)'), '=', strtolower(trim($raw))));
+        break;
+
+      case 'client_cin':
+        $query->whereHas('client', fn ($c) => $c->where(DB::raw('LOWER(cin)'), '=', strtolower(trim($raw))));
+        break;
+
+      case 'numero_demande':
+      case 'numero_ordre_service':
+      case 'numero_certificat':
+      case 'numero_rapport_verification':
+        $patterns = $this->demandeNumeroSearchPatterns($raw);
+        if ($patterns === []) {
+          $query->where($field, '=', $raw);
+          break;
+        }
+        $query->where(function ($sub) use ($field, $patterns): void {
+          $expr = $this->numeroCompactColumnExpr($field);
+          foreach ($patterns as $pattern) {
+            $sub->orWhere(DB::raw($expr), '=', $pattern);
+          }
+        });
+        break;
+
+      default:
+        $like = '%' . $raw . '%';
+        $query->where($field, 'like', $like);
+    }
+  }
+
+  /**
+   * Normalise une immatriculation pour la comparaison exacte :
+   * minuscules, espaces et tirets supprimés. Ex. "82861-B-40"/"82861 b 40" → "82861b40".
+   */
+  private function compactImmatriculation(string $value): string {
+    return strtolower((string) preg_replace('/[\s\-]+/u', '', trim($value)));
+  }
+
+  /**
+   * Expression SQL qui réduit une colonne numéro à sa forme « compacte »
+   * — identique à demandeNumeroSearchPatterns côté PHP : minuscules,
+   * espaces/tirets supprimés, préfixe (ODS/RV/CERT/N°) retiré.
+   * Ex. "RV- 1420 /2026" → "1420/2026".
+   */
+  private function numeroCompactColumnExpr(string $column): string {
+    $expr = "REPLACE(REPLACE(LOWER(`$column`), ' ', ''), '-', '')";
+    foreach (['ODS', 'RV', 'CERT', 'N'] as $prefix) {
+      $expr = "REPLACE($expr, '" . strtolower($prefix) . "', '')";
+    }
+
+    return $expr;
   }
 
   /**

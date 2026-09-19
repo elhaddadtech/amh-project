@@ -13,6 +13,7 @@ export const useDemandeStore = defineStore('demande', {
     filters: {
       tab: 'toutes',
       q: '',
+      search_type: '',
       statut: null,
       date_from: null,
       date_to: null,
@@ -30,6 +31,7 @@ export const useDemandeStore = defineStore('demande', {
         const params = {
           tab: this.filters.tab,
           q: this.filters.q || undefined,
+          search_type: this.filters.search_type || undefined,
           statut: this.filters.statut || undefined,
           date_from: this.filters.date_from || undefined,
           date_to: this.filters.date_to || undefined,

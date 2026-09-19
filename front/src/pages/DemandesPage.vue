@@ -79,6 +79,19 @@
 
   <div class="demandes-filters-box q-mb-md">
     <div class="row q-col-gutter-md items-end">
+      <q-select
+        v-model="searchType"
+        :class="searchTypeFieldClass"
+        dense
+        outlined
+        clearable
+        label="Critère"
+        placeholder="Tous"
+        emit-value
+        map-options
+        :options="searchTypeOptions"
+        @update:model-value="onSearchTypeChange"
+      />
       <q-input
         v-model="q"
         :class="searchFieldClass"
@@ -718,9 +731,10 @@ const canExportExcel = computed(() => authStore.hasRole(['admin', 'dv', 'rts', '
 const canVoirSignaleesReaffectation = computed(() => authStore.hasRole(['admin', 'dv']))
 const isVerifierTreatedView = computed(() => props.viewMode === 'treated_verificateur')
 const pageTitle = computed(() => (isVerifierTreatedView.value ? 'Demandes traitées' : 'Demandes'))
+const searchTypeFieldClass = 'col-12 col-md-2'
 const searchFieldClass = computed(() => {
-  if (isTechRole.value) return 'col-12 col-md-6'
-  if (isRtsRole.value) return 'col-12 col-md-4'
+  if (isTechRole.value) return 'col-12 col-md-4'
+  if (isRtsRole.value) return 'col-12 col-md-2'
   return 'col-12 col-md-2'
 })
 const searchButtonWrapClass = computed(() => (isTechRole.value ? 'col-12 col-md-3' : 'col-12 col-md-2'))
@@ -767,6 +781,7 @@ function normalizeDemandeTab(tabName) {
 
 const tab = ref(isRtsRole.value ? 'attente_validation' : 'toutes')
 const q = ref('')
+const searchType = ref('')
 const statut = ref(null)
 const dateFrom = ref(null)
 const dateTo = ref(null)
@@ -825,6 +840,18 @@ const statutOptions = [
   { label: 'Validée', value: 'validee' },
   { label: 'Non Conforme', value: 'non_conforme' },
   { label: 'Rejetée par le client', value: 'refus_client' },
+]
+
+const searchTypeOptions = [
+  { label: 'Tous les champs', value: '' },
+  { label: 'N° Demande', value: 'numero_demande' },
+  { label: 'N° ODS', value: 'numero_ordre_service' },
+  { label: 'N° Certificat', value: 'numero_certificat' },
+  { label: 'N° Rapport vérification', value: 'numero_rapport_verification' },
+  { label: 'Immatriculation', value: 'immatriculation' },
+  { label: 'N° Châssis', value: 'numero_chassis' },
+  { label: 'Client (nom)', value: 'client_nom' },
+  { label: 'Client (CIN)', value: 'client_cin' },
 ]
 
 const fullColumns = [
@@ -898,6 +925,11 @@ function onSearchInput(value) {
   }
 }
 
+function onSearchTypeChange() {
+  pagination.value.page = 1
+  debouncedRefresh()
+}
+
 function applyTabNotifSync() {
   const voirDv = canVoirSignaleesReaffectation.value
   const { notifRefus, notifNc, notifAttenteDv } = syncDemandesTabNewIndicators({
@@ -944,6 +976,7 @@ function buildListFilterParams() {
     date_to: isTech ? undefined : dateTo.value || undefined,
     scope: scope || undefined,
     q: qApi || undefined,
+    search_type: searchType.value || undefined,
   }
 }
 
