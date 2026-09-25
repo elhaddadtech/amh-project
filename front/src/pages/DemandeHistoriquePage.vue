@@ -139,7 +139,7 @@
             {{ prestationsLabel }}
           </div>
         </div>
-        <q-chip square color="blue-grey-8" text-color="white" :label="demande.statut || '—'" />
+        <q-chip square color="blue-grey-8" text-color="white" :label="libelleStatut(demande.statut)" />
       </q-card-section>
 
       <q-separator />
@@ -315,7 +315,7 @@
                   </div>
                 </div>
 
-                <pre v-else class="history-entry-comment">{{ entry.commentaire || '—' }}</pre>
+                <pre v-else class="history-entry-comment">{{ entry.commentaire || 'Aucun changement de donnee enregistre pour cet evenement.' }}</pre>
               </q-timeline-entry>
             </q-timeline>
             <q-banner v-else rounded class="bg-grey-2 text-grey-8">
@@ -694,6 +694,54 @@ function lwkCompact(v) {
 
 const actionFilter = ref('all')
 
+/** Libellés lisibles des statuts (l'API renvoie les valeurs brutes de la base). */
+const STATUT_LABELS = {
+  brouillon: 'Brouillon',
+  en_attente_affectation: "En attente d'affectation",
+  en_cours: 'En cours de traitement',
+  terminee_technicien: 'Intervention terminée (technicien)',
+  en_attente_validation_rts: 'En attente de validation RTC',
+  terminee_rtc: 'Traitement RTC terminé',
+  validee: 'Validée',
+  rejetee: 'Rejetée',
+  annulee: 'Annulée',
+}
+
+const VALEUR_ABSENTE = 'Non renseigné'
+
+const STATUT_ACRONYMES = {
+  rtc: 'RTC',
+  rts: 'RTS',
+  vai: 'VAI',
+  vsp: 'VSP',
+  gcf: 'GCF',
+  adv: 'ADV',
+  cn: 'CN',
+  ck: 'CK',
+  vp: 'VP',
+}
+
+/** Rend un statut inconnu lisible sans perdre l'information : en_attente_rtc -> En attente RTC. */
+function humanizeStatut(key) {
+  return String(key)
+    .split(/[_\s-]+/)
+    .filter(Boolean)
+    .map((part, index) => {
+      const sigle = STATUT_ACRONYMES[part.toLowerCase()]
+      if (sigle) return sigle
+      if (index === 0) return part.charAt(0).toUpperCase() + part.slice(1)
+      return part
+    })
+    .join(' ')
+}
+
+function libelleStatut(value) {
+  if (value === null || value === undefined || value === '') return VALEUR_ABSENTE
+  const key = String(value).trim()
+  if (!key) return VALEUR_ABSENTE
+  return STATUT_LABELS[key] || humanizeStatut(key)
+}
+
 const ACTION_CATEGORIES = [
   { value: 'all', label: 'Toutes les actions' },
   { value: 'creation', label: 'Création' },
@@ -794,7 +842,7 @@ const scenarioSteps = computed(() => {
     },
     {
       key: 'decision_finale',
-      label: d.statut === 'validee' ? 'Validée RTC' : d.statut === 'rejetee' ? 'Rejetée' : `Statut : ${d.statut || '—'}`,
+      label: d.statut === 'validee' ? 'Validée RTC' : d.statut === 'rejetee' ? 'Rejetée' : `Statut : ${libelleStatut(d.statut)}`,
       icon: d.statut === 'validee' ? 'verified' : d.statut === 'rejetee' ? 'block' : 'pending_actions',
       done: d.statut === 'validee',
       fail: d.statut === 'rejetee',
@@ -1122,6 +1170,8 @@ function normalizeHistoryChanges(entry) {
   const normalized = apiChanges
     .filter((change) => change && typeof change === 'object')
     .map((change, index) => normalizeHistoryChange(change, index))
+    // Une transition sans changement reel (« A → A ») n'apporte rien : elle est masquee.
+    .filter((change) => !(change.type === 'statut' && change.ancienne_valeur === change.nouvelle_valeur))
 
   if (normalized.length) {
     return normalized
@@ -1129,31 +1179,38 @@ function normalizeHistoryChanges(entry) {
 
   return parseHistoryCommentChanges(entry)
 }
-
 function normalizeHistoryChange(change, index) {
   const field = String(change.champ || change.field || `change_${index}`)
+  const type = change.type || 'champ'
+  const isStatut = type === 'statut' || field === 'statut'
+
   return {
     key: `${field}-${index}`,
-    type: change.type || 'champ',
+    type,
     champ: field,
     champ_libelle: change.champ_libelle || formatChangeField(field),
-    ancienne_valeur: normalizeHistoryDisplayValue(change.ancienne_valeur ?? change.old),
-    nouvelle_valeur: normalizeHistoryDisplayValue(change.nouvelle_valeur ?? change.new),
+    ancienne_valeur: normalizeHistoryDisplayValue(change.ancienne_valeur ?? change.old, isStatut),
+    nouvelle_valeur: normalizeHistoryDisplayValue(change.nouvelle_valeur ?? change.new, isStatut),
   }
 }
 
 function parseHistoryCommentChanges(entry) {
   const changes = []
 
+  // Une transition de statut n'est listee que si la valeur a reellement change.
   if (entry.ancien_statut || entry.nouveau_statut) {
-    changes.push({
-      key: 'statut-0',
-      type: 'statut',
-      champ: 'statut',
-      champ_libelle: 'Statut',
-      ancienne_valeur: normalizeHistoryDisplayValue(entry.ancien_statut),
-      nouvelle_valeur: normalizeHistoryDisplayValue(entry.nouveau_statut),
-    })
+    const ancien = libelleStatut(entry.ancien_statut)
+    const nouveau = libelleStatut(entry.nouveau_statut)
+    if (ancien !== nouveau) {
+      changes.push({
+        key: 'statut-0',
+        type: 'statut',
+        champ: 'statut',
+        champ_libelle: 'Statut',
+        ancienne_valeur: ancien,
+        nouvelle_valeur: nouveau,
+      })
+    }
   }
 
   const comment = String(entry.commentaire || '').trim()
@@ -1183,10 +1240,13 @@ function extractContextLabel(commentaire) {
   return `Intervention #${match[1]} - ${match[2]}`
 }
 
-function normalizeHistoryDisplayValue(value) {
-  if (value === null || value === undefined || value === '' || value === 'null') return 'Vide'
+function normalizeHistoryDisplayValue(value, isStatut = false) {
+  if (value === null || value === undefined || value === '' || value === 'null' || value === 'Vide') {
+    return VALEUR_ABSENTE
+  }
   if (typeof value === 'boolean') return value ? 'Oui' : 'Non'
-  return String(value)
+  const key = String(value).trim()
+  return STATUT_LABELS[key] || (isStatut ? humanizeStatut(key) : key)
 }
 
 function formatChangeField(field) {
@@ -1227,13 +1287,20 @@ function historyTitle(entry) {
   }
 
   if (entry.changementsLisibles?.length === 1) {
-    return entry.changementsLisibles[0].champ_libelle
+    const change = entry.changementsLisibles[0]
+    if (change.type === 'statut') {
+      return `${change.ancienne_valeur} → ${change.nouvelle_valeur}`
+    }
+    return change.champ_libelle
   }
 
   if (entry.ancien_statut || entry.nouveau_statut) {
-    return `${entry.ancien_statut || '—'} -> ${entry.nouveau_statut || '—'}`
+    const ancien = libelleStatut(entry.ancien_statut)
+    const nouveau = libelleStatut(entry.nouveau_statut)
+    return ancien === nouveau ? `Statut inchange : ${nouveau}` : `${ancien} → ${nouveau}`
   }
-  return 'Correction donnees'
+
+  return entry.commentaire || 'Evenement enregistre'
 }
 
 function historyIcon(entry) {
