@@ -4,7 +4,8 @@
       <div class="col">
         <div class="text-h5 text-weight-medium">Historique demandes</div>
         <div class="text-body2 text-grey-6">
-          Recherche audit par N° demande, N° ODS, N° rapport, N° certificat ou ID.
+          Recherche audit par N° demande, N° ODS, N° rapport, N° certificat, N° fiche ou ID.
+          Choisissez le critère dans la liste pour une recherche exacte (utile pour les n° de certificat).
         </div>
       </div>
     </div>
@@ -22,50 +23,33 @@
               outlined
               dense
               clearable
-              label="N° demande / N° ODS"
-              placeholder="Ex: 0013/26, 0013/2026, 1328/2026"
+              :label="searchLabel"
+              :placeholder="searchPlaceholder"
               :disable="!canAccess || loading"
               @keyup.enter="searchHistory"
             >
               <template #prepend>
                 <q-icon name="manage_search" />
-  <q-dialog v-model="viewer.open" maximized transition-show="fade" transition-hide="fade">
-    <div
-      class="pv-stage"
-      @wheel.prevent="onViewerWheel"
-      @pointerdown="startViewerDrag"
-      @pointermove="moveViewerDrag"
-      @pointerup="endViewerDrag"
-      @pointercancel="endViewerDrag"
-    >
-      <img :src="viewer.src" class="pv-img" :style="viewerImgStyle" draggable="false" alt="Aperçu" />
-      <div
-        class="pv-toolbar"
-        @pointerdown.stop
-        @pointermove.stop
-        @pointerup.stop
-        @pointercancel.stop
-        @wheel.stop
-      >
-        <q-btn round dense color="white" text-color="dark" icon="zoom_in" @click.stop="zoomStep(1.25)">
-          <q-tooltip>Zoom avant (+)</q-tooltip>
-        </q-btn>
-        <q-btn round dense color="white" text-color="dark" icon="zoom_out" @click.stop="zoomStep(0.8)">
-          <q-tooltip>Zoom arrière (-)</q-tooltip>
-        </q-btn>
-        <q-btn round dense color="white" text-color="dark" icon="restart_alt" @click.stop="resetViewerTransform">
-          <q-tooltip>Réinitialiser (0)</q-tooltip>
-        </q-btn>
-        <q-badge color="dark" class="pv-scale">{{ Math.round(viewer.scale * 100) }}%</q-badge>
-        <q-btn round dense color="red-7" icon="close" @click.stop="viewer.open = false">
-          <q-tooltip>Fermer (Échap)</q-tooltip>
-        </q-btn>
-      </div>
-      <div class="pv-hint">Molette : zoom · Glisser : déplacer</div>
-    </div>
-  </q-dialog>
-</template>
+              </template>
             </q-input>
+          </div>
+          <div class="col-12 col-md-auto">
+            <q-select
+              v-model="critere"
+              :options="critereOptions"
+              outlined
+              dense
+              emit-value
+              map-options
+              label="Critère de recherche"
+              :disable="!canAccess || loading"
+              style="min-width: 250px"
+              class="history-critere-select"
+            >
+              <template #prepend>
+                <q-icon name="filter_alt" />
+              </template>
+            </q-select>
           </div>
           <div class="col-12 col-md-auto">
             <q-btn
@@ -86,6 +70,29 @@
 
     <q-banner v-if="error" rounded class="bg-negative text-white q-mb-md">
       {{ error }}
+    </q-banner>
+
+    <q-banner v-if="candidats.length" rounded class="bg-warning text-dark q-mb-md">
+      <div class="text-weight-bold text-subtitle1">
+        {{ candidats.length }} demande(s) correspondent à « {{ search }} »
+      </div>
+      <div class="text-body2 q-mt-xs">Cliquez sur une correspondance pour l'ouvrir.</div>
+      <div class="row wrap q-gutter-sm q-mt-sm">
+        <q-chip
+          v-for="c in candidats"
+          :key="c.id"
+          square
+          dense
+          color="white"
+          text-color="primary"
+          icon="open_in_new"
+          clickable
+          @click="openCandidat(c)"
+        >
+          {{ c.numero_demande || `#${c.id}` }}
+          <span class="text-caption q-ml-xs">· {{ libelleChamps(c.champs) }}</span>
+        </q-chip>
+      </div>
     </q-banner>
 
     <q-banner v-if="demande && demande.deleted_at" rounded class="history-deleted q-mb-md">
@@ -454,6 +461,40 @@
         </q-card>
       </div>
     </div>
+
+    <q-dialog v-model="viewer.open" maximized transition-show="fade" transition-hide="fade">
+      <div
+        class="pv-stage"
+        @wheel.prevent="onViewerWheel"
+        @pointerdown="startViewerDrag"
+        @pointermove="moveViewerDrag"
+        @pointerup="endViewerDrag"
+        @pointercancel="endViewerDrag"
+      >
+        <img :src="viewer.src" :style="viewerImgStyle" draggable="false" alt="Aperçu" />
+        <div
+          class="pv-toolbar"
+          @pointerdown.stop
+          @pointerup.stop
+          @pointermove.stop
+          @wheel.stop
+        >
+          <q-btn round dense color="white" text-color="dark" icon="zoom_in" @click.stop="zoomStep(1.25)">
+            <q-tooltip>Zoom avant (+)</q-tooltip>
+          </q-btn>
+          <q-btn round dense color="white" text-color="dark" icon="zoom_out" @click.stop="zoomStep(0.8)">
+            <q-tooltip>Zoom arrière (-)</q-tooltip>
+          </q-btn>
+          <q-btn round dense color="white" text-color="dark" icon="restart_alt" @click.stop="resetViewerTransform">
+            <q-tooltip>Réinitialiser (0)</q-tooltip>
+          </q-btn>
+          <q-btn round dense color="red-7" icon="close" @click.stop="viewer.open = false">
+            <q-tooltip>Fermer (Échap)</q-tooltip>
+          </q-btn>
+        </div>
+        <div class="pv-hint">Molette : zoom · Glisser : déplacer</div>
+      </div>
+    </q-dialog>
   </div>
 </template>
 
@@ -472,11 +513,70 @@ const router = useRouter()
 const authStore = useAuthStore()
 
 const search = ref(typeof route.query.q === 'string' ? route.query.q : '')
+const critere = ref(typeof route.query.critere === 'string' ? route.query.critere : 'auto')
 const loading = ref(false)
 const restoring = ref(false)
 const error = ref('')
 const result = ref(null)
 const meta = ref(null)
+const candidats = ref([])
+
+/** Valeurs acceptees par l'API (`DemandeHistoriqueController::CRITERES`). */
+const CRITERES = [
+  { value: 'auto', label: 'Tous les champs (auto)' },
+  { value: 'numero_demande', label: 'N° demande' },
+  { value: 'numero_ordre_service', label: 'N° ODS (ordre de service)' },
+  { value: 'numero_certificat', label: 'N° certificat' },
+  { value: 'numero_rapport_verification', label: 'N° rapport de vérification' },
+  { value: 'numero_fiche_intervention', label: "N° fiche d'intervention" },
+  { value: 'id', label: 'ID (base)' },
+]
+
+const critereOptions = CRITERES
+
+/** Libelles des criteres, alignes sur `DemandeHistoriqueController::CRITERES_LABELS`. */
+const CRITERES_LABELS = {
+  id: 'ID',
+  numero_demande: 'N° demande',
+  numero_ordre_service: 'N° ODS',
+  numero_certificat: 'N° certificat',
+  numero_rapport_verification: 'N° rapport',
+  numero_fiche_intervention: 'N° fiche',
+}
+
+const CRITERES_HINTS = {
+  auto: {
+    label: 'N° demande / N° ODS / N° rapport / N° certificat / ID',
+    placeholder: 'Ex: 0013/26, 1737, CERT- 0283 /2026, 350',
+  },
+  numero_demande: { label: 'N° demande', placeholder: 'Ex: 0013/26 ou 0013/2026' },
+  numero_ordre_service: { label: 'N° ODS (ordre de service)', placeholder: 'Ex: 1737 ou 1737/2026' },
+  numero_certificat: { label: 'N° certificat', placeholder: 'Ex: 1235, CERT- 1235 /2026, CERT-1235/2026' },
+  numero_rapport_verification: { label: 'N° rapport de vérification', placeholder: 'Ex: 1464 ou RV- 1464 /2026' },
+  numero_fiche_intervention: { label: "N° fiche d'intervention", placeholder: 'Ex: 1568 ou RV- 1568 /2026' },
+  id: { label: 'ID (base)', placeholder: 'Ex: 350' },
+}
+
+const critereHint = computed(() => CRITERES_HINTS[critere.value] || CRITERES_HINTS.auto)
+const searchLabel = computed(() => critereHint.value.label)
+const searchPlaceholder = computed(() => critereHint.value.placeholder)
+
+function libelleChamps(champs) {
+  const list = Array.isArray(champs) ? champs : []
+  if (!list.length) return '—'
+  return list.map((c) => CRITERES_LABELS[c] || c).join(' / ')
+}
+
+function openCandidat(c) {
+  const list = Array.isArray(c?.champs) ? c.champs : []
+  const critereChoisi = list.find((c2) => CRITERES.some((o) => o.value === c2)) || critere.value
+  critere.value = critereChoisi
+  if (list.length) {
+    const champ = c.champs.find((x) => CRITERES_LABELS[x])
+    if (champ) search.value = champ
+  }
+  searchHistory()
+}
 
 const canAccess = computed(() =>
   String(authStore.user?.email || '').toLowerCase() === allowedEmail,
@@ -928,17 +1028,26 @@ async function searchHistory() {
   if (!canAccess.value || !search.value) return
   loading.value = true
   error.value = ''
+  candidats.value = []
   result.value = null
   meta.value = null
   try {
     const { data } = await http.get('/demandes-historique', {
-      params: { q: search.value },
+      params: { q: search.value, critere: critere.value },
     })
     result.value = data?.data ?? null
     meta.value = data?.meta ?? null
-    router.replace({ query: { q: search.value } }).catch(() => {})
+    router.replace({ query: { q: search.value, critere: critere.value } }).catch(() => {})
   } catch (err) {
-    error.value = getApiErrorMessage(err, 'Recherche impossible.')
+    const payload = err?.response?.data
+    if (err?.response?.status === 409 && Array.isArray(payload?.candidats)) {
+      candidats.value = payload.candidats
+      error.value = ''
+      router.replace({ query: { q: search.value, critere: critere.value } }).catch(() => {})
+    } else {
+      candidats.value = []
+      error.value = getApiErrorMessage(err, 'Recherche impossible.')
+    }
   } finally {
     loading.value = false
   }
@@ -1261,6 +1370,17 @@ function interventionSections(iv) {
 .history-search,
 .history-panel {
   background: rgba(255, 255, 255, 0.96);
+}
+
+.history-critere-select {
+  min-width: 250px;
+  width: 100%;
+}
+
+@media (max-width: 599px) {
+  .history-critere-select {
+    min-width: 0;
+  }
 }
 
 .history-head {

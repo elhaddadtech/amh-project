@@ -121,12 +121,11 @@ class DemandeController extends Controller {
 
     $query = Demande::query()
       ->with(['demandeType', 'client', 'vehicule', 'assignedUser', 'latestRejet', 'interventions.technicien', 'validations.utilisateur'])
-      /* Ordre des onglets :
-     *   1. Demandes NON validées d'abord (à traiter), la plus ancienne affectation en tête ;
-     *   2. Puis les clôturées (validées / rejetées), les plus récentes en premier. */
-      ->orderByRaw("CASE WHEN statut IN ('validee', 'rejetee') THEN 1 ELSE 0 END ASC")
-      ->orderByRaw("CASE WHEN statut IN ('validee', 'rejetee') THEN NULL ELSE COALESCE(date_demande, created_at) END ASC")
-      ->orderByRaw('COALESCE(date_demande, created_at) DESC')
+      /* Ordre de la liste : les plus récentes d'abord, par année puis numéro de séquence décroissant.
+       * date_demande n'est pas un critère de tri : ses horodatages ne suivent pas
+       * la numérotation (ex. 0290/2026 daté du 01/09 avant 0221/2026 du même jour). */
+      ->orderByRaw('SUBSTR(numero_demande, -4) + 0 DESC')
+      ->orderByRaw('SUBSTR(numero_demande, 1, LENGTH(numero_demande) - 5) + 0 DESC')
       ->orderByDesc('id');
 
     $this->applyDemandeIndexFilters($query, $request);
