@@ -31,6 +31,7 @@
             <q-date
               :model-value="pickerModel"
               mask="YYYY-MM-DD"
+              :range="range"
               :locale="FR_DATE_LOCALE"
               first-day-of-week="1"
               :default-year-month="yearMonth"
@@ -66,13 +67,15 @@ const FR_DATE_LOCALE = {
 }
 
 const props = defineProps({
-  /** Date au format ISO `YYYY-MM-DD` ou chaîne vide */
-  modelValue: { type: [String, Number], default: '' },
+  /** Date ISO `YYYY-MM-DD`, objet `{ from, to }` ou chaîne vide */
+  modelValue: { type: [String, Number, Object], default: '' },
   label: { type: String, default: '' },
   hint: { type: String, default: '' },
   error: { type: Boolean, default: false },
   errorMessage: { type: String, default: '' },
   disable: { type: Boolean, default: false },
+  /** Mode plage de dates : le QDate accepte une sélection from/to */
+  range: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['update:modelValue'])
@@ -97,9 +100,18 @@ function isoDateToDisplayFr(iso) {
   return `${m[3]}/${m[2]}/${m[1]}`
 }
 
+function isRangeObj(v) {
+  return v != null && typeof v === 'object' && 'from' in v
+}
+
 const displayValue = computed(() => {
   const v = props.modelValue
   if (v == null || v === '') return ''
+  if (isRangeObj(v)) {
+    const from = isoDateToDisplayFr(v.from)
+    const to = isoDateToDisplayFr(v.to)
+    return from === to ? from : `${from} – ${to}`
+  }
   const s = String(v).slice(0, 10)
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return s
   return isoDateToDisplayFr(s)
@@ -108,14 +120,26 @@ const displayValue = computed(() => {
 const pickerModel = computed(() => {
   const v = props.modelValue
   if (v == null || v === '') return null
+  if (isRangeObj(v)) {
+    const from = /^\d{4}-\d{2}-\d{2}$/.test(String(v.from).slice(0, 10)) ? String(v.from).slice(0, 10) : null
+    const to = /^\d{4}-\d{2}-\d{2}$/.test(String(v.to).slice(0, 10)) ? String(v.to).slice(0, 10) : null
+    if (from && to) return { from, to }
+    return null
+  }
   const s = String(v).slice(0, 10)
   return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null
 })
 
 const yearMonth = computed(() => {
   const raw = props.modelValue
-  if (raw != null && raw !== '') {
-    const p = String(raw).slice(0, 10).split('-')
+  let iso = ''
+  if (isRangeObj(raw)) {
+    iso = String(raw.from || '').slice(0, 10)
+  } else if (raw != null && raw !== '') {
+    iso = String(raw).slice(0, 10)
+  }
+  if (iso) {
+    const p = iso.split('-')
     if (p.length >= 2 && p[0].length === 4 && p[1].length === 2) {
       return `${p[0]}/${p[1]}`
     }
@@ -130,8 +154,17 @@ function openPicker() {
 }
 
 function onPick(val) {
-  const s = val == null || val === '' ? '' : String(val).slice(0, 10)
-  emit('update:modelValue', s)
+  if (val == null || val === '') {
+    emit('update:modelValue', '')
+    popupRef.value?.hide()
+    return
+  }
+  if (typeof val === 'object' && 'from' in val) {
+    emit('update:modelValue', { from: val.from, to: val.to })
+  } else {
+    const s = String(val).slice(0, 10)
+    emit('update:modelValue', s)
+  }
   popupRef.value?.hide()
 }
 
@@ -145,7 +178,8 @@ function setTodayAndClose() {
   const y = d.getFullYear()
   const m = String(d.getMonth() + 1).padStart(2, '0')
   const day = String(d.getDate()).padStart(2, '0')
-  emit('update:modelValue', `${y}-${m}-${day}`)
+  const iso = `${y}-${m}-${day}`
+  emit('update:modelValue', props.range ? { from: iso, to: iso } : iso)
   popupRef.value?.hide()
 }
 </script>

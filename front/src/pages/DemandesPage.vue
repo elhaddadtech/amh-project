@@ -98,7 +98,7 @@
         dense
         outlined
         label="Recherche"
-        placeholder="Immatriculation, ODS, rapport vérification, certificat, client…"
+        placeholder="Propriétaire, certificat, ODS, immatriculation…"
         clearable
         :loading="demandeStore.loading"
         @update:model-value="onSearchInput"
@@ -116,29 +116,32 @@
         map-options
         :options="statutOptions"
       />
-      <AppDateField v-if="!isTechRole" v-model="dateFrom" class="col-6 col-md-2 mb-2" label="Du" />
-      <AppDateField v-if="!isTechRole" v-model="dateTo" class="col-6 col-md-2" label="Au" />
-      <div :class="searchButtonWrapClass">
+      <AppDateField v-if="!isTechRole" v-model="dateRange" range class="col-12 col-md-2" label="Période" />
+      <div :class="searchButtonWrapClass" class="demandes-page__btn-col">
         <q-btn
+          v-if="!isTechRole"
           color="primary"
           outline
+          dense
           no-caps
           icon="search"
           label="Rechercher"
-          class="full-width demandes-page__search-btn"
+          class="demandes-page__filter-btn"
           @click="refresh"
         >
           <q-tooltip>Appliquer les filtres et lancer la recherche</q-tooltip>
         </q-btn>
       </div>
-      <div v-if="canExportExcel" :class="searchButtonWrapClass">
+      <div :class="searchButtonWrapClass" class="demandes-page__btn-col">
         <q-btn
+          v-if="canExportExcel"
           color="teal"
           outline
+          dense
           no-caps
           icon="download"
           label="Export Excel"
-          class="full-width demandes-page__export-btn"
+          class="demandes-page__filter-btn"
           :loading="exportLoading"
           :disable="exportLoading"
           @click="exportDemandesExcel"
@@ -733,8 +736,8 @@ const isVerifierTreatedView = computed(() => props.viewMode === 'treated_verific
 const pageTitle = computed(() => (isVerifierTreatedView.value ? 'Demandes traitées' : 'Demandes'))
 const searchTypeFieldClass = 'col-12 col-md-2'
 const searchFieldClass = computed(() => {
-  if (isTechRole.value) return 'col-12 col-md-4'
-  if (isRtsRole.value) return 'col-12 col-md-2'
+  if (isTechRole.value) return 'col-12 col-md-6'
+  if (isRtsRole.value) return 'col-12 col-md-3'
   return 'col-12 col-md-2'
 })
 const searchButtonWrapClass = computed(() => (isTechRole.value ? 'col-12 col-md-3' : 'col-12 col-md-2'))
@@ -781,18 +784,16 @@ function normalizeDemandeTab(tabName) {
 
 const tab = ref(isRtsRole.value ? 'attente_validation' : 'toutes')
 const q = ref('')
-const searchType = ref('')
+const searchType = ref('proprietaire')
 const statut = ref(null)
-const dateFrom = ref(null)
-const dateTo = ref(null)
+const dateRange = ref(null)
 watch(
   isTechRole,
   (tech) => {
     if (tech) {
       tab.value = 'toutes'
       statut.value = null
-      dateFrom.value = null
-      dateTo.value = null
+      dateRange.value = null
     }
   },
   { immediate: true },
@@ -843,15 +844,13 @@ const statutOptions = [
 ]
 
 const searchTypeOptions = [
-  { label: 'Tous les champs', value: '' },
-  { label: 'N° Demande', value: 'numero_demande' },
-  { label: 'N° ODS', value: 'numero_ordre_service' },
+  { label: 'Propriétaire', value: 'proprietaire' },
   { label: 'N° Certificat', value: 'numero_certificat' },
-  { label: 'N° Rapport vérification', value: 'numero_rapport_verification' },
+  { label: 'N° ODS', value: 'numero_ordre_service' },
   { label: 'Immatriculation', value: 'immatriculation' },
-  { label: 'N° Châssis', value: 'numero_chassis' },
-  { label: 'Client (nom)', value: 'client_nom' },
-  { label: 'Client (CIN)', value: 'client_cin' },
+  { label: 'N° Rapport vérification', value: 'numero_rapport_verification' },
+  { label: 'N° Rapport rejet', value: 'rapport_rejet' },
+  { label: 'N° Demande', value: 'numero_demande' },
 ]
 
 const fullColumns = [
@@ -883,11 +882,14 @@ const columns = computed(() => {
 })
 
 function cacheKeyForView(tabName) {
+  const dr = dateRange.value
+  const df = dr && typeof dr === 'object' ? (dr.from ?? '') : ''
+  const dt = dr && typeof dr === 'object' ? (dr.to ?? '') : (typeof dr === 'string' ? dr : '')
   return JSON.stringify({
     t: normalizeDemandeTab(tabName),
     st: statut.value ?? '',
-    df: dateFrom.value ?? '',
-    dt: dateTo.value ?? '',
+    df,
+    dt,
     sc: currentScope() ?? '',
     q: String(q.value || '').trim(),
   })
@@ -969,11 +971,15 @@ function buildListFilterParams() {
             ? 'en_attente_validation_rts'
             : (isRtsValideesTab ? 'validee' : statut.value)))
 
+  const dr = dateRange.value
+  const dateFrom = dr && typeof dr === 'object' ? (dr.from || undefined) : (typeof dr === 'string' && dr ? dr : undefined)
+  const dateTo = dr && typeof dr === 'object' ? (dr.to || undefined) : (typeof dr === 'string' && dr ? dr : undefined)
+
   return {
     tab: apiTab,
     statut: apiStatut || undefined,
-    date_from: isTech ? undefined : dateFrom.value || undefined,
-    date_to: isTech ? undefined : dateTo.value || undefined,
+    date_from: isTech ? undefined : dateFrom,
+    date_to: isTech ? undefined : dateTo,
     scope: scope || undefined,
     q: qApi || undefined,
     search_type: searchType.value || undefined,
@@ -1297,7 +1303,7 @@ watch(tab, async (newTab, oldTab) => {
   await refresh()
 })
 
-watch([statut, dateFrom, dateTo], () => {
+watch([statut, dateRange], () => {
   if (isTechRole.value) return
   invalidateTabViewCache()
   pagination.value.page = 1
@@ -1373,11 +1379,15 @@ useDataRefreshListener(refresh)
   flex-shrink: 0;
 }
 
-.demandes-page__search-btn,
-.demandes-page__export-btn {
-  min-height: 40px;
-  border-width: 1px;
-  font-weight: 600;
+.demandes-page__filter-btn {
+  height: 40px;
+  width: 100%;
+}
+
+.demandes-page__btn-col {
+  display: flex;
+  align-items: center;
+  height: 100%;
 }
 
 .demandes-filters-box {

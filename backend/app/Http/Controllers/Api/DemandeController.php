@@ -451,11 +451,15 @@ class DemandeController extends Controller {
    * via le select « Critère » de la page demandes. Le terme saisi doit correspondre
    * EXACTEMENT à la valeur du champ cible (sensibilité à la casse et aux espaces neutralisée).
    *
-   * Champs acceptés : numero_demande, numero_ordre_service, numero_certificat,
-   * numero_rapport_verification, numero_chassis, immatriculation, client_nom, client_cin.
+   * Champs acceptés : proprietaire, numero_certificat, numero_ordre_service,
+   * immatriculation, numero_rapport_verification, rapport_rejet, numero_demande.
    */
   private function applyDemandeExactFieldSearch(Builder $query, string $field, string $raw): void {
     switch ($field) {
+      case 'proprietaire':
+        $query->whereHas('vehicule', fn ($v) => $v->where(DB::raw('LOWER(proprietaire)'), 'like', '%' . strtolower(trim($raw)) . '%'));
+        break;
+
       case 'immatriculation':
         $query->whereHas('vehicule', fn ($v) => $v->where(
           DB::raw("REPLACE(REPLACE(LOWER(immatriculation), ' ', ''), '-', '')"),
@@ -464,26 +468,10 @@ class DemandeController extends Controller {
         ));
         break;
 
-      case 'numero_chassis':
-        $query->whereHas('vehicule', fn ($v) => $v->where(
-          DB::raw("REPLACE(LOWER(numero_chassis), ' ', '')"),
-          '=',
-          strtolower((string) preg_replace('/\s+/u', '', trim($raw))),
-        ));
-        break;
-
-      case 'client_nom':
-        $query->whereHas('client', fn ($c) => $c->where(DB::raw('LOWER(nom)'), '=', strtolower(trim($raw))));
-        break;
-
-      case 'client_cin':
-        $query->whereHas('client', fn ($c) => $c->where(DB::raw('LOWER(cin)'), '=', strtolower(trim($raw))));
-        break;
-
-      case 'numero_demande':
-      case 'numero_ordre_service':
       case 'numero_certificat':
+      case 'numero_ordre_service':
       case 'numero_rapport_verification':
+      case 'numero_demande':
         $patterns = $this->demandeNumeroSearchPatterns($raw);
         if ($patterns === []) {
           $query->where($field, '=', $raw);
@@ -491,6 +479,21 @@ class DemandeController extends Controller {
         }
         $query->where(function ($sub) use ($field, $patterns): void {
           $expr = $this->numeroCompactColumnExpr($field);
+          foreach ($patterns as $pattern) {
+            $sub->orWhere(DB::raw($expr), '=', $pattern);
+          }
+        });
+        break;
+
+      case 'rapport_rejet':
+        $query->where('statut', 'rejetee');
+        $patterns = $this->demandeNumeroSearchPatterns($raw);
+        if ($patterns === []) {
+          $query->where('numero_demande', '=', $raw);
+          break;
+        }
+        $query->where(function ($sub) use ($patterns): void {
+          $expr = $this->numeroCompactColumnExpr('numero_demande');
           foreach ($patterns as $pattern) {
             $sub->orWhere(DB::raw($expr), '=', $pattern);
           }
