@@ -114,19 +114,14 @@ class DemandeController extends Controller {
   public function index(Request $request): AnonymousResourceCollection {
     $this->authorize('viewAny', Demande::class);
 
-    $user            = $request->user();
-    $fifoRoles       = ['installateur', 'verificateur', 'rts', 'sous_rts'];
-    $useFifoOrdering = $user->hasRole($fifoRoles)
-    && !$user->hasRole(['admin', 'dv']);
+    $user = $request->user();
 
     $query = Demande::query()
-      ->with(['demandeType', 'client', 'vehicule', 'assignedUser', 'latestRejet', 'interventions.technicien', 'validations.utilisateur'])
-      /* Ordre de la liste : les plus récentes d'abord, par année puis numéro de séquence décroissant.
-       * date_demande n'est pas un critère de tri : ses horodatages ne suivent pas
-       * la numérotation (ex. 0290/2026 daté du 01/09 avant 0221/2026 du même jour). */
-      ->orderByRaw('SUBSTR(numero_demande, -4) + 0 DESC')
-      ->orderByRaw('SUBSTR(numero_demande, 1, LENGTH(numero_demande) - 5) + 0 DESC')
-      ->orderByDesc('id');
+      ->with(['demandeType', 'client', 'vehicule', 'assignedUser', 'latestRejet', 'interventions.technicien', 'validations.utilisateur']);
+    /* Ordre de la liste : les plus récentes d'abord, par année puis numéro de séquence décroissant.
+     * date_demande n'est pas un critère de tri : ses horodatages ne suivent pas
+     * la numérotation (ex. 0290/2026 daté du 01/09 avant 0221/2026 du même jour). */
+    app(DemandeListExportService::class)->applyListOrdering($query);
 
     $this->applyDemandeIndexFilters($query, $request);
 
@@ -149,11 +144,6 @@ class DemandeController extends Controller {
   public function exportExcel(Request $request, DemandeListExportService $exportService): StreamedResponse {
     $this->authorize('viewAny', Demande::class);
 
-    $user            = $request->user();
-    $fifoRoles       = ['installateur', 'verificateur', 'rts', 'sous_rts'];
-    $useFifoOrdering = $user->hasRole($fifoRoles)
-    && !$user->hasRole(['admin', 'dv']);
-
     $query = Demande::query()->with([
       'demandeType',
       'client',
@@ -165,7 +155,7 @@ class DemandeController extends Controller {
 
     $this->applyDemandeIndexFilters($query, $request);
 
-    return $exportService->streamXlsx($query, $user, $useFifoOrdering);
+    return $exportService->streamXlsx($query);
   }
 
   /**

@@ -3,11 +3,12 @@
 namespace App\Services;
 
 use App\Models\Demande;
-use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Common\Entity\Style\CellAlignment;
 use OpenSpout\Common\Entity\Style\Style;
+use OpenSpout\Writer\CSV\Options as CsvOptions;
+use OpenSpout\Writer\CSV\Writer as CsvWriter;
 use OpenSpout\Writer\XLSX\Options;
 use OpenSpout\Writer\XLSX\Writer;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -16,50 +17,72 @@ class DemandeListExportService
 {
     private const CHUNK_SIZE = 500;
 
-    public function streamXlsx(Builder $query, User $user, bool $useFifoOrdering): StreamedResponse
+    public function applyListOrdering(Builder $query): Builder
     {
-        $headers = $this->headers();
+        // Même tri que le tableau : année puis séquence ODS décroissantes.
+        return $query->reorder()
+            ->orderByRaw('SUBSTR(numero_demande, -4) + 0 DESC')
+            ->orderByRaw('SUBSTR(numero_demande, 1, LENGTH(numero_demande) - 5) + 0 DESC')
+            ->orderByDesc('id');
+    }
+
+    public function streamXlsx(Builder $query): StreamedResponse
+    {
         $filename = 'registre-installations-'.now()->format('Y-m-d_His').'.xlsx';
 
-        if ($useFifoOrdering) {
-            $query->reorder()
-                ->orderByRaw('COALESCE(date_demande, created_at) ASC')
-                ->orderBy('id');
-        } else {
-            $query->reorder()->orderByDesc('id');
-        }
-
-        return new StreamedResponse(function () use ($query, $headers): void {
-            $options = new Options;
-            $options->mergeCells(0, 1, count($headers) - 1, 1);
-
-            $writer = new Writer($options);
-            $writer->openToFile('php://output');
-
-            $titleStyle = (new Style)->withFontBold(true)->withFontSize(14)->withCellAlignment(CellAlignment::CENTER);
-            $writer->addRow(Row::fromValuesWithStyle(['REGISTRE DES INSTALLATIONS'], $titleStyle));
-
-            $writer->addRow(Row::fromValues([]));
-
-            $headerStyle = (new Style)->withFontBold(true)->withCellAlignment(CellAlignment::CENTER);
-            $writer->addRow(Row::fromValuesWithStyle($headers, $headerStyle));
-
-            $query->chunkById(self::CHUNK_SIZE, function ($demandes) use ($writer): void {
-                foreach ($demandes as $demande) {
-                    if (! $demande instanceof Demande) {
-                        continue;
-                    }
-                    $writer->addRow(Row::fromValues($this->row($demande)));
-                }
-            }, 'id');
-
-            $writer->close();
+        return new StreamedResponse(function () use ($query): void {
+            $this->writeFile($query, 'php://output', 'xlsx');
         }, 200, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             'Content-Disposition' => 'attachment; filename="'.$filename.'"',
             'Cache-Control' => 'max-age=0, no-cache, no-store, must-revalidate',
             'Pragma' => 'no-cache',
         ]);
+    }
+
+    public function writeFile(Builder $query, string $path, string $format = 'csv'): int
+    {
+        if (! in_array($format, ['csv', 'xlsx'], true)) {
+            throw new \InvalidArgumentException('Format d’export invalide : csv ou xlsx.');
+        }
+
+        $headers = $this->headers();
+        if ($format === 'xlsx') {
+            $options = new Options;
+            $options->mergeCells(0, 1, count($headers) - 1, 1);
+            $writer = new Writer($options);
+        } else {
+            // UTF-8 avec BOM et séparateur ; pour Excel en français.
+            $writer = new CsvWriter(new CsvOptions(FIELD_DELIMITER: ';'));
+        }
+
+        $query = $this->applyListOrdering(clone $query)->with([
+            'demandeType', 'client', 'vehicule', 'chronotachygraphe', 'interventions', 'latestRejet',
+        ]);
+        $writer->openToFile($path);
+        $count = 0;
+
+        try {
+            if ($format === 'xlsx') {
+                $titleStyle = (new Style)->withFontBold(true)->withFontSize(14)->withCellAlignment(CellAlignment::CENTER);
+                $writer->addRow(Row::fromValuesWithStyle(['REGISTRE DES INSTALLATIONS'], $titleStyle));
+                $writer->addRow(Row::fromValues([]));
+                $headerStyle = (new Style)->withFontBold(true)->withCellAlignment(CellAlignment::CENTER);
+                $writer->addRow(Row::fromValuesWithStyle($headers, $headerStyle));
+            } else {
+                $writer->addRow(Row::fromValues($headers));
+            }
+
+            // lazy() conserve le tri métier sur tous les lots, contrairement à chunkById().
+            foreach ($query->lazy(self::CHUNK_SIZE) as $demande) {
+                $writer->addRow(Row::fromValues($this->row($demande)));
+                $count++;
+            }
+        } finally {
+            $writer->close();
+        }
+
+        return $count;
     }
 
     /**
@@ -88,7 +111,7 @@ class DemandeListExportService
         $demande->loadMissing(['demandeType', 'client', 'vehicule', 'chronotachygraphe', 'interventions', 'latestRejet']);
 
         return [
-            $this->dateCell($this->interventionDate($demande) ?? $demande->date_demande),
+            $this->dateCell($demande->date_demande),
             $this->certificatNumeroColonne($demande),
             $this->prestationLabel($demande),
             $this->cell($demande->vehicule?->proprietaire),
@@ -101,25 +124,21 @@ class DemandeListExportService
 
     private function certificatNumeroColonne(Demande $demande): string
     {
-        $raw = filled($demande->numero_certificat_provisoire)
-            ? $demande->numero_certificat_provisoire
-            : $demande->numero_certificat;
+        // Même priorité que certificatColonneListe() dans DemandesPage.vue.
+        $raw = $demande->numero_certificat ?: $demande->numero_certificat_provisoire;
 
         if ($raw === null || $raw === '') {
             return '—';
         }
 
-        return mb_strtoupper(Demande::formatCertificatNumeroPourAffichage($raw));
-    }
+        $hasAsterisk = preg_match('/\*\s*$/u', $raw) === 1;
+        if ($hasAsterisk) {
+            $raw = preg_replace('/\s*\*\s*$/u', '', $raw);
+        }
 
-    private function interventionDate(Demande $demande): mixed
-    {
-        $intervention = $demande->interventions
-            ->filter(fn ($i): bool => $i->date_intervention !== null)
-            ->sortBy('date_intervention')
-            ->first();
+        $formatted = mb_strtoupper(Demande::formatCertificatNumeroPourAffichage($raw));
 
-        return $intervention?->date_intervention;
+        return $hasAsterisk ? $formatted.' *' : $formatted;
     }
 
     /**
