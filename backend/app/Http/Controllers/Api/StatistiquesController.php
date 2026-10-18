@@ -95,20 +95,62 @@ class StatistiquesController extends Controller
             ->where('created_at', '>=', $debutMois)
             ->count();
 
-        $from = now()->subDays(30)->startOfDay();
         $driver = DB::connection()->getDriverName();
         $dateExpr = $driver === 'sqlite' ? "strftime('%Y-%m-%d', created_at)" : 'DATE(created_at)';
 
-        $evolution = $this->dvDemandeQuery()
-            ->where('created_at', '>=', $from)
+        $moisFiltre = $request->query('mois'); // format YYYY-MM ou null
+        $evolutionQuery = $this->dvDemandeQuery();
+
+        if ($moisFiltre && preg_match('/^\d{4}-\d{2}$/', $moisFiltre)) {
+            [$annee, $mois] = explode('-', $moisFiltre);
+            $startDate = \Carbon\Carbon::createFromDate((int) $annee, (int) $mois, 1)->startOfMonth();
+            $endDate = (clone $startDate)->endOfMonth();
+            $evolutionQuery->whereBetween('created_at', [$startDate, $endDate]);
+        } else {
+            $from = now()->subDays(30)->startOfDay();
+            $evolutionQuery->where('created_at', '>=', $from);
+        }
+
+        $evolutionRaw = $evolutionQuery
             ->selectRaw($dateExpr.' as day, COUNT(*) as total')
             ->groupBy('day')
             ->orderBy('day')
             ->get()
-            ->map(fn ($row) => [
-                'date' => $row->day,
-                'total' => (int) $row->total,
-            ]);
+            ->pluck('total', 'day');
+
+        // Générer la liste complète des jours pour un graphique continu et sans trou
+        $evolution = [];
+        if ($moisFiltre && preg_match('/^\d{4}-\d{2}$/', $moisFiltre)) {
+            [$annee, $mois] = explode('-', $moisFiltre);
+            $cursor = \Carbon\Carbon::createFromDate((int) $annee, (int) $mois, 1)->startOfDay();
+            $lastDay = (clone $cursor)->endOfMonth()->startOfDay();
+            while ($cursor->lte($lastDay)) {
+                $dayStr = $cursor->format('Y-m-d');
+                $evolution[] = [
+                    'date' => $dayStr,
+                    'total' => (int) ($evolutionRaw[$dayStr] ?? 0),
+                ];
+                $cursor->addDay();
+            }
+        } else {
+            $cursor = now()->subDays(29)->startOfDay();
+            $today = now()->startOfDay();
+            while ($cursor->lte($today)) {
+                $dayStr = $cursor->format('Y-m-d');
+                $evolution[] = [
+                    'date' => $dayStr,
+                    'total' => (int) ($evolutionRaw[$dayStr] ?? 0),
+                ];
+                $cursor->addDay();
+            }
+        }
+
+        $premiereDemandeDate = $this->dvDemandeQuery()
+            ->orderBy('created_at')
+            ->value('created_at');
+        $premiereDemandeDateStr = $premiereDemandeDate
+            ? \Carbon\Carbon::parse($premiereDemandeDate)->format('Y-m')
+            : now()->format('Y-m');
 
         $dernieres = $this->dvDemandeQuery()
             ->with(['demandeType', 'client', 'vehicule', 'assignedUser'])
@@ -150,6 +192,7 @@ class StatistiquesController extends Controller
             'activite' => [
                 'demandes_mois_courant' => $demandesMoisCourant,
             ],
+            'premiere_demande_date' => $premiereDemandeDateStr,
             'evolution_30j' => $evolution,
             'dernieres' => DemandeResource::collection($dernieres),
         ]);

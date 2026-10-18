@@ -1,9 +1,7 @@
 <template>
   <div class="dashboard-page" :class="{ 'dashboard-page--dark': isDarkMode }">
-    <!-- En-tête -->
-    <div class="dashboard-header">
-      <h1 class="dashboard-title">Tableau de bord</h1>
-    </div>
+    <div class="text-h5 q-mb-md">Tableau de bord</div>
+
 
     <!-- Chargement -->
     <div v-if="loading" class="loading-container">
@@ -46,45 +44,223 @@
           </div>
         </section>
 
-        <section class="split-grid">
-          <div class="demandes-card">
-            <div class="demandes-card__header">
-              <h3 class="demandes-card__title">Graphique évolution</h3>
+        <!-- Section Graphique Évolution en grand format avec filtre Mois / Année -->
+        <section class="dashboard-section chart-evolution-section">
+          <div class="demandes-card evolution-card">
+            <div class="demandes-card__header evolution-card__header">
+              <div class="evolution-card__header-left">
+                <div class="evolution-card__title-row">
+                  <div class="evolution-card__icon-badge">
+                    <q-icon name="trending_up" size="20px" />
+                  </div>
+                  <div>
+                    <h3 class="demandes-card__title">Évolution des demandes</h3>
+                    <p class="demandes-card__subtitle">{{ evolutionPeriodLabel }}</p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Filtre Mois / Année + Mode 30 jours -->
+              <div class="evolution-card__controls">
+                <q-btn-toggle
+                  v-model="evolutionFilterMode"
+                  dense
+                  no-caps
+                  unelevated
+                  class="evolution-mode-toggle"
+                  :options="[
+                    { label: '30 derniers jours', value: '30j' },
+                    { label: 'Par mois', value: 'month' }
+                  ]"
+                  @update:model-value="onFilterModeChange"
+                />
+
+                <div v-if="evolutionFilterMode === 'month'" class="evolution-month-selector row items-center q-gutter-x-xs">
+                  <q-select
+                    v-model="selectedMonth"
+                    dense
+                    outlined
+                    emit-value
+                    map-options
+                    :options="monthOptions"
+                    class="month-select"
+                    @update:model-value="fetchEvolutionData"
+                  />
+                  <q-select
+                    v-model="selectedYear"
+                    dense
+                    outlined
+                    emit-value
+                    map-options
+                    :options="yearOptions"
+                    class="year-select"
+                    @update:model-value="onYearChange"
+                  />
+                </div>
+
+                <q-btn
+                  round
+                  flat
+                  dense
+                  icon="refresh"
+                  :loading="evolutionLoading"
+                  class="evolution-refresh-btn"
+                  @click="fetchEvolutionData"
+                >
+                  <q-tooltip>Actualiser l'évolution</q-tooltip>
+                </q-btn>
+              </div>
             </div>
-            <div class="chart-evolution__canvas-wrap q-pa-md">
+
+            <!-- Badges récapitulatifs pour la période sélectionnée -->
+            <div class="evolution-summary-bar">
+              <div class="evolution-summary-item">
+                <span class="evolution-summary-label">Total période</span>
+                <span class="evolution-summary-value text-primary">{{ evolutionStats.total }}</span>
+              </div>
+              <div class="evolution-summary-divider" />
+              <div class="evolution-summary-item">
+                <span class="evolution-summary-label">Moyenne journalière</span>
+                <span class="evolution-summary-value">{{ evolutionStats.average }}</span>
+              </div>
+              <div class="evolution-summary-divider" />
+              <div class="evolution-summary-item">
+                <span class="evolution-summary-label">Pic d'activité</span>
+                <span class="evolution-summary-value text-positive">
+                  {{ evolutionStats.peak.val }} <small class="text-caption" v-if="evolutionStats.peak.val > 0">({{ evolutionStats.peak.date }})</small>
+                </span>
+              </div>
+            </div>
+
+            <!-- Canvas Graphique Grand Format -->
+            <div class="chart-evolution__canvas-wrap chart-evolution__canvas-wrap--large q-pa-md">
+              <div v-if="evolutionLoading" class="chart-overlay-loader">
+                <q-spinner-dots color="primary" size="40px" />
+              </div>
               <canvas ref="chartRef" />
             </div>
           </div>
-          <div class="demandes-card">
-            <div class="demandes-card__header">
-              <h3 class="demandes-card__title">Stats par type</h3>
+        </section>
+
+        <!-- Section unifiée : Demandes par prestation (Stats + Graphique combinés) -->
+        <section class="dashboard-section">
+          <div class="demandes-card prestations-unified-card">
+            <div class="demandes-card__header prestations-card__header">
+              <div class="row items-center justify-between full-width no-wrap">
+                <div class="row items-center q-gutter-x-sm">
+                  <div class="evolution-card__icon-badge" style="background: rgba(99, 102, 241, 0.12); color: #6366f1;">
+                    <q-icon name="category" size="20px" />
+                  </div>
+                  <div>
+                    <h3 class="demandes-card__title">Répartition des prestations</h3>
+                    <p class="demandes-card__subtitle">Comparaison volume et ratio (VP vs INST+VAI)</p>
+                  </div>
+                </div>
+                <div class="text-caption text-weight-medium text-grey-7">
+                  Total : {{ prestationTotal }} demandes
+                </div>
+              </div>
             </div>
-            <div class="type-stats q-pa-md">
-              <div v-for="t in typeStatsRows" :key="t.label" class="type-stats__row">
-                <span>{{ t.label }}</span>
-                <strong>{{ t.value }}</strong>
+
+            <div class="prestations-unified-body q-pa-md">
+              <!-- Cartes métriques côte à côte avec barres de progression proportionnelles -->
+              <div class="prestation-metrics-grid">
+                <div
+                  v-for="p in prestationMetrics"
+                  :key="p.label"
+                  class="prestation-metric-card"
+                  :style="{ '--accent-color': p.color }"
+                >
+                  <div class="row items-center justify-between q-mb-xs">
+                    <span class="prestation-metric-label">{{ p.label }}</span>
+                    <q-badge :style="{ backgroundColor: p.color }" class="text-white text-weight-bold">
+                      {{ p.pct }}%
+                    </q-badge>
+                  </div>
+                  <div class="row items-baseline justify-between q-mb-sm">
+                    <span class="prestation-metric-value">{{ p.value }}</span>
+                    <span class="text-caption text-grey-6">sur {{ prestationTotal }}</span>
+                  </div>
+                  <q-linear-progress
+                    :value="p.ratio"
+                    rounded
+                    size="8px"
+                    :style="{ color: p.color }"
+                    track-color="grey-3"
+                    class="prestation-progress"
+                  />
+                </div>
+              </div>
+
+              <!-- Graphique à barres intégré en grand format et équilibré -->
+              <div class="prestations-chart-wrap q-mt-md">
+                <canvas ref="barRef" />
               </div>
             </div>
           </div>
         </section>
 
-        <section class="split-grid">
-          <div class="demandes-card chart-card">
-            <div class="demandes-card__header">
-              <h3 class="demandes-card__title">Bar chart - demandes par type</h3>
-              <p class="demandes-card__subtitle">Période actuelle</p>
+        <section class="dashboard-section">
+          <div class="demandes-card classement-card chart-card">
+            <div class="demandes-card__header classement-card__header">
+              <div class="row items-center justify-between full-width no-wrap">
+                <div>
+                  <h3 class="demandes-card__title">Classement et répartition des demandes</h3>
+                  <p class="demandes-card__subtitle">Répartition par statut de validation et conformité</p>
+                </div>
+                <div class="row items-center q-gutter-x-sm">
+                  <q-btn-toggle
+                    v-model="pieViewType"
+                    dense
+                    no-caps
+                    unelevated
+                    class="evolution-mode-toggle"
+                    :options="[
+                      { icon: 'donut_large', value: 'doughnut', slot: 'donut' },
+                      { icon: 'bar_chart', value: 'bar', slot: 'bars' }
+                    ]"
+                    @update:model-value="onPieViewTypeChange"
+                  >
+                    <template #donut>
+                      <q-tooltip>Vue circulaire (Donut)</q-tooltip>
+                    </template>
+                    <template #bars>
+                      <q-tooltip>Vue en barres horizontales</q-tooltip>
+                    </template>
+                  </q-btn-toggle>
+                </div>
+              </div>
             </div>
-            <div class="chart-evolution__canvas-wrap q-pa-md">
-              <canvas ref="barRef" />
-            </div>
-          </div>
-          <div class="demandes-card chart-card">
-            <div class="demandes-card__header">
-              <h3 class="demandes-card__title">Pie chart - classement des demandes</h3>
-              <p class="demandes-card__subtitle">Répartition globale</p>
-            </div>
-            <div class="pie-chart-container q-pa-md">
-              <canvas ref="pieRef" class="pie-chart" />
+
+            <!-- Contenu adaptable en grille responsive (graphique + liste détaillée de répartition) -->
+            <div class="classement-body q-pa-md">
+              <div class="classement-chart-box">
+                <div class="pie-chart-container">
+                  <canvas ref="pieRef" class="pie-chart" />
+                </div>
+              </div>
+
+              <!-- Cartes détaillées avec pourcentages et indicateurs visuels -->
+              <div class="classement-legend-list">
+                <div
+                  v-for="(item, idx) in pieClassementDetails"
+                  :key="item.label"
+                  class="classement-legend-item"
+                  :style="{ '--item-color': item.color }"
+                >
+                  <div class="classement-legend-left">
+                    <span class="classement-legend-dot" :style="{ backgroundColor: item.color }" />
+                    <div class="classement-legend-texts">
+                      <span class="classement-legend-title">{{ item.label }}</span>
+                      <span class="classement-legend-desc">{{ item.desc }}</span>
+                    </div>
+                  </div>
+                  <div class="classement-legend-right text-right">
+                    <div class="classement-legend-val">{{ item.value }}</div>
+                    <div class="classement-legend-pct">{{ item.pct }}%</div>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </section>
@@ -149,26 +325,147 @@
         </div>
       </div>
 
-      <!-- ========== SECTION TECHNICIEN ========== -->
-      <div v-if="authStore.hasRole(['installateur', 'verificateur']) && techData" class="dashboard-section">
-        <div class="section-header">
-          <h2 class="section-title">Mes demandes assignées</h2>
-          <p class="section-subtitle">Demandes en attente de traitement</p>
-        </div>
-        <div class="demandes-card">
-          <div class="demandes-list">
-            <div v-for="d in techData.demandes?.data || techData.demandes || []" :key="d.id" class="demande-item">
-              <div class="demande-info">
-                <span class="demande-numero">{{ formatDocumentNumeroAnneeCourte(d.numero_demande) }}</span>
-                <span class="demande-client">{{ d.demande_type?.libelle }}</span>
-                <BadgeStatut :statut="d.statut" />
+      <!-- ========== SECTION TECHNICIEN / VÉRIFICATEUR ========== -->
+      <div v-if="authStore.hasRole(['installateur', 'verificateur'])" class="dashboard-content">
+        <!-- Hero Banner Technicien / Vérificateur -->
+        <section class="dashboard-hero q-mb-lg">
+          <div class="row items-center justify-between q-col-gutter-md">
+            <div class="col-12 col-md-8">
+              <div class="dashboard-hero__title">
+                Bonjour, {{ currentUserName }} 👋
+              </div>
+              <div class="dashboard-hero__subtitle row items-center q-gutter-x-sm q-mt-xs">
+                <q-badge color="primary" class="q-px-sm q-py-xs text-weight-medium">
+                  {{ authStore.hasRole('verificateur') ? 'Vérificateur technique' : 'Installateur technique' }}
+                </q-badge>
+                <span>·</span>
+                <span>Aujourd'hui : {{ todayFr }}</span>
               </div>
             </div>
-            <div v-if="!techData.demandes?.length && !techData.demandes?.data?.length" class="demandes-empty">
-              Aucune demande assignée
+            <div class="col-12 col-md-4 row justify-end q-gutter-sm">
+              <q-btn
+                unelevated
+                color="primary"
+                icon="pending_actions"
+                label="Demandes à traiter"
+                no-caps
+                to="/demandes"
+              >
+                <q-badge v-if="techDemandesList.length" color="white" text-color="primary" floating rounded>
+                  {{ techDemandesList.length }}
+                </q-badge>
+              </q-btn>
+              <q-btn
+                outline
+                color="grey-8"
+                icon="task_alt"
+                label="Demandes traitées"
+                no-caps
+                to="/demandes-traitees"
+              />
             </div>
           </div>
-        </div>
+        </section>
+
+        <!-- KPIs Technicien / Installateur / Vérificateur -->
+        <section class="kpi-grid q-mb-lg">
+          <div class="stat-card" style="border-left: 4px solid var(--primary, #1976d2)">
+            <div class="stat-card__label">Demandes à traiter</div>
+            <div class="stat-card__value text-primary">{{ techDemandesList.length }}</div>
+          </div>
+          <div class="stat-card" style="border-left: 4px solid #f59e0b">
+            <div class="stat-card__label">{{ authStore.hasRole('installateur') ? "En cours d'installation" : "En cours d'intervention" }}</div>
+            <div class="stat-card__value text-warning">{{ techEnCoursCount }}</div>
+          </div>
+          <div class="stat-card" style="border-left: 4px solid #0284c7">
+            <div class="stat-card__label">En attente de démarrage</div>
+            <div class="stat-card__value text-info">{{ techEnAttenteCount }}</div>
+          </div>
+          <div class="stat-card" style="border-left: 4px solid #10b981">
+            <div class="stat-card__label">{{ authStore.hasRole('installateur') ? "Installations traitées" : "Historique traitées" }}</div>
+            <div class="stat-card__value text-positive">{{ techTreatedCount }}</div>
+          </div>
+        </section>
+
+        <!-- File active Technicien -->
+        <section class="dashboard-section">
+          <div class="section-header row items-center justify-between q-mb-md">
+            <div>
+              <h2 class="section-title">{{ authStore.hasRole('installateur') ? "File d'installation active" : "File de vérification active" }}</h2>
+              <p class="section-subtitle">{{ authStore.hasRole('installateur') ? "Demandes assignées prêtes pour travaux d'installation" : "Demandes assignées prêtes pour contrôle technique" }}</p>
+            </div>
+            <q-btn
+              flat
+              dense
+              no-caps
+              color="primary"
+              icon-right="arrow_forward"
+              label="Voir toute la file"
+              to="/demandes"
+            />
+          </div>
+
+          <div class="demandes-card">
+            <div v-if="techDemandesList.length" class="tech-demandes-grid q-pa-md">
+              <div
+                v-for="d in techDemandesList"
+                :key="d.id"
+                class="tech-demande-card"
+                @click="$router.push('/demandes?demande_id=' + d.id)"
+              >
+                <div class="row items-center justify-between q-mb-xs">
+                  <span class="tech-demande-card__ods">
+                    {{ formatDocumentNumeroAnneeCourte(d.numero_demande) }}
+                  </span>
+                  <q-badge
+                    rounded
+                    outline
+                    color="primary"
+                    class="q-px-xs"
+                  >
+                    {{ d.demande_type?.code || 'VP' }}
+                  </q-badge>
+                </div>
+
+                <div class="row items-center q-gutter-x-xs q-mb-xs">
+                  <q-icon name="directions_car" size="16px" color="grey-6" />
+                  <span class="text-weight-bold text-dark">
+                    {{ d.vehicule?.immatriculation || '—' }}
+                  </span>
+                  <span v-if="d.vehicule?.marque" class="text-grey-6 text-caption">
+                    · {{ d.vehicule.marque }}
+                  </span>
+                </div>
+
+                <div class="text-caption text-grey-7 q-mb-md">
+                  <q-icon name="person" size="14px" color="grey-5" class="q-mr-xs" />
+                  {{ d.client?.nom || 'Client non renseigné' }}
+                </div>
+
+                <div class="row items-center justify-between q-pt-sm tech-demande-card__footer">
+                  <BadgeStatut :statut="d.statut" />
+                  <q-btn
+                    unelevated
+                    dense
+                    no-caps
+                    size="sm"
+                    color="primary"
+                    :icon="authStore.hasRole('installateur') ? 'build' : 'fact_check'"
+                    :label="authStore.hasRole('installateur') ? 'Installer' : 'Vérifier'"
+                    class="q-px-sm"
+                    :to="'/demandes?demande_id=' + d.id"
+                    @click.stop
+                  />
+                </div>
+              </div>
+            </div>
+            <div v-else class="demandes-empty q-pa-xl text-center column flex-center">
+              <q-icon name="check_circle" size="48px" color="positive" class="q-mb-sm" />
+              <div class="text-subtitle1 text-weight-medium">Toutes vos demandes sont traitées !</div>
+              <div class="text-caption text-grey-6">{{ authStore.hasRole('installateur') ? "Aucune demande en attente d'installation pour le moment." : "Aucune demande en attente de vérification pour le moment." }}</div>
+            </div>
+          </div>
+        </section>
       </div>
 
       <!-- ========== SECTION RTS ========== -->
@@ -258,7 +555,21 @@ const dvTotalCount = computed(() => {
 
 const currentUserName = computed(() => {
   const u = authStore.user || {}
-  return u.name || u.nom || u.username || 'Admin'
+  return u.name || u.nom || u.username || 'Utilisateur'
+})
+
+const techTreatedCount = ref(0)
+
+const techDemandesList = computed(() => {
+  return techData.value?.demandes?.data || techData.value?.demandes || []
+})
+
+const techEnCoursCount = computed(() => {
+  return techDemandesList.value.filter((d) => d.statut === 'en_cours').length
+})
+
+const techEnAttenteCount = computed(() => {
+  return techDemandesList.value.filter((d) => d.statut !== 'en_cours' && d.statut !== 'terminee_technicien').length
 })
 
 const todayFr = computed(() =>
@@ -274,13 +585,42 @@ const typeStatsRows = computed(() => {
   return [
     { label: 'VP', value: Number(prestations.vp ?? prestations.vp_seul ?? 0) },
     {
-      label: 'Installation + VAI',
+      label: 'INST+VAI',
       value: Number(prestations.installation_vai ?? prestations.vai_et_installation ?? 0),
     },
   ]
 })
 
 const barTypeRows = computed(() => typeStatsRows.value)
+
+const prestationTotal = computed(() => {
+  return typeStatsRows.value.reduce((acc, curr) => acc + curr.value, 0)
+})
+
+const prestationMetrics = computed(() => {
+  const total = prestationTotal.value
+  const colors = ['#3b82f6', '#10b981']
+  return typeStatsRows.value.map((r, i) => {
+    const val = r.value
+    const pct = total > 0 ? Math.round((val / total) * 100) : 0
+    const ratio = total > 0 ? val / total : 0
+    return {
+      ...r,
+      pct,
+      ratio,
+      color: colors[i] || '#6366f1',
+    }
+  })
+})
+
+const pieViewType = ref('doughnut') // 'doughnut' | 'bar'
+
+const pieClassementColors = [
+  { border: '#10b981', bg: '#34d399', desc: 'Demandes certifiées et validées avec succès' },
+  { border: '#3b82f6', bg: '#60a5fa', desc: 'En cours de saisie, assignation ou traitement' },
+  { border: '#f97316', bg: '#fb923c', desc: 'Constatée non conforme lors des vérifications' },
+  { border: '#a855f7', bg: '#c084fc', desc: 'Refusée après constat ou désaccord client' },
+]
 
 const pieClassementRows = computed(() => {
   const validees = Number(dvData.value?.totaux?.validees ?? dvData.value?.par_statut?.validee ?? 0)
@@ -294,6 +634,29 @@ const pieClassementRows = computed(() => {
     { label: 'Refus client', value: refusClient },
   ]
 })
+
+const pieClassementDetails = computed(() => {
+  const rows = pieClassementRows.value
+  const total = rows.reduce((acc, r) => acc + (Number(r.value) || 0), 0)
+  return rows.map((r, i) => {
+    const val = Number(r.value) || 0
+    const pct = total > 0 ? Math.round((val / total) * 100) : 0
+    const colorInfo = pieClassementColors[i] || { bg: '#94a3b8', border: '#64748b', desc: '' }
+    return {
+      ...r,
+      pct,
+      color: colorInfo.bg,
+      borderColor: colorInfo.border,
+      desc: colorInfo.desc,
+    }
+  })
+})
+
+function onPieViewTypeChange() {
+  nextTick(() => {
+    drawPieChart()
+  })
+}
 
 function formatDateFr(v) {
   if (!v) return '—'
@@ -314,12 +677,150 @@ function formatSatisfactionPct(v) {
   return `${Number(v)}%`
 }
 
+const evolutionFilterMode = ref('30j') // '30j' | 'month'
+const selectedMonth = ref(String(new Date().getMonth() + 1).padStart(2, '0'))
+const selectedYear = ref(new Date().getFullYear())
+const evolutionLoading = ref(false)
+
+const allMonths = [
+  { label: 'Janvier', value: '01' },
+  { label: 'Février', value: '02' },
+  { label: 'Mars', value: '03' },
+  { label: 'Avril', value: '04' },
+  { label: 'Mai', value: '05' },
+  { label: 'Juin', value: '06' },
+  { label: 'Juillet', value: '07' },
+  { label: 'Août', value: '08' },
+  { label: 'Septembre', value: '09' },
+  { label: 'Octobre', value: '10' },
+  { label: 'Novembre', value: '11' },
+  { label: 'Décembre', value: '12' },
+]
+
+// Date de départ : première demande enregistrée (ex: '2025-01') ou repli sur l'année courante
+const startAppDate = computed(() => {
+  const d = dvData.value?.premiere_demande_date
+  if (d && /^\d{4}-\d{2}$/.test(d)) {
+    const [y, m] = d.split('-')
+    return { year: parseInt(y, 10), month: parseInt(m, 10) }
+  }
+  return { year: new Date().getFullYear(), month: 1 }
+})
+
+const yearOptions = computed(() => {
+  const currentY = new Date().getFullYear()
+  const startY = Math.min(startAppDate.value.year, currentY)
+  const years = []
+  for (let y = currentY; y >= startY; y--) {
+    years.push({ label: String(y), value: y })
+  }
+  return years
+})
+
+// Mois autorisés pour l'année sélectionnée (pas avant le mois de démarrage si première année, et pas dans le futur si année courante)
+const monthOptions = computed(() => {
+  const now = new Date()
+  const currentY = now.getFullYear()
+  const currentM = now.getMonth() + 1
+  const selY = Number(selectedYear.value)
+  const startY = startAppDate.value.year
+  const startM = startAppDate.value.month
+
+  return allMonths.filter((m) => {
+    const mNum = parseInt(m.value, 10)
+    // Si c'est l'année de démarrage, ne pas proposer les mois antérieurs
+    if (selY === startY && mNum < startM) {
+      return false
+    }
+    // Si c'est l'année courante, ne pas proposer les mois futurs
+    if (selY === currentY && mNum > currentM) {
+      return false
+    }
+    return true
+  })
+})
+
+function onYearChange() {
+  // Si le mois sélectionné n'est pas dans la liste des mois disponibles pour cette année, replier sur le dernier disponible
+  const available = monthOptions.value
+  if (available.length && !available.some((m) => m.value === selectedMonth.value)) {
+    selectedMonth.value = available[available.length - 1].value
+  }
+  fetchEvolutionData()
+}
+
+const evolutionPeriodLabel = computed(() => {
+  if (evolutionFilterMode.value === '30j') {
+    return 'Activité journalière des 30 derniers jours'
+  }
+  const m = allMonths.find((o) => o.value === selectedMonth.value)?.label || selectedMonth.value
+  return `Activité détaillée pour ${m} ${selectedYear.value}`
+})
+
+const evolutionStats = computed(() => {
+  const data = dvData.value?.evolution_30j || []
+  if (!data.length) {
+    return { total: 0, average: '0', peak: { val: 0, date: '—' } }
+  }
+  const total = data.reduce((acc, curr) => acc + (Number(curr.total) || 0), 0)
+  const average = (total / data.length).toFixed(1)
+  let peakVal = 0
+  let peakDate = '—'
+  for (const item of data) {
+    const val = Number(item.total) || 0
+    if (val >= peakVal) {
+      peakVal = val
+      peakDate = item.date
+    }
+  }
+  return {
+    total,
+    average,
+    peak: { val: peakVal, date: peakDate !== '—' ? formatDateFr(peakDate) : '—' },
+  }
+})
+
+function onFilterModeChange() {
+  fetchEvolutionData()
+}
+
+async function fetchEvolutionData() {
+  if (!authStore.hasRole(['admin', 'dv'])) return
+  evolutionLoading.value = true
+  try {
+    const params = {}
+    if (evolutionFilterMode.value === 'month') {
+      params.mois = `${selectedYear.value}-${selectedMonth.value}`
+    }
+    const { data } = await http.get('/statistiques/dv', { params })
+    if (dvData.value) {
+      dvData.value.evolution_30j = data.evolution_30j
+    } else {
+      dvData.value = data
+    }
+    await nextTick()
+    drawChart()
+  } catch (err) {
+    $q.notify({
+      type: 'negative',
+      message: 'Erreur lors du chargement des statistiques dévolution.',
+      position: 'bottom-right',
+    })
+  } finally {
+    evolutionLoading.value = false
+  }
+}
+
 async function load(opts = {}) {
   const silent = opts.background === true
   if (!silent) loading.value = true
   try {
     if (authStore.hasRole(['admin', 'dv'])) {
-      const { data } = await http.get('/statistiques/dv')
+      const params = {}
+      if (evolutionFilterMode.value === 'month') {
+        params.mois = `${selectedYear.value}-${selectedMonth.value}`
+      }
+      const { data } = await http.get('/statistiques/dv', { params })
       dvData.value = data
     }
     if (authStore.hasRole('admin')) {
@@ -329,6 +830,10 @@ async function load(opts = {}) {
     if (authStore.hasRole(['installateur', 'verificateur'])) {
       const { data } = await http.get('/statistiques/technicien')
       techData.value = data
+      const treatedRes = await http.get('/demandes', {
+        params: { scope: 'technicien_traitees', per_page: 1 },
+      }).catch(() => null)
+      techTreatedCount.value = treatedRes?.data?.meta?.total ?? 0
     }
     if (authStore.hasRole(['rts', 'sous_rts'])) {
       const { data } = await http.get('/statistiques/rts')
@@ -347,19 +852,29 @@ function chartThemeColors() {
   const dark = $q.dark.isActive
   if (dark) {
     return {
-      line: '#FB923C',
-      fill: 'rgba(251, 146, 60, 0.12)',
-      point: '#FB923C',
-      grid: 'rgba(148, 163, 184, 0.18)',
+      line: '#38bdf8',
+      fillStart: 'rgba(56, 189, 248, 0.35)',
+      fillEnd: 'rgba(56, 189, 248, 0.01)',
+      point: '#38bdf8',
+      pointBorder: '#0f172a',
+      grid: 'rgba(148, 163, 184, 0.12)',
       ticks: '#94a3b8',
+      tooltipBg: '#0f172a',
+      tooltipBorder: 'rgba(255, 255, 255, 0.15)',
+      tooltipText: '#f8fafc',
     }
   }
   return {
-    line: '#F97316',
-    fill: 'rgba(249, 115, 22, 0.12)',
-    point: '#F97316',
+    line: '#0284c7',
+    fillStart: 'rgba(2, 132, 199, 0.28)',
+    fillEnd: 'rgba(2, 132, 199, 0.01)',
+    point: '#0284c7',
+    pointBorder: '#ffffff',
     grid: 'rgba(15, 23, 42, 0.06)',
     ticks: '#64748b',
+    tooltipBg: '#1e293b',
+    tooltipBorder: 'rgba(255, 255, 255, 0.1)',
+    tooltipText: '#ffffff',
   }
 }
 
@@ -371,10 +886,29 @@ function drawChart() {
     }
     return
   }
-  const labels = dvData.value.evolution_30j.map((x) => x.date)
-  const values = dvData.value.evolution_30j.map((x) => x.total)
+  const items = dvData.value.evolution_30j
+  // Formatage des dates sur l'axe X : JJ/MM
+  const labels = items.map((x) => {
+    if (!x.date) return ''
+    const parts = x.date.split('-')
+    if (parts.length === 3) {
+      return `${parts[2]}/${parts[1]}`
+    }
+    return x.date
+  })
+  const values = items.map((x) => x.total)
   const c = chartThemeColors()
+
   if (chartInstance) chartInstance.destroy()
+
+  const ctx = chartRef.value.getContext('2d')
+  let gradient = null
+  if (ctx) {
+    gradient = ctx.createLinearGradient(0, 0, 0, 340)
+    gradient.addColorStop(0, c.fillStart)
+    gradient.addColorStop(1, c.fillEnd)
+  }
+
   chartInstance = new Chart(chartRef.value, {
     type: 'line',
     data: {
@@ -384,10 +918,17 @@ function drawChart() {
           label: 'Demandes créées',
           data: values,
           borderColor: c.line,
-          backgroundColor: c.fill,
+          borderWidth: 2.5,
+          backgroundColor: gradient || c.fillStart,
           pointBackgroundColor: c.point,
-          pointBorderColor: c.point,
-          tension: 0.2,
+          pointBorderColor: c.pointBorder,
+          pointBorderWidth: 2,
+          pointRadius: values.length > 20 ? 3 : 4,
+          pointHoverRadius: 6,
+          pointHoverBackgroundColor: c.point,
+          pointHoverBorderColor: '#ffffff',
+          pointHoverBorderWidth: 2.5,
+          tension: 0.35,
           fill: true,
         },
       ],
@@ -395,19 +936,62 @@ function drawChart() {
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      layout: {
-        padding: { top: 6, right: 4, bottom: 4, left: 4 },
+      interaction: {
+        mode: 'index',
+        intersect: false,
       },
-      plugins: { legend: { display: false } },
+      layout: {
+        padding: { top: 16, right: 16, bottom: 8, left: 8 },
+      },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: c.tooltipBg,
+          borderColor: c.tooltipBorder,
+          borderWidth: 1,
+          titleColor: c.tooltipText,
+          bodyColor: c.tooltipText,
+          titleFont: { size: 13, weight: '600' },
+          bodyFont: { size: 12 },
+          padding: 10,
+          boxPadding: 4,
+          usePointStyle: true,
+          callbacks: {
+            title(tooltipItems) {
+              const idx = tooltipItems[0]?.dataIndex
+              const rawDate = items[idx]?.date
+              if (rawDate) {
+                return formatDateFr(rawDate)
+              }
+              return tooltipItems[0]?.label || ''
+            },
+            label(context) {
+              const val = context.parsed.y
+              return ` ${val} ${val > 1 ? 'demandes enregistrées' : 'demande enregistrée'}`
+            },
+          },
+        },
+      },
       scales: {
         x: {
-          ticks: { maxRotation: 45, autoSkip: true, maxTicksLimit: 10, color: c.ticks },
-          grid: { color: c.grid },
+          ticks: {
+            maxRotation: 0,
+            autoSkip: true,
+            maxTicksLimit: 14,
+            color: c.ticks,
+            font: { size: 11, weight: '500' },
+          },
+          grid: { color: c.grid, drawBorder: false },
         },
         y: {
           beginAtZero: true,
-          ticks: { color: c.ticks, precision: 0 },
-          grid: { color: c.grid },
+          ticks: {
+            color: c.ticks,
+            precision: 0,
+            font: { size: 11, weight: '500' },
+            padding: 8,
+          },
+          grid: { color: c.grid, drawBorder: false },
         },
       },
     },
@@ -423,9 +1007,9 @@ function drawPieChart() {
     return
   }
 
-  const rows = pieClassementRows.value
-  const labels = rows.map((r) => r.label)
-  const data = rows.map((r) => Number(r.value) || 0)
+  const details = pieClassementDetails.value
+  const labels = details.map((r) => r.label)
+  const data = details.map((r) => Number(r.value) || 0)
 
   if (data.every((x) => x === 0)) {
     if (pieInstance) {
@@ -436,11 +1020,61 @@ function drawPieChart() {
   }
 
   const dark = $q.dark.isActive
-  const legendColor = dark ? '#e2e8f0' : '#374151'
   const borderCol = dark ? '#1e293b' : '#ffffff'
+  const textColor = dark ? '#94a3b8' : '#64748b'
   const total = data.reduce((sum, n) => sum + (Number(n) || 0), 0)
+  const bgColors = details.map((d) => d.color)
+  const hoverColors = details.map((d) => d.borderColor)
 
   if (pieInstance) pieInstance.destroy()
+
+  if (pieViewType.value === 'bar') {
+    pieInstance = new Chart(pieRef.value, {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [{
+          data,
+          backgroundColor: bgColors,
+          hoverBackgroundColor: hoverColors,
+          borderRadius: 8,
+          borderWidth: 0,
+          barPercentage: 0.65,
+        }],
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label(ctx) {
+                const v = Number(ctx.raw) || 0
+                const pct = total ? Math.round((v / total) * 100) : 0
+                return ` ${v} demandes (${pct}%)`
+              },
+            },
+          },
+        },
+        scales: {
+          x: {
+            beginAtZero: true,
+            ticks: { color: textColor, precision: 0 },
+            grid: { color: dark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(15, 23, 42, 0.06)' },
+          },
+          y: {
+            ticks: { color: textColor, font: { weight: 600 } },
+            grid: { display: false },
+          },
+        },
+      },
+    })
+    return
+  }
+
+  // Vue Donut moderne avec anneau fin et légendes déportées dans les cartes
   pieInstance = new Chart(pieRef.value, {
     type: 'doughnut',
     plugins: [doughnutCenterTextPlugin],
@@ -448,47 +1082,36 @@ function drawPieChart() {
       labels,
       datasets: [{
         data,
-        backgroundColor: ['#34d399', '#60a5fa', '#f59e0b', '#a78bfa'],
-        hoverBackgroundColor: ['#10b981', '#3b82f6', '#f97316', '#8b5cf6'],
+        backgroundColor: bgColors,
+        hoverBackgroundColor: hoverColors,
         borderColor: borderCol,
-        borderWidth: 2,
-        hoverOffset: 10,
+        borderWidth: 3,
+        hoverOffset: 8,
       }],
     },
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      cutout: '56%',
+      cutout: '68%',
       animation: {
         animateScale: true,
+        animateRotate: true,
       },
-      interaction: {
-        mode: 'nearest',
-      },
-      layout: { padding: { bottom: 4 } },
+      layout: { padding: 12 },
       plugins: {
         centerText: {
           value: total,
-          label: 'Demandes',
+          label: 'Total',
         },
         legend: {
-          position: 'bottom',
-          labels: {
-            color: legendColor,
-            padding: 10,
-            boxWidth: 10,
-            usePointStyle: true,
-            pointStyle: 'circle',
-            font: { size: 12, weight: 600 },
-          },
+          display: false, // Affiché dans les cartes interactives sur le côté
         },
         tooltip: {
           callbacks: {
             label(ctx) {
               const v = Number(ctx.raw) || 0
-              const sum = data.reduce((a, b) => a + b, 0)
-              const pct = sum ? Math.round((v / sum) * 100) : 0
-              return `${ctx.label}: ${v} (${pct}%)`
+              const pct = total ? Math.round((v / total) * 100) : 0
+              return ` ${ctx.label}: ${v} (${pct}%)`
             },
           },
         },
@@ -657,6 +1280,89 @@ useDataRefreshListener(load)
   gap: 0.75rem;
 }
 
+/* ========== Section Unifiée Prestations UI/UX ========== */
+.prestations-unified-card {
+  width: 100%;
+}
+
+.prestations-card__header {
+  padding: 1.1rem 1.4rem;
+  background: var(--bg-card-header, rgba(0, 0, 0, 0.015));
+}
+
+.prestations-unified-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.prestation-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1rem;
+}
+
+.prestation-metric-card {
+  padding: 1rem 1.1rem;
+  border-radius: 0.75rem;
+  background: var(--bg-hover, #f8fafc);
+  border: 1px solid var(--border, #e2e8f0);
+  border-top: 3px solid var(--accent-color, #3b82f6);
+  transition: all 0.2s ease;
+}
+
+.prestation-metric-card:hover {
+  transform: translateY(-2px);
+  background: var(--bg-secondary, #ffffff);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+}
+
+.dashboard-page--dark .prestation-metric-card {
+  background: #1e293b;
+  border-color: #334155;
+  border-top-color: var(--accent-color, #60a5fa);
+}
+
+.dashboard-page--dark .prestation-metric-card:hover {
+  background: #253349;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+}
+
+.prestation-metric-label {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-primary, #0f172a);
+}
+
+.dashboard-page--dark .prestation-metric-label {
+  color: #f1f5f9;
+}
+
+.prestation-metric-value {
+  font-size: 1.6rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--text-primary, #0f172a);
+}
+
+.dashboard-page--dark .prestation-metric-value {
+  color: #f8fafc;
+}
+
+.prestation-progress {
+  border-radius: 4px;
+}
+
+.prestations-chart-wrap {
+  height: 220px;
+  position: relative;
+  width: 100%;
+}
+
+.prestations-chart-wrap canvas {
+  width: 100% !important;
+  height: 100% !important;
+}
+
 .chart-card {
   transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
@@ -756,12 +1462,173 @@ useDataRefreshListener(load)
   line-height: 1.35;
 }
 
+/* ========== Section Évolution Grandes Dimensions ========== */
+.chart-evolution-section {
+  width: 100%;
+}
+
+.evolution-card {
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
+}
+
+.evolution-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding: 1.1rem 1.4rem;
+  background: var(--bg-card-header, rgba(0, 0, 0, 0.015));
+}
+
+.evolution-card__header-left {
+  display: flex;
+  align-items: center;
+}
+
+.evolution-card__title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.evolution-card__icon-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: rgba(2, 132, 199, 0.12);
+  color: #0284c7;
+}
+
+.dashboard-page--dark .evolution-card__icon-badge {
+  background: rgba(56, 189, 248, 0.16);
+  color: #38bdf8;
+}
+
+.evolution-card__controls {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.evolution-mode-toggle {
+  background: var(--bg-hover, #f1f5f9);
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+.dashboard-page--dark .evolution-mode-toggle {
+  background: #1e293b;
+  border-color: #334155;
+}
+
+.evolution-month-selector {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.month-select {
+  width: 135px;
+}
+
+.year-select {
+  width: 95px;
+}
+
+.evolution-refresh-btn {
+  color: var(--text-secondary, #64748b);
+  transition: transform 0.2s ease;
+}
+
+.evolution-refresh-btn:hover {
+  transform: rotate(45deg);
+}
+
+.evolution-summary-bar {
+  display: flex;
+  align-items: center;
+  gap: 1.75rem;
+  padding: 0.85rem 1.4rem;
+  background: var(--bg-hover, #f8fafc);
+  border-bottom: 1px solid var(--border, #e5e7eb);
+  overflow-x: auto;
+}
+
+.dashboard-page--dark .evolution-summary-bar {
+  background: #131c2e;
+  border-color: #1e293b;
+}
+
+.evolution-summary-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.evolution-summary-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-secondary, #64748b);
+}
+
+.evolution-summary-value {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--text-primary, #0f172a);
+}
+
+.dashboard-page--dark .evolution-summary-value {
+  color: #f1f5f9;
+}
+
+.evolution-summary-divider {
+  width: 1px;
+  height: 28px;
+  background: var(--border, #cbd5e1);
+}
+
+.dashboard-page--dark .evolution-summary-divider {
+  background: #334155;
+}
+
 .chart-evolution__canvas-wrap {
   height: 260px;
   max-height: 260px;
   width: 100%;
   position: relative;
   overflow: hidden;
+}
+
+.chart-evolution__canvas-wrap--large {
+  height: 360px;
+  max-height: 380px;
+}
+
+.chart-overlay-loader {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(255, 255, 255, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 5;
+  backdrop-filter: blur(2px);
+}
+
+.dashboard-page--dark .chart-overlay-loader {
+  background: rgba(15, 23, 42, 0.65);
 }
 
 .chart-evolution__canvas-wrap canvas {
@@ -878,28 +1745,148 @@ useDataRefreshListener(load)
   color: #ef4444;
 }
 
+/* ========== Section Classement Adaptable UI/UX ========== */
+.classement-card {
+  width: 100%;
+}
+
+.classement-card__header {
+  padding: 1.1rem 1.4rem;
+  background: var(--bg-card-header, rgba(0, 0, 0, 0.015));
+}
+
+.classement-body {
+  display: grid;
+  grid-template-columns: minmax(280px, 1.2fr) minmax(280px, 1.8fr);
+  gap: 1.5rem;
+  align-items: center;
+}
+
+@media (max-width: 900px) {
+  .classement-body {
+    grid-template-columns: 1fr;
+  }
+}
+
+.classement-chart-box {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 280px;
+}
+
 .pie-chart-container {
   position: relative;
-  height: 300px;
-  max-height: 300px;
+  height: 280px;
   width: 100%;
-  margin-top: 0.35rem;
-  overflow: hidden;
+  max-width: 320px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .pie-chart {
   display: block;
   width: 100% !important;
   height: 100% !important;
-  max-height: 200px;
 }
 
-.pie-empty {
-  text-align: center;
-  padding: 1rem 0.5rem;
-  color: var(--text-secondary, #9ca3af);
-  font-size: 0.8125rem;
-  margin-top: 0.25rem;
+.classement-legend-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.classement-legend-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.85rem 1rem;
+  border-radius: 0.65rem;
+  background: var(--bg-hover, #f8fafc);
+  border: 1px solid var(--border, #e2e8f0);
+  border-left: 4px solid var(--item-color, #3b82f6);
+  transition: all 0.2s ease;
+}
+
+.classement-legend-item:hover {
+  transform: translateX(4px);
+  background: var(--bg-secondary, #ffffff);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+}
+
+.dashboard-page--dark .classement-legend-item {
+  background: #1e293b;
+  border-color: #334155;
+  border-left-color: var(--item-color, #38bdf8);
+}
+
+.dashboard-page--dark .classement-legend-item:hover {
+  background: #253349;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+}
+
+.classement-legend-left {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.classement-legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.classement-legend-texts {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.classement-legend-title {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-primary, #0f172a);
+}
+
+.dashboard-page--dark .classement-legend-title {
+  color: #f1f5f9;
+}
+
+.classement-legend-desc {
+  font-size: 0.76rem;
+  color: var(--text-secondary, #64748b);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 0.1rem;
+}
+
+.classement-legend-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex-shrink: 0;
+  padding-left: 0.75rem;
+}
+
+.classement-legend-val {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--text-primary, #0f172a);
+}
+
+.dashboard-page--dark .classement-legend-val {
+  color: #f8fafc;
+}
+
+.classement-legend-pct {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary, #64748b);
 }
 
 /* ========== Liste des demandes ========== */
@@ -1028,5 +2015,40 @@ useDataRefreshListener(load)
   .kpi-grid {
     grid-template-columns: 1fr;
   }
+}
+
+.tech-demandes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.tech-demande-card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 16px;
+  background: var(--bg-secondary);
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.2, 0, 0, 1);
+  display: flex;
+  flex-direction: column;
+}
+
+.tech-demande-card:hover {
+  border-color: rgba(25, 118, 210, 0.45);
+  background: var(--bg-hover);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+}
+
+.tech-demande-card__ods {
+  font-weight: 700;
+  font-size: 0.9375rem;
+  color: var(--primary, #1976d2);
+}
+
+.tech-demande-card__footer {
+  border-top: 1px solid var(--border);
+  margin-top: auto;
 }
 </style>

@@ -37,8 +37,8 @@
             <q-badge v-if="notifUnreadCount > 0" floating color="info" :label="notifUnreadCount > 99 ? '99+' : String(notifUnreadCount)" />
             <q-tooltip>Notifications</q-tooltip>
             <q-menu v-model="notifMenuOpen" anchor="bottom right" self="top right" :offset="[0, 8]">
-              <q-list style="min-width: 380px; max-width: 480px" separator>
-                <q-item-label header class="notif-header row items-center justify-between">
+              <div style="min-width: 380px; max-width: 480px">
+                <div class="notif-header row items-center justify-between q-px-md q-py-sm" style="border-bottom: 1px solid var(--border, #e0e0e0)">
                   <span>Mes notifications</span>
                   <q-btn
                     v-if="notifPollStore.notifications.length > 0"
@@ -51,14 +51,15 @@
                     label="Tout supprimer"
                     @click="notifPollStore.markAllRead()"
                   />
-                </q-item-label>
-                <q-scroll-area style="max-height: 60vh">
+                </div>
+                <q-list class="scroll" style="max-height: 55vh" separator>
                   <q-item
                     v-for="n in notifPollStore.notifications"
                     :key="n.id"
                     class="notif-item"
                     clickable
                     v-ripple
+                    v-close-popup
                     @click="openDemandeFromNotif(n)"
                   >
                     <q-item-section avatar>
@@ -100,8 +101,8 @@
                       </q-item-label>
                     </q-item-section>
                   </q-item>
-                </q-scroll-area>
-              </q-list>
+                </q-list>
+              </div>
             </q-menu>
           </q-btn>
           <q-btn
@@ -114,54 +115,66 @@
           >
             <q-badge floating color="warning" :label="typeChangeNotifCount > 99 ? '99+' : String(typeChangeNotifCount)" />
             <q-tooltip>Nouveaux certificats à transmettre (changement de type)</q-tooltip>
-            <q-menu anchor="bottom right" self="top right" :offset="[0, 8]">
-              <q-list style="min-width: 340px; max-width: 440px" separator>
-                <q-item-label header class="notif-header">
-                  Nouveaux certificats — changements de type
-                </q-item-label>
-                <q-scroll-area style="max-height: 60vh">
+            <q-menu anchor="bottom right" self="top right" :offset="[0, 8]" max-height="65vh">
+              <div style="min-width: 380px; max-width: 520px">
+                <div class="notif-header row items-center justify-between q-px-md q-py-sm" style="border-bottom: 1px solid var(--border, #e0e0e0)">
+                  <span>Nouveaux certificats — changements de type</span>
+                  <q-badge color="warning" text-color="black" rounded>{{ typeChangeNotifCount }}</q-badge>
+                </div>
+                <q-list class="scroll" style="max-height: 55vh" separator>
                   <q-item
                     v-for="item in typeChangeNotifsStore.items"
                     :key="item.id"
                     class="notif-item"
                     clickable
                     v-ripple
+                    v-close-popup
                     @click="openDemandeFromNotif(item)"
                   >
+                    <q-item-section avatar>
+                      <q-avatar color="warning" text-color="black" icon="published_with_changes" size="36px" />
+                    </q-item-section>
                     <q-item-section>
-                      <q-item-label>
-                        <span class="text-weight-medium">{{ item.client?.nom || 'Client inconnu' }}</span>
-                        <q-badge v-if="item.demande_type?.libelle" color="primary" outline class="q-ml-sm">
+                      <q-item-label class="row items-center q-gutter-xs">
+                        <span class="text-weight-bold">{{ item.client?.nom || 'Client inconnu' }}</span>
+                        <q-badge v-if="item.demande_type?.libelle" color="primary" outline size="sm">
                           {{ item.demande_type.libelle }}
                         </q-badge>
                       </q-item-label>
-                      <q-item-label caption>Demande {{ item.numero_demande }}</q-item-label>
-                      <q-item-label caption v-if="item.client?.telephone">Tél : {{ item.client.telephone }}</q-item-label>
-                      <q-item-label caption class="q-mt-xs notif-numbers" v-if="item.type_change_notification">
-                        Certificat : <strong>{{ notifCertificates(item.type_change_notification) }}</strong>
+                      <q-item-label caption class="q-mt-xs">
+                        <span class="text-weight-medium">Demande :</span> {{ formatDocumentNumeroAnneeCourte(item.numero_demande) }}
+                        <span v-if="item.vehicule?.immatriculation" class="q-ml-sm">
+                          • <q-icon name="directions_car" size="14px" /> <strong>{{ item.vehicule.immatriculation.toUpperCase() }}</strong>
+                        </span>
+                      </q-item-label>
+                      <q-item-label caption v-if="item.client?.telephone">
+                        Tél : {{ item.client.telephone }}
+                      </q-item-label>
+                      <q-item-label caption class="q-mt-xs notif-numbers">
+                        Certificat : <strong>{{ notifCertificates(item) }}</strong>
                       </q-item-label>
                     </q-item-section>
-                    <q-item-section side>
+                    <q-item-section side v-if="authStore.hasRole('admin')">
                       <q-btn
                         flat
                         round
                         dense
                         color="negative"
-                        icon="done"
+                        icon="delete_outline"
                         size="sm"
-                        @click.stop="markTypeChangeNotifTreated(item.id)"
+                        @click.stop="confirmDeleteTypeChangeNotif(item.id)"
                       >
-                        <q-tooltip>Client recontacté — marquer comme traité</q-tooltip>
+                        <q-tooltip>Supprimer la notification (admin)</q-tooltip>
                       </q-btn>
                     </q-item-section>
                   </q-item>
                   <q-item v-if="typeChangeNotifsStore.count === 0" class="notif-item">
                     <q-item-section>
-                      <q-item-label caption class="text-center q-py-sm">Aucune notification</q-item-label>
+                      <q-item-label caption class="text-center q-py-md">Aucune notification de changement de type</q-item-label>
                     </q-item-section>
                   </q-item>
-                </q-scroll-area>
-              </q-list>
+                </q-list>
+              </div>
             </q-menu>
           </q-btn>
           <q-btn flat round dense icon="refresh" class="action-btn" @click="manualRefresh">
@@ -285,6 +298,7 @@ import { runHttpInBackground } from '../api/http'
 import Breadcrumb from '../components/ui/Breadcrumb.vue'
 import { CENTRE_ASSET_KEYS, centreAssetUrl } from '../utils/centreAssets'
 import { isSuperAdminOnlyUser as checkSuperAdminOnlyUser } from '../utils/hiddenUsers'
+import { formatDocumentNumeroAnneeCourte } from '../utils/documentNumeroDisplay'
 import pkg from '../../package.json'
 
 /** Rafraîchissement périodique global (pages actives uniquement — voir useDataRefreshListener). */
@@ -316,6 +330,7 @@ const canViewDemandeHistorique = computed(() =>
 const leftDrawerOpen = ref(true)
 const navigating = ref(false)
 const notifMenuOpen = ref(false)
+const typeChangeMenuOpen = ref(false)
 
 let refreshTimerId = null
 let notifPollTimerId = null
@@ -516,7 +531,7 @@ const navItems = computed(() => {
   if (isSuperAdminOnlyUser.value) {
     return [
       { path: '/configuration-centre', icon: 'settings', label: 'Configuration centre', roles: ['super_admin'] },
-      { path: '/backup-admin', icon: 'backup', label: 'Backups systeme', roles: ['super_admin'] },
+      { path: '/backup-admin', icon: 'backup', label: 'Sauvegardes système', roles: ['super_admin'] },
       { path: '/demand_hystorique', icon: 'manage_search', label: 'Historique demandes', roles: null },
       { path: '/license/admin', icon: 'vpn_key', label: 'Licence MAC', roles: ['super_admin'] },
       { path: '/ip-whitelist', icon: 'shield', label: 'IP autorisées', roles: ['super_admin'] },
@@ -546,7 +561,7 @@ const navItems = computed(() => {
     {
       path: '/backup-admin',
       icon: 'backup',
-      label: 'Backups systeme',
+      label: 'Sauvegardes système',
       roles: ['super_admin'],
       emails: ['a.elhaddad@uca.ac.ma'],
     },
@@ -583,12 +598,31 @@ function navActive(path) {
 }
 
 /** « 0005 /26 → 0155 /26 » (ancien certificat → nouveau). */
-function notifCertificates(notif) {
+function notifCertificates(item) {
+  const notif = item?.type_change_notification || item || {}
   const oldNum = notif.old_numero_certificat
-  const newNum = notif.new_numero_certificat
+  const newNum = notif.new_numero_certificat || item?.numero_certificat
   if (newNum == null || String(newNum).trim() === '') return '—'
   if (oldNum == null || String(oldNum).trim() === '') return String(newNum)
   return `${String(oldNum)} → ${String(newNum)}`
+}
+
+function confirmDeleteTypeChangeNotif(id) {
+  if (!authStore.hasRole('admin')) return
+  $q.dialog({
+    title: 'Supprimer la notification ?',
+    message: 'Cette notification sera définitivement retirée de la liste des nouveaux certificats.',
+    cancel: { label: 'Annuler', flat: true, color: 'grey-7' },
+    ok: { label: 'Supprimer', color: 'negative', flat: true },
+    persistent: true,
+  }).onOk(async () => {
+    try {
+      await typeChangeNotifsStore.markTreated(id)
+      $q.notify({ type: 'positive', message: 'Notification supprimée.' })
+    } catch (e) {
+      $q.notify({ type: 'negative', message: 'Impossible de supprimer la notification.' })
+    }
+  })
 }
 
 async function markTypeChangeNotifTreated(id) {

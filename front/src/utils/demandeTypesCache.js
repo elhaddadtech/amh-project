@@ -3,17 +3,42 @@ import http from '../api/http'
 let cached = null
 let inflight = null
 
+export const DEFAULT_DEMANDE_TYPES = [
+  { id: 1, code: 'installation', libelle: 'INST+VAI', actif: true },
+  { id: 3, code: 'vp', libelle: 'VP', actif: true },
+]
+
 /**
- * Types de demande (admin) — mis en cache pour ouverture instantanée du modal.
+ * Types de demande (admin / public) — mis en cache pour ouverture instantanée du modal.
  */
 export async function getDemandeTypesCached() {
-  if (cached) return cached
+  if (cached && cached.length) return cached
   if (inflight) return inflight
 
   inflight = (async () => {
-    const { data } = await http.get('/admin/demande-types')
-    const list = Array.isArray(data) ? data : data?.data ?? []
-    cached = list.map((x) => ({ ...x }))
+    try {
+      const { data } = await http.get('/admin/demande-types')
+      const list = Array.isArray(data) ? data : data?.data ?? []
+      if (list.length) {
+        cached = list.map((x) => ({ ...x }))
+        return cached
+      }
+    } catch {
+      /* fallback to public route */
+    }
+
+    try {
+      const { data } = await http.get('/public/demande-types')
+      const list = Array.isArray(data) ? data : data?.data ?? []
+      if (list.length) {
+        cached = list.map((x) => ({ ...x }))
+        return cached
+      }
+    } catch {
+      /* fallback to static defaults */
+    }
+
+    cached = DEFAULT_DEMANDE_TYPES.map((x) => ({ ...x }))
     return cached
   })()
 
@@ -35,5 +60,5 @@ export function invalidateDemandeTypesCache() {
 }
 
 export function isDemandeTypesCached() {
-  return cached !== null
+  return cached !== null && cached.length > 0
 }

@@ -1,22 +1,78 @@
 <template>
-  <div class="demande-history-page">
-    <div class="row items-center q-mb-md">
-      <div class="col">
-        <div class="text-h5 text-weight-medium">Historique demandes</div>
-        <div class="text-body2 text-grey-6">
-          Recherche audit par N° demande, N° ODS, N° rapport, N° certificat, N° fiche ou ID.
-          Choisissez le critère dans la liste pour une recherche exacte (utile pour les n° de certificat).
+  <div class="demande-history-page q-pa-md q-pa-lg-lg">
+    <!-- Hero Header -->
+    <div class="history-hero-card q-mb-lg">
+      <div class="row items-center justify-between q-col-gutter-md">
+        <div class="col-12 col-md-8">
+          <div class="row items-center q-gutter-x-sm q-mb-xs">
+            <q-badge color="primary" text-color="white" class="text-weight-bold q-px-sm q-py-xs text-uppercase hero-badge">
+              <q-icon name="admin_panel_settings" size="14px" class="q-mr-xs" />
+              Super Administration
+            </q-badge>
+            <q-badge outline color="positive" class="q-px-sm q-py-xs hero-badge">
+              <q-icon name="manage_search" size="14px" class="q-mr-xs text-positive" />
+              Audit Réglementaire & Traçabilité
+            </q-badge>
+          </div>
+          <h1 class="history-hero-title q-my-none">Historique & Audit des Demandes</h1>
+          <p class="history-hero-sub text-grey-4 q-my-xs">
+            Moteur de traçabilité intégrale NM ISO/CEI 17020 : recherche multi-critères, journal des modifications, timeline des statuts, certificats officiels et pièces jointes.
+          </p>
+
+          <div class="row items-center q-gutter-x-md q-mt-sm flex-wrap text-caption text-grey-4">
+            <div class="row items-center q-gutter-x-xs">
+              <q-icon name="verified_user" size="15px" color="primary" />
+              <span>Accès réservé :</span>
+              <strong class="text-white">{{ allowedEmail }}</strong>
+            </div>
+            <div v-if="demande" class="row items-center q-gutter-x-xs">
+              <q-icon name="assignment" size="15px" color="positive" />
+              <span>Demande auditée :</span>
+              <strong class="text-positive">{{ demande.numero_demande }}</strong>
+            </div>
+            <div v-if="demande?.vehicule?.immatriculation" class="row items-center q-gutter-x-xs">
+              <q-icon name="directions_car" size="15px" color="secondary" />
+              <span>Véhicule :</span>
+              <strong class="text-white">{{ demande.vehicule.immatriculation.toUpperCase() }}</strong>
+            </div>
+          </div>
+        </div>
+
+        <div v-if="demande" class="col-12 col-md-4 text-right row items-center justify-end q-gutter-sm">
+          <q-btn
+            flat
+            round
+            icon="refresh"
+            color="grey-4"
+            class="bg-grey-9"
+            :loading="loading"
+            @click="searchHistory"
+          >
+            <q-tooltip>Recharger les données de cette demande</q-tooltip>
+          </q-btn>
+          <q-btn
+            unelevated
+            color="primary"
+            icon="open_in_new"
+            label="Voir Dossier"
+            class="q-px-md text-weight-bold"
+            style="border-radius: 8px; min-height: 42px;"
+            :to="`/demandes?id=${demande.id}`"
+          >
+            <q-tooltip>Ouvrir dans la liste principale des demandes</q-tooltip>
+          </q-btn>
         </div>
       </div>
     </div>
 
     <q-banner v-if="!canAccess" rounded class="bg-negative text-white q-mb-md">
-      Acces reserve au compte {{ allowedEmail }}.
+      Accès réservé exclusivement au compte Super Administrateur {{ allowedEmail }}.
     </q-banner>
 
+    <!-- Search Card -->
     <q-card flat bordered class="history-search q-mb-md">
-      <q-card-section>
-        <div class="row q-col-gutter-sm items-end">
+      <q-card-section class="q-pa-md">
+        <div class="row q-col-gutter-sm items-center">
           <div class="col-12 col-md">
             <q-input
               v-model.trim="search"
@@ -29,7 +85,7 @@
               @keyup.enter="searchHistory"
             >
               <template #prepend>
-                <q-icon name="manage_search" />
+                <q-icon name="manage_search" color="primary" />
               </template>
             </q-input>
           </div>
@@ -47,7 +103,7 @@
               class="history-critere-select"
             >
               <template #prepend>
-                <q-icon name="filter_alt" />
+                <q-icon name="filter_alt" color="primary" />
               </template>
             </q-select>
           </div>
@@ -58,7 +114,8 @@
               no-caps
               icon="search"
               label="Rechercher"
-              class="full-width"
+              class="full-width text-weight-bold"
+              style="min-height: 40px; border-radius: 8px;"
               :disable="!canAccess || !search"
               :loading="loading"
               @click="searchHistory"
@@ -1434,7 +1491,44 @@ function interventionSections(iv) {
   margin: 0 auto;
 }
 
-.history-search,
+/* Hero Card */
+.history-hero-card {
+  background: linear-gradient(135deg, rgba(30, 41, 59, 0.95) 0%, rgba(15, 23, 42, 0.98) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  padding: 24px 28px;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.25), 0 8px 10px -6px rgba(0, 0, 0, 0.2);
+}
+
+.hero-badge {
+  border-radius: 6px;
+  letter-spacing: 0.5px;
+}
+
+.history-hero-title {
+  font-size: 1.75rem;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: -0.02em;
+}
+
+.history-hero-sub {
+  font-size: 0.92rem;
+  max-width: 720px;
+  line-height: 1.45;
+}
+
+.history-search {
+  border-radius: 14px;
+  border: 1px solid var(--border, rgba(0, 0, 0, 0.08));
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.body--dark .history-search {
+  background: rgba(30, 41, 59, 0.7);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
 .history-panel {
   background: rgba(255, 255, 255, 0.96);
 }

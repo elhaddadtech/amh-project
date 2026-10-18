@@ -1,79 +1,183 @@
 <template>
-  <div class="demande-wizard-step column q-gutter-md">
-    <q-card flat bordered class="q-pa-md demande-wizard-subcard">
-      <div class="text-subtitle2 q-mb-md">Validation de la demande</div>
-      <div
-        v-if="values.signature_demande_id"
-        class="text-body2 q-mb-sm"
-      >
-        <span class="text-grey-7">N° ordre de service (ODS) :</span>
-        <strong class="q-ml-xs">{{ numeroOdsAffiche }}</strong>
+  <div class="demande-wizard-step full-height">
+    <div class="row q-col-gutter-sm full-height">
+      <!-- Colonne Gauche : Synthèse & Décision client -->
+      <div class="col-12 col-sm-5">
+        <q-card flat bordered class="q-pa-md full-height column justify-between">
+          <div>
+            <div class="row items-center q-gutter-x-sm q-mb-xs">
+              <q-icon name="receipt_long" size="20px" color="primary" />
+              <div class="text-subtitle1 text-weight-bold">Synthèse de la demande</div>
+            </div>
+
+            <!-- Bloc récapitulatif détaillé -->
+            <div class="summary-details-box q-pa-sm q-mb-sm">
+              <div class="row items-center q-py-xs summary-row">
+                <q-icon name="assignment_ind" size="18px" color="primary" class="q-mr-xs" />
+                <span class="text-grey-4 q-mr-xs">Propriétaire :</span>
+                <span class="text-weight-bold text-white ellipsis col">
+                  {{ values.vehicule?.proprietaire || values.client?.nom || '—' }}
+                </span>
+                <span v-if="values.client?.telephone" class="text-caption text-grey-3 q-ml-xs">
+                  ({{ values.client.telephone }})
+                </span>
+              </div>
+
+              <div class="row items-center q-py-xs summary-row">
+                <q-icon name="directions_car" size="18px" color="primary" class="q-mr-xs" />
+                <span class="text-grey-4 q-mr-xs">Véhicule :</span>
+                <span class="text-weight-bold text-white ellipsis col">
+                  {{ values.vehicule?.immatriculation || '—' }}
+                  <span class="text-weight-regular text-grey-3">({{ values.vehicule?.marque || '—' }})</span>
+                </span>
+              </div>
+
+              <div class="row items-center q-py-xs summary-row">
+                <q-icon name="build_circle" size="18px" color="primary" class="q-mr-xs" />
+                <span class="text-grey-4 q-mr-xs">Prestation :</span>
+                <span class="prestation-badge">
+                  {{ prestationLabelShort }}
+                </span>
+              </div>
+
+              <div class="row items-center q-py-xs summary-row">
+                <q-icon name="speed" size="18px" color="primary" class="q-mr-xs" />
+                <span class="text-grey-4 q-mr-xs">Chrono :</span>
+                <span class="text-weight-bold text-white ellipsis col">
+                  {{ values.chrono?.marque || '—' }}
+                  <span v-if="values.chrono?.numero_serie" class="text-weight-regular text-grey-3">({{ values.chrono.numero_serie }})</span>
+                </span>
+              </div>
+            </div>
+
+            <!-- Décision du client -->
+            <div class="q-mb-xs">
+              <div class="row items-center justify-between q-mb-xs">
+                <div class="text-caption text-weight-bold text-white">Décision du client :</div>
+                <div class="row q-gutter-sm">
+                  <q-radio
+                    dense
+                    :model-value="values.validation_accord"
+                    :val="true"
+                    label="Accord"
+                    color="positive"
+                    class="text-white"
+                    @update:model-value="setValidation(true)"
+                  />
+                  <q-radio
+                    dense
+                    :model-value="values.validation_accord"
+                    :val="false"
+                    label="Refus"
+                    color="negative"
+                    class="text-white"
+                    @update:model-value="setValidation(false)"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <!-- Commentaire facultatif / Motif de refus -->
+            <Field name="commentaire_validation" v-slot="{ value, handleChange, errorMessage }">
+              <q-input
+                outlined
+                dense
+                label="Commentaire (facultatif)"
+                class="full-width"
+                style="border-radius: 8px"
+                :model-value="value"
+                @update:model-value="handleChange"
+                @blur="handleChange(typeof value === 'string' ? value.trim().toUpperCase() : value)"
+                :error="!!errorMessage"
+                :error-message="errorMessage"
+                hide-bottom-space
+              >
+                <template #prepend>
+                  <q-icon name="chat" size="16px" color="grey-6" />
+                </template>
+              </q-input>
+            </Field>
+
+            <Field v-if="values.validation_accord === false" name="refus_commentaire" v-slot="{ value, handleChange, errorMessage }">
+              <q-input
+                outlined
+                dense
+                label="Motif de refus *"
+                class="full-width q-mt-xs"
+                style="border-radius: 8px"
+                :model-value="value"
+                @update:model-value="handleChange"
+                @blur="handleChange(sentenceCase(value))"
+                :error="!!errorMessage"
+                :error-message="errorMessage"
+                hide-bottom-space
+              >
+                <template #prepend>
+                  <q-icon name="warning" size="16px" color="negative" />
+                </template>
+              </q-input>
+            </Field>
+          </div>
+
+          <div class="text-caption text-grey-6 q-mt-xs">
+            Enregistrement contractuel conforme aux dispositions réglementaires.
+          </div>
+        </q-card>
       </div>
-      <div class="q-mb-sm">
-        <q-badge :color="signatureStatusColor" text-color="white" class="q-px-sm q-py-xs">
-          {{ signatureStatusLabel }}
-        </q-badge>
+
+      <!-- Colonne Droite : Signature tactile -->
+      <div class="col-12 col-sm-7">
+        <q-card flat bordered class="q-pa-md full-height column justify-between">
+          <div>
+            <div class="row items-center justify-between q-mb-sm">
+              <div class="row items-center q-gutter-x-sm">
+                <q-icon name="draw" size="20px" color="primary" />
+                <div class="text-subtitle1 text-weight-bold">Signature tactile du client *</div>
+              </div>
+              <div class="row items-center q-gutter-x-xs">
+                <q-badge :color="signatureStatusColor" text-color="white" class="q-px-sm q-py-xs">
+                  {{ signatureStatusLabel }}
+                </q-badge>
+                <q-btn
+                  flat
+                  dense
+                  size="sm"
+                  color="warning"
+                  icon="restart_alt"
+                  :loading="resetLoading"
+                  label="Effacer"
+                  class="q-ml-xs"
+                  @click="confirmResetClientValidation"
+                />
+              </div>
+            </div>
+
+            <div v-if="values.signature_demande_id" class="text-caption text-grey-7 q-mb-xs">
+              Ordre de service lié : <strong>{{ numeroOdsAffiche }}</strong>
+            </div>
+
+            <Field name="client_signature_data" v-slot="{ value, handleChange, errorMessage }">
+              <div class="signature-container full-width">
+                <SignaturePad
+                  :key="signaturePadKey"
+                  :model-value="value"
+                  :initial-data-url="values.client_signature_preview_url || value"
+                  @update:model-value="onSignatureChange(handleChange, $event)"
+                  :height="155"
+                  :hide-actions="true"
+                />
+                <div v-if="errorMessage" class="text-negative text-caption q-mt-xs">{{ errorMessage }}</div>
+              </div>
+            </Field>
+          </div>
+
+          <div class="row items-center justify-between text-caption text-grey-6 q-mt-xs">
+            <span>Signature certifiée et archivée avec la demande.</span>
+            <span class="text-grey-5">Tracé direct à l'écran ou tablette</span>
+          </div>
+        </q-card>
       </div>
-      <div class="row q-gutter-md q-mb-md">
-        <q-radio :model-value="values.validation_accord" :val="true" label="Accord pour la réalisation" @update:model-value="setValidation(true)" />
-        <q-radio :model-value="values.validation_accord" :val="false" label="Refus de la réalisation" @update:model-value="setValidation(false)" />
-        <q-btn
-          flat
-          color="warning"
-          icon="restart_alt"
-          :loading="resetLoading"
-          label="Réinitialiser choix + signature client"
-          @click="confirmResetClientValidation"
-        />
-      </div>
-      <q-banner rounded class="bg-grey-2 text-dark q-mb-md">
-        Choix actuel :
-        <strong>{{ validationLabel }}</strong>
-      </q-banner>
-      <Field name="commentaire_validation" v-slot="{ value, handleChange, errorMessage }">
-        <q-input
-          outlined
-          dense
-          type="textarea"
-          autogrow
-          :rows="2"
-          label="Commentaire (facultatif)"
-          :model-value="value"
-          @update:model-value="handleChange"
-          @blur="handleChange(typeof value === 'string' ? value.trim() : value)"
-          :error="!!errorMessage"
-          :error-message="errorMessage"
-          class="q-mb-md"
-        />
-      </Field>
-      <Field v-if="values.validation_accord === false" name="refus_commentaire" v-slot="{ value, handleChange, errorMessage }">
-        <q-input
-          outlined
-          dense
-          type="textarea"
-          label="Motif de refus (obligatoire si refus) *"
-          :model-value="value"
-          @update:model-value="handleChange"
-          @blur="handleChange(sentenceCase(value))"
-          :error="!!errorMessage"
-          :error-message="errorMessage"
-        />
-      </Field>
-      <Field name="client_signature_data" v-slot="{ value, handleChange, errorMessage }">
-        <div class="q-mt-md">
-          <div class="text-subtitle2 q-mb-xs">Signature du client *</div>
-          <div class="text-caption text-grey-7 q-mb-sm">Signature tactile obligatoire (tablette / écran tactile).</div>
-          <SignaturePad
-            :key="signaturePadKey"
-            :model-value="value"
-            :initial-data-url="values.client_signature_preview_url || value"
-            @update:model-value="onSignatureChange(handleChange, $event)"
-            :width="signatureCanvasW"
-          />
-          <div v-if="errorMessage" class="text-negative text-caption q-mt-xs">{{ errorMessage }}</div>
-        </div>
-      </Field>
-    </q-card>
+    </div>
   </div>
 </template>
 
@@ -105,6 +209,14 @@ const signatureStatusLabel = computed(() =>
 const signatureStatusColor = computed(() =>
   String(values.client_signature_status || '').toLowerCase() === 'signee' ? 'positive' : 'warning',
 )
+
+const prestationLabelShort = computed(() => {
+  const p = values.prestation_choice
+  if (p === 'installation_vai') return 'Installation + VAI'
+  if (p === 'vai') return 'VAI'
+  if (p === 'vp') return 'Vérification Périodique (VP)'
+  return 'Non renseigné'
+})
 
 const numeroOdsAffiche = computed(() => {
   const s = String(values.ordre_service ?? '').trim()
@@ -249,3 +361,63 @@ onBeforeUnmount(() => {
   stopPoll()
 })
 </script>
+
+<style scoped>
+.summary-details-box {
+  background: rgba(25, 118, 210, 0.04);
+  border: 1px solid rgba(25, 118, 210, 0.12);
+  border-radius: 8px;
+}
+
+.body--dark .summary-details-box {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.summary-row {
+  border-bottom: 1px dashed rgba(0, 0, 0, 0.06);
+}
+
+.summary-row:last-child {
+  border-bottom: none;
+}
+
+.body--dark .summary-row {
+  border-bottom-color: rgba(255, 255, 255, 0.06);
+}
+
+.signature-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.summary-row .text-white {
+  color: #ffffff !important;
+  text-transform: uppercase;
+}
+
+.summary-row .text-grey-3 {
+  color: #e2e8f0 !important;
+  text-transform: uppercase;
+}
+
+.summary-row .text-grey-4 {
+  color: #94a3b8 !important;
+}
+
+.prestation-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #ffffff !important;
+  font-weight: 600;
+  font-size: 0.8125rem;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+</style>

@@ -24,11 +24,11 @@
       class="q-mt-sm"
       @click="takePhoto"
     />
-    <div v-if="filledCount > 0" class="row q-col-gutter-sm q-mt-md">
+    <div v-if="filledCount > 0" class="row q-col-gutter-sm q-mt-xs">
       <div v-for="idx in 2" :key="idx" class="col-12 col-sm-6">
         <template v-if="slotAt(idx - 1)">
-          <div class="text-caption text-grey-7 q-mb-xs">Photo {{ idx }}</div>
-          <div class="row items-center q-gutter-sm no-wrap">
+          <div class="row items-center q-gutter-x-sm no-wrap">
+            <span class="text-caption text-grey-7">Photo {{ idx }}</span>
             <q-img
               :src="previewUrls[idx - 1]"
               class="photo-pair-uploader__thumb"
@@ -36,7 +36,7 @@
               style="cursor: zoom-in"
               @click="openViewer(previewUrls[idx - 1], `Photo ${idx}`)"
             />
-            <q-btn flat dense icon="delete" color="negative" @click="setAt(idx - 1, null)">
+            <q-btn flat dense round icon="delete" size="sm" color="negative" @click="setAt(idx - 1, null)">
               <q-tooltip>Retirer cette photo</q-tooltip>
             </q-btn>
           </div>
@@ -249,10 +249,10 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .photo-pair-uploader__thumb {
-  width: 160px;
+  width: 90px;
   max-width: 100%;
-  height: 120px;
-  border-radius: 8px;
+  height: 64px;
+  border-radius: 6px;
   border: 1px solid var(--q-separator-color, rgba(0, 0, 0, 0.12));
 }
 </style>

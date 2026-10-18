@@ -1,33 +1,139 @@
 <template>
   <div class="cv-page">
-    <div class="row items-center q-mb-md">
-      <div class="text-h5 col cv-page__title">Clients &amp; Véhicules</div>
-      <q-btn color="primary" icon="add" label="Nouveau client" @click="openClientModal(null)">
-        <q-tooltip>Créer un client</q-tooltip>
-      </q-btn>
-    </div>
+    <!-- En-tête de la page -->
+    <div class="row items-center justify-between q-mb-md flex-wrap q-gutter-y-sm">
+      <div class="row items-center q-gutter-sm">
+        <q-avatar color="primary" text-color="white" icon="groups" size="42px" class="header-avatar" />
+        <div>
+          <div class="text-h6 text-weight-bold page-title">Clients &amp; Véhicules</div>
+          <div class="text-caption text-secondary">
+            Gestion du parc clients, cartes grises et véhicules associés
+          </div>
+        </div>
+      </div>
 
-    <div class="row q-col-gutter-md items-end q-mb-md">
-      <div class="col-12 col-md-6 col-lg-5">
-        <q-input
-          v-model="search"
+      <div class="row items-center q-gutter-sm">
+        <q-btn
+          flat
+          round
           dense
-          outlined
-          clearable
-          label="Rechercher (propriétaire, ICE, CIN, contact, immat., châssis…)"
-          debounce="300"
-          @update:model-value="onSearchChange"
+          color="primary"
+          icon="refresh"
+          :loading="loading"
+          class="action-refresh-btn"
+          @click="refreshData"
         >
-          <template #prepend>
-            <q-icon name="search" aria-hidden="true" />
-          </template>
-        </q-input>
+          <q-tooltip>Actualiser la liste</q-tooltip>
+        </q-btn>
+        <q-btn
+          color="primary"
+          icon="person_add"
+          label="Nouveau client"
+          no-caps
+          class="add-client-btn"
+          @click="openClientModal(null)"
+        >
+          <q-tooltip>Créer une nouvelle fiche client</q-tooltip>
+        </q-btn>
       </div>
     </div>
 
+    <!-- KPI Summary Cards -->
+    <div class="row q-col-gutter-sm q-mb-md">
+      <div class="col-6 col-md-3">
+        <q-card flat bordered class="kpi-card">
+          <q-card-section class="q-py-sm q-px-md row items-center justify-between">
+            <div>
+              <div class="kpi-label">Total Clients</div>
+              <div class="kpi-value text-primary">{{ pagination.rowsNumber || rows.length }}</div>
+            </div>
+            <q-avatar color="primary" text-color="white" icon="groups" size="36px" class="kpi-icon" />
+          </q-card-section>
+        </q-card>
+      </div>
+
+      <div class="col-6 col-md-3">
+        <q-card flat bordered class="kpi-card">
+          <q-card-section class="q-py-sm q-px-md row items-center justify-between">
+            <div>
+              <div class="kpi-label">Parc Véhicules</div>
+              <div class="kpi-value text-info">{{ totalVehiculesCount }}</div>
+            </div>
+            <q-avatar color="info" text-color="white" icon="directions_car" size="36px" class="kpi-icon" />
+          </q-card-section>
+        </q-card>
+      </div>
+
+      <div class="col-6 col-md-3">
+        <q-card flat bordered class="kpi-card">
+          <q-card-section class="q-py-sm q-px-md row items-center justify-between">
+            <div>
+              <div class="kpi-label">Total Demandes</div>
+              <div class="kpi-value text-positive">{{ totalDemandesCount }}</div>
+            </div>
+            <q-avatar color="positive" text-color="white" icon="assignment" size="36px" class="kpi-icon" />
+          </q-card-section>
+        </q-card>
+      </div>
+
+      <div class="col-6 col-md-3">
+        <q-card flat bordered class="kpi-card">
+          <q-card-section class="q-py-sm q-px-md row items-center justify-between">
+            <div>
+              <div class="kpi-label">Avec Véhicules</div>
+              <div class="kpi-value text-amber-9">{{ clientsWithVehiculesCount }}</div>
+            </div>
+            <q-avatar color="warning" text-color="white" icon="verified" size="36px" class="kpi-icon" />
+          </q-card-section>
+        </q-card>
+      </div>
+    </div>
+
+    <!-- Filter & Search Bar -->
+    <q-card flat bordered class="cv-filter-card q-mb-md">
+      <q-card-section class="q-py-sm q-px-md">
+        <div class="row items-center justify-between q-col-gutter-sm">
+          <div class="col-12 col-md-7 col-lg-6">
+            <q-input
+              v-model="search"
+              dense
+              outlined
+              clearable
+              placeholder="Rechercher par nom, ICE, CIN, contact, immat., châssis…"
+              debounce="300"
+              class="cv-search-input"
+              @update:model-value="onSearchChange"
+            >
+              <template #prepend>
+                <q-icon name="search" color="grey-6" aria-hidden="true" />
+              </template>
+            </q-input>
+          </div>
+
+          <div class="col-auto row items-center q-gutter-sm">
+            <q-badge color="grey-3" text-color="grey-9" class="q-pa-xs q-px-sm text-caption result-count-badge">
+              {{ pagination.rowsNumber || rows.length }} client(s) au total
+            </q-badge>
+            <q-btn
+              v-if="search"
+              flat
+              dense
+              color="negative"
+              size="sm"
+              icon="clear"
+              label="Effacer le filtre"
+              no-caps
+              @click="clearSearch"
+            />
+          </div>
+        </div>
+      </q-card-section>
+    </q-card>
+
     <q-inner-loading :showing="loading && !rows.length" color="primary" />
 
-    <div class="column q-gutter-lg">
+    <!-- Liste des clients sous forme de cartes élégantes -->
+    <div v-if="rows.length" class="column q-gutter-md">
       <q-card
         v-for="client in rows"
         :key="client.id"
@@ -35,125 +141,402 @@
         bordered
         class="cv-card"
       >
-        <q-card-section class="cv-card__head row items-start q-col-gutter-sm">
-          <div class="col">
-            <div class="row items-center q-gutter-sm no-wrap">
-              <q-icon name="assignment_ind" size="22px" color="primary" aria-hidden="true" />
-              <div class="text-h6 text-weight-bold ellipsis cv-up">{{ proprietaireClientCardLabel(client) }}</div>
+        <!-- En-tête de la fiche client -->
+        <q-card-section class="cv-card__head">
+          <div class="row items-start justify-between q-col-gutter-sm">
+            <!-- Informations principales client -->
+            <div class="col-12 col-md-8">
+              <div class="row items-center q-gutter-sm flex-wrap">
+                <!-- Avatar avec initiales -->
+                <q-avatar size="40px" color="primary" text-color="white" class="client-avatar">
+                  {{ clientInitials(client) }}
+                </q-avatar>
+
+                <div>
+                  <div class="row items-center q-gutter-xs flex-wrap">
+                    <span class="text-subtitle1 text-weight-bolder cv-client-name">
+                      {{ (client.nom || '').trim() || 'Client sans nom' }}
+                    </span>
+
+                    <!-- Téléphone mis en valeur directement dans l'en-tête -->
+                    <a
+                      v-if="(client.telephone || '').trim()"
+                      :href="'tel:' + client.telephone"
+                      class="phone-badge-link q-ml-xs"
+                    >
+                      <q-badge color="positive" class="client-phone-badge q-py-xs q-px-sm">
+                        <q-icon name="phone" size="13px" class="q-mr-xs" />
+                        <span>{{ formatPhone(client.telephone) }}</span>
+                      </q-badge>
+                      <q-tooltip>Appeler : {{ client.telephone }}</q-tooltip>
+                    </a>
+                    <q-badge v-else color="grey-3" text-color="grey-7" class="q-ml-xs doc-badge q-py-xs q-px-sm">
+                      <q-icon name="phone_disabled" size="12px" class="q-mr-xs" />
+                      <span>Sans tél</span>
+                    </q-badge>
+
+                    <!-- Badges ICE / CIN -->
+                    <q-badge v-if="client.ice" color="primary" outline class="q-ml-xs doc-badge">
+                      ICE: {{ client.ice }}
+                    </q-badge>
+                    <q-badge v-if="client.cin" color="secondary" outline class="q-ml-xs doc-badge">
+                      CIN: {{ client.cin }}
+                    </q-badge>
+                  </div>
+
+                  <!-- Propriétaire carte grise si différent du nom client -->
+                  <div v-if="proprietaireDifferFromNom(client)" class="text-caption text-grey-7 q-mt-xs">
+                    <q-icon name="person_outline" size="14px" />
+                    Propriétaire carte grise : <strong class="cv-up">{{ proprietaireClientCardLabel(client) }}</strong>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Coordonnées et contacts -->
+              <div class="row items-center q-gutter-x-md q-gutter-y-xs q-mt-sm text-caption text-secondary flex-wrap">
+                <div v-if="(client.telephone || '').trim()" class="row items-center q-gutter-xs">
+                  <q-icon name="phone" size="15px" color="positive" />
+                  <a :href="'tel:' + client.telephone" class="text-weight-bold text-primary text-decoration-none">
+                    {{ formatPhone(client.telephone) }}
+                  </a>
+                </div>
+                <div v-if="emailLine(client)" class="row items-center q-gutter-xs">
+                  <q-icon name="email" size="15px" color="info" />
+                  <span>{{ emailLine(client) }}</span>
+                </div>
+                <div v-if="client.contact_personne" class="row items-center q-gutter-xs">
+                  <q-icon name="badge" size="15px" color="secondary" />
+                  <span>Contact : {{ client.contact_personne }}</span>
+                </div>
+                <div v-if="adresseLine(client)" class="row items-center q-gutter-xs">
+                  <q-icon name="place" size="15px" color="negative" />
+                  <span>{{ adresseLine(client) }}</span>
+                </div>
+              </div>
             </div>
-            <div class="cv-card__meta q-mt-sm column q-gutter-xs">
-              <div v-if="emailLine(client)" class="row items-center no-wrap q-gutter-xs">
-                <q-icon name="email" size="18px" class="cv-card__ico" aria-hidden="true" />
-                <span class="text-caption cv-up">{{ emailLine(client) }}</span>
+
+            <!-- Stats et Boutons d'action -->
+            <div class="col-12 col-md-4 row items-center justify-end q-gutter-sm">
+              <div class="row items-center q-gutter-xs">
+                <q-chip dense outline color="primary" icon="directions_car" size="sm" class="stat-chip">
+                  {{ countLabel(getUniqueVehicules(client.vehicules).length, 'véhicule', 'véhicules') }}
+                </q-chip>
+                <q-chip dense outline color="positive" icon="assignment" size="sm" class="stat-chip">
+                  {{ countLabel(client.demandes_count, 'demande', 'demandes') }}
+                </q-chip>
               </div>
-              <div v-if="(client.telephone || '').trim()" class="row items-center no-wrap q-gutter-xs">
-                <q-icon name="phone" size="18px" class="cv-card__ico" aria-hidden="true" />
-                <span class="text-caption cv-up">{{ client.telephone }}</span>
-              </div>
-              <div v-if="adresseLine(client)" class="row items-start no-wrap q-gutter-xs">
-                <q-icon name="place" size="18px" class="cv-card__ico q-mt-xs" aria-hidden="true" />
-                <span class="text-caption cv-up">{{ adresseLine(client) }}</span>
-              </div>
-              <div class="text-caption text-grey-7 q-mt-xs">
-                {{ countLabel(client.vehicules_count, 'véhicule', 'véhicules') }}
-                ·
-                {{ countLabel(client.demandes_count, 'demande', 'demandes') }}
+
+              <div class="row items-center q-gutter-xs">
+                <q-btn
+                  dense
+                  flat
+                  round
+                  icon="add_circle"
+                  color="positive"
+                  @click="openVehiculeModal(null, client.id)"
+                >
+                  <q-tooltip>Ajouter un véhicule à ce client</q-tooltip>
+                </q-btn>
+                <q-btn
+                  dense
+                  flat
+                  round
+                  icon="edit"
+                  color="primary"
+                  @click="openClientModal(client)"
+                >
+                  <q-tooltip>Modifier la fiche client</q-tooltip>
+                </q-btn>
+                <q-btn
+                  dense
+                  flat
+                  round
+                  icon="delete_outline"
+                  color="negative"
+                  @click="confirmRemoveClient(client)"
+                >
+                  <q-tooltip>Supprimer ce client</q-tooltip>
+                </q-btn>
               </div>
             </div>
-          </div>
-          <div class="row no-wrap items-center q-gutter-xs">
-            <q-btn dense flat round icon="edit" color="primary" aria-label="Modifier le client" @click="openClientModal(client)">
-              <q-tooltip>Modifier ce client</q-tooltip>
-            </q-btn>
-            <q-btn dense flat round icon="delete" color="negative" aria-label="Supprimer le client" @click="confirmRemoveClient(client)">
-              <q-tooltip>Supprimer ce client</q-tooltip>
-            </q-btn>
           </div>
         </q-card-section>
 
         <q-separator />
 
-        <q-card-section class="q-pt-md">
-          <q-markup-table
-            v-if="(client.vehicules || []).length"
-            flat
-            dense
-            bordered
-            class="cv-veh-table bg-transparent"
-            wrap-cells
-          >
-            <thead>
-              <tr>
-                <th class="text-left">Propriétaire</th>
-                <th class="text-left">Marque</th>
-                <th class="text-left">Immatriculation</th>
-                <th class="text-left">N° châssis</th>
-                <th class="text-left">Date MEC</th>
-                <th class="text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="v in client.vehicules" :key="v.id">
-                <td class="cv-up">{{ (v.proprietaire || '').trim() || '—' }}</td>
-                <td class="cv-up">{{ v.marque || '—' }}</td>
-                <td class="cv-up">{{ v.immatriculation || '—' }}</td>
-                <td class="text-caption cv-up">{{ v.numero_chassis || '—' }}</td>
-                <td>{{ formatMec(v.date_mec) }}</td>
-                <td class="text-right">
-                  <q-btn dense flat color="primary" label="Voir" no-caps @click="openVehiculeModal(v, client.id)">
-                    <q-tooltip>Ouvrir / modifier ce véhicule</q-tooltip>
-                  </q-btn>
-                  <q-btn dense flat round icon="delete" color="negative" @click="confirmRemoveVehicule(v, client)">
-                    <q-tooltip>Supprimer ce véhicule</q-tooltip>
-                  </q-btn>
-                </td>
-              </tr>
-            </tbody>
-          </q-markup-table>
-          <div v-else class="text-caption text-grey-7 q-mb-md">Aucun véhicule pour ce client.</div>
+        <!-- Tableau des véhicules associés -->
+        <q-card-section class="q-pa-none">
+          <div v-if="getUniqueVehicules(client.vehicules).length" class="cv-table-wrapper">
+            <q-markup-table
+              flat
+              dense
+              class="cv-veh-table"
+              wrap-cells
+            >
+              <thead>
+                <tr>
+                  <th class="text-left">Immatriculation</th>
+                  <th class="text-left">Marque &amp; Modèle</th>
+                  <th class="text-left">Propriétaire</th>
+                  <th class="text-left">N° Châssis (VIN)</th>
+                  <th class="text-left">Date MEC</th>
+                  <th class="text-left">Kilométrage</th>
+                  <th class="text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="v in getUniqueVehicules(client.vehicules)" :key="v.id" class="cv-veh-row">
+                  <td>
+                    <div class="immat-badge">
+                      {{ (v.immatriculation || '').trim() || '—' }}
+                    </div>
+                  </td>
+                  <td>
+                    <div class="text-weight-bold cv-up">{{ v.marque || '—' }}</div>
+                    <div v-if="v.type_vehicule" class="text-caption text-grey-6">{{ v.type_vehicule }}</div>
+                  </td>
+                  <td class="cv-up">{{ (v.proprietaire || '').trim() || '—' }}</td>
+                  <td>
+                    <span class="text-caption chassis-code">{{ v.numero_chassis || '—' }}</span>
+                  </td>
+                  <td>
+                    <span v-if="v.date_mec" class="row items-center no-wrap q-gutter-xs text-caption">
+                      <q-icon name="calendar_today" size="13px" color="grey-6" />
+                      <span>{{ formatMec(v.date_mec) }}</span>
+                    </span>
+                    <span v-else class="text-grey-5">—</span>
+                  </td>
+                  <td>
+                    <span v-if="v.kilometrage_actuel != null" class="row items-center no-wrap q-gutter-xs text-caption">
+                      <q-icon name="speed" size="13px" color="grey-6" />
+                      <span>{{ formatKilometrage(v.kilometrage_actuel) }}</span>
+                    </span>
+                    <span v-else class="text-grey-5">—</span>
+                  </td>
+                  <td class="text-right">
+                    <q-btn
+                      dense
+                      flat
+                      round
+                      icon="edit"
+                      color="primary"
+                      size="sm"
+                      @click="openVehiculeModal(v, client.id)"
+                    >
+                      <q-tooltip>Modifier ce véhicule</q-tooltip>
+                    </q-btn>
+                    <q-btn
+                      dense
+                      flat
+                      round
+                      icon="delete_outline"
+                      color="negative"
+                      size="sm"
+                      @click="confirmRemoveVehicule(v, client)"
+                    >
+                      <q-tooltip>Supprimer ce véhicule</q-tooltip>
+                    </q-btn>
+                  </td>
+                </tr>
+              </tbody>
+            </q-markup-table>
+          </div>
 
-          <q-btn
-            outline
-            color="primary"
-            icon="add"
-            label="Ajouter un véhicule"
-            no-caps
-            class="q-mt-sm"
-            @click="openVehiculeModal(null, client.id)"
-          />
+          <!-- État quand aucun véhicule pour ce client -->
+          <div v-else class="empty-vehicules-box q-pa-md text-center">
+            <q-icon name="directions_car_filled" size="30px" color="grey-5" class="q-mb-xs" />
+            <div class="text-caption text-grey-6">Aucun véhicule rattaché à ce client</div>
+            <q-btn
+              flat
+              dense
+              no-caps
+              color="primary"
+              icon="add"
+              label="Ajouter un véhicule"
+              size="sm"
+              class="q-mt-xs"
+              @click="openVehiculeModal(null, client.id)"
+            />
+          </div>
         </q-card-section>
       </q-card>
     </div>
 
-    <div v-if="!rows.length && !loading" class="text-center text-grey-7 q-pa-xl">
-      Aucun client ne correspond à la recherche.
+    <!-- État aucun résultat après recherche -->
+    <div v-if="!rows.length && !loading" class="cv-empty-state q-pa-xl text-center">
+      <q-avatar size="64px" color="grey-3" text-color="grey-7" icon="search_off" class="q-mb-md" />
+      <div class="text-h6 text-weight-bold">Aucun client trouvé</div>
+      <div class="text-caption text-secondary q-mb-md">
+        {{ search ? `Aucun résultat pour « ${search} »` : "Aucun client n'est encore enregistré dans la base." }}
+      </div>
+      <q-btn
+        v-if="search"
+        flat
+        color="primary"
+        icon="clear"
+        label="Réinitialiser la recherche"
+        no-caps
+        @click="clearSearch"
+      />
+      <q-btn
+        v-else
+        color="primary"
+        icon="add"
+        label="Créer le premier client"
+        no-caps
+        @click="openClientModal(null)"
+      />
     </div>
 
-    <div class="row items-center justify-end q-mt-md q-gutter-sm cv-pagination">
-      <q-btn flat dense label="Précédent" icon="chevron_left" :disable="pagination.page <= 1" @click="goPage(pagination.page - 1)" />
-      <span class="text-caption text-grey-7">Page {{ pagination.page }} sur {{ totalPages }}</span>
-      <q-btn flat dense label="Suivant" icon-right="chevron_right" :disable="pagination.page >= totalPages" @click="goPage(pagination.page + 1)" />
+    <!-- Pagination améliorée -->
+    <div v-if="rows.length" class="row items-center justify-between q-mt-lg q-px-sm cv-pagination-wrapper">
+      <div class="text-caption text-secondary">
+        Affichage de <strong>{{ rows.length }}</strong> client(s) sur un total de <strong>{{ pagination.rowsNumber || rows.length }}</strong>
+      </div>
+      <div class="row items-center q-gutter-sm">
+        <q-btn
+          flat
+          dense
+          icon="chevron_left"
+          label="Précédent"
+          no-caps
+          :disable="pagination.page <= 1"
+          @click="goPage(pagination.page - 1)"
+        />
+        <q-badge color="primary" text-color="white" class="q-py-xs q-px-sm text-weight-bold">
+          Page {{ pagination.page }} / {{ totalPages }}
+        </q-badge>
+        <q-btn
+          flat
+          dense
+          icon-right="chevron_right"
+          label="Suivant"
+          no-caps
+          :disable="pagination.page >= totalPages"
+          @click="goPage(pagination.page + 1)"
+        />
+      </div>
     </div>
 
+    <!-- Modal Formulaire Client -->
     <ModalForm
       v-model="clientModal"
-      :title="clientEditId ? 'Modifier client' : 'Nouveau client'"
+      :title="clientEditId ? 'Modifier la fiche client' : 'Nouveau client'"
       @submit="saveClient"
       :loading="clientSaving"
     >
-      <q-input v-model="clientForm.nom" outlined dense label="Nom *" class="q-mb-sm" />
-      <q-input v-model="clientForm.ice" outlined dense label="ICE" class="q-mb-sm" />
-      <q-input v-model="clientForm.cin" outlined dense label="CIN" class="q-mb-sm" />
-      <q-input v-model="clientForm.adresse" outlined dense type="textarea" autogrow label="Adresse" class="q-mb-sm" />
-      <q-input v-model="clientForm.telephone" outlined dense label="Téléphone" class="q-mb-sm" />
-      <q-input v-model="clientForm.email" outlined dense label="Email" class="q-mb-sm" />
-      <q-input v-model="clientForm.contact_personne" outlined dense label="Personne de contact" class="q-mb-sm" />
+      <div class="row q-col-gutter-sm">
+        <div class="col-12">
+          <q-input
+            v-model="clientForm.nom"
+            outlined
+            dense
+            label="Nom ou Raison Sociale *"
+            class="q-mb-sm"
+          >
+            <template #prepend>
+              <q-icon name="business" size="18px" color="grey-6" />
+            </template>
+          </q-input>
+        </div>
+
+        <div class="col-12 col-sm-6">
+          <q-input
+            v-model="clientForm.ice"
+            outlined
+            dense
+            label="Identifiant Commun de l'Entreprise (ICE)"
+            class="q-mb-sm"
+          >
+            <template #prepend>
+              <q-icon name="fingerprint" size="18px" color="grey-6" />
+            </template>
+          </q-input>
+        </div>
+
+        <div class="col-12 col-sm-6">
+          <q-input
+            v-model="clientForm.cin"
+            outlined
+            dense
+            label="N° Carte Nationale (CIN)"
+            class="q-mb-sm"
+          >
+            <template #prepend>
+              <q-icon name="badge" size="18px" color="grey-6" />
+            </template>
+          </q-input>
+        </div>
+
+        <div class="col-12 col-sm-6">
+          <q-input
+            v-model="clientForm.telephone"
+            outlined
+            dense
+            label="Téléphone"
+            class="q-mb-sm"
+          >
+            <template #prepend>
+              <q-icon name="phone" size="18px" color="grey-6" />
+            </template>
+          </q-input>
+        </div>
+
+        <div class="col-12 col-sm-6">
+          <q-input
+            v-model="clientForm.email"
+            outlined
+            dense
+            label="Adresse Email"
+            class="q-mb-sm"
+          >
+            <template #prepend>
+              <q-icon name="email" size="18px" color="grey-6" />
+            </template>
+          </q-input>
+        </div>
+
+        <div class="col-12">
+          <q-input
+            v-model="clientForm.contact_personne"
+            outlined
+            dense
+            label="Personne de contact"
+            class="q-mb-sm"
+          >
+            <template #prepend>
+              <q-icon name="person" size="18px" color="grey-6" />
+            </template>
+          </q-input>
+        </div>
+
+        <div class="col-12">
+          <q-input
+            v-model="clientForm.adresse"
+            outlined
+            dense
+            type="textarea"
+            autogrow
+            label="Adresse complète"
+            class="q-mb-sm"
+          >
+            <template #prepend>
+              <q-icon name="place" size="18px" color="grey-6" />
+            </template>
+          </q-input>
+        </div>
+      </div>
 
       <q-separator class="q-my-md" />
-      <div class="text-subtitle2">Carte grise (dossier client)</div>
+
+      <div class="row items-center q-gutter-xs q-mb-xs">
+        <q-icon name="description" color="primary" size="20px" />
+        <div class="text-subtitle2 text-weight-bold">Carte grise (dossier client)</div>
+      </div>
       <div class="text-caption text-grey-7 q-mb-sm">
         Optionnel — jusqu’à 2 photos partagées avec les véhicules de ce client. Envoyées à l’enregistrement.
       </div>
+
       <template v-if="clientEditId">
         <q-linear-progress v-if="clientCarteLoading" indeterminate color="primary" size="4px" class="q-mb-sm" />
         <div v-else-if="clientCarteDocs.length" class="row q-col-gutter-sm q-mb-md">
@@ -170,6 +553,7 @@
           </div>
         </div>
       </template>
+
       <PhotoPairUploader
         v-model="clientCarteGrisePair"
         optional
@@ -178,36 +562,131 @@
       />
     </ModalForm>
 
+    <!-- Modal Formulaire Véhicule -->
     <ModalForm
       v-model="vehiculeModal"
-      :title="vehiculeEditId ? 'Modifier véhicule' : 'Nouveau véhicule'"
+      :title="vehiculeEditId ? 'Modifier le véhicule' : 'Nouveau véhicule'"
       @submit="saveVehicule"
       :loading="vehiculeSaving"
     >
-      <q-select
-        v-model="vehiculeForm.client_id"
-        :options="clientOptionsForSelect"
-        option-value="id"
-        option-label="nom"
-        emit-value
-        map-options
-        outlined
-        dense
-        label="Client *"
-        class="q-mb-sm"
-        :disable="!!vehiculeClientIdLocked"
-      />
-      <q-input v-model="vehiculeForm.immatriculation" outlined dense label="Immatriculation" class="q-mb-sm" />
-      <q-input v-model="vehiculeForm.numero_chassis" outlined dense label="N° châssis" class="q-mb-sm" />
-      <q-input v-model="vehiculeForm.marque" outlined dense label="Marque" class="q-mb-sm" />
-      <q-input v-model="vehiculeForm.type_vehicule" outlined dense label="Type" class="q-mb-sm" />
-      <AppDateField v-model="vehiculeForm.date_mec" label="Date MEC" class="q-mb-sm" />
-      <q-input v-model.number="vehiculeForm.kilometrage_actuel" type="number" outlined dense label="Kilométrage" class="q-mb-sm" />
-      <q-input v-model="vehiculeForm.proprietaire" outlined dense label="Propriétaire" class="q-mb-sm" />
+      <div class="row q-col-gutter-sm">
+        <div class="col-12">
+          <q-select
+            v-model="vehiculeForm.client_id"
+            :options="clientOptionsForSelect"
+            option-value="id"
+            option-label="nom"
+            emit-value
+            map-options
+            outlined
+            dense
+            label="Client associé *"
+            class="q-mb-sm"
+            :disable="!!vehiculeClientIdLocked"
+          >
+            <template #prepend>
+              <q-icon name="business" size="18px" color="grey-6" />
+            </template>
+          </q-select>
+        </div>
+
+        <div class="col-12 col-sm-6">
+          <q-input
+            v-model="vehiculeForm.immatriculation"
+            outlined
+            dense
+            label="Immatriculation"
+            class="q-mb-sm"
+          >
+            <template #prepend>
+              <q-icon name="pin" size="18px" color="grey-6" />
+            </template>
+          </q-input>
+        </div>
+
+        <div class="col-12 col-sm-6">
+          <q-input
+            v-model="vehiculeForm.numero_chassis"
+            outlined
+            dense
+            label="N° châssis (VIN)"
+            class="q-mb-sm"
+          >
+            <template #prepend>
+              <q-icon name="qr_code" size="18px" color="grey-6" />
+            </template>
+          </q-input>
+        </div>
+
+        <div class="col-12 col-sm-6">
+          <q-input
+            v-model="vehiculeForm.marque"
+            outlined
+            dense
+            label="Marque"
+            class="q-mb-sm"
+          >
+            <template #prepend>
+              <q-icon name="directions_car" size="18px" color="grey-6" />
+            </template>
+          </q-input>
+        </div>
+
+        <div class="col-12 col-sm-6">
+          <q-input
+            v-model="vehiculeForm.type_vehicule"
+            outlined
+            dense
+            label="Type de véhicule"
+            class="q-mb-sm"
+          >
+            <template #prepend>
+              <q-icon name="category" size="18px" color="grey-6" />
+            </template>
+          </q-input>
+        </div>
+
+        <div class="col-12 col-sm-6">
+          <AppDateField v-model="vehiculeForm.date_mec" label="Date MEC (Mise en circulation)" class="q-mb-sm" />
+        </div>
+
+        <div class="col-12 col-sm-6">
+          <q-input
+            v-model.number="vehiculeForm.kilometrage_actuel"
+            type="number"
+            outlined
+            dense
+            label="Kilométrage actuel (km)"
+            class="q-mb-sm"
+          >
+            <template #prepend>
+              <q-icon name="speed" size="18px" color="grey-6" />
+            </template>
+          </q-input>
+        </div>
+
+        <div class="col-12">
+          <q-input
+            v-model="vehiculeForm.proprietaire"
+            outlined
+            dense
+            label="Propriétaire (mention carte grise)"
+            class="q-mb-sm"
+          >
+            <template #prepend>
+              <q-icon name="person_outline" size="18px" color="grey-6" />
+            </template>
+          </q-input>
+        </div>
+      </div>
 
       <q-separator class="q-my-md" />
+
       <template v-if="vehiculeForm.client_id">
-        <div class="text-subtitle2">Carte grise (dossier client)</div>
+        <div class="row items-center q-gutter-xs q-mb-xs">
+          <q-icon name="description" color="primary" size="20px" />
+          <div class="text-subtitle2 text-weight-bold">Carte grise (dossier client)</div>
+        </div>
         <div class="text-caption text-grey-7 q-mb-sm">
           Jusqu’à 2 photos enregistrées pour ce client — partagées entre ses véhicules. Téléversement à l’enregistrement.
         </div>
@@ -232,7 +711,9 @@
           caption="Optionnel — 1 ou 2 images (20 Mo max chacune), envoyées avec « Enregistrer »."
         />
       </template>
-      <q-banner v-else dense rounded class="bg-grey-3 text-grey-8">Choisissez un client pour associer la carte grise.</q-banner>
+      <q-banner v-else dense rounded class="bg-grey-3 text-grey-8">
+        Choisissez un client pour associer la carte grise.
+      </q-banner>
     </ModalForm>
   </div>
 </template>
@@ -305,6 +786,87 @@ const {
   revokeAll: revokeClientCartePreviews,
   dispose: disposeClientCartePreviews,
 } = usePhotoDocumentPreviews()
+
+// Déduplication des véhicules par immatriculation (immatriculation = véhicule unique)
+function getUniqueVehicules(vehicules) {
+  if (!Array.isArray(vehicules)) return []
+  const map = new Map()
+  for (const v of vehicules) {
+    if (!v) continue
+    const immat = (v.immatriculation ?? '').toString().trim()
+    const norm = immat ? immat.toLowerCase().replace(/[\s\-_]/g, '') : null
+    const key = norm || (v.numero_chassis ? 'ch_' + String(v.numero_chassis).trim().toLowerCase() : 'id_' + v.id)
+
+    if (!map.has(key)) {
+      map.set(key, v)
+    } else {
+      const existing = map.get(key)
+      const existingScore = (existing.proprietaire ? 2 : 0) + (existing.numero_chassis ? 2 : 0) + (existing.date_mec ? 1 : 0)
+      const newScore = (v.proprietaire ? 2 : 0) + (v.numero_chassis ? 2 : 0) + (v.date_mec ? 1 : 0)
+      if (newScore > existingScore || (newScore === existingScore && Number(v.id) > Number(existing.id))) {
+        map.set(key, v)
+      }
+    }
+  }
+  return Array.from(map.values())
+}
+
+// Statistiques KPI
+const totalVehiculesCount = computed(() => {
+  return rows.value.reduce((acc, c) => acc + getUniqueVehicules(c.vehicules).length, 0)
+})
+
+const totalDemandesCount = computed(() => {
+  return rows.value.reduce((acc, c) => acc + (Number(c.demandes_count) || 0), 0)
+})
+
+const clientsWithVehiculesCount = computed(() => {
+  return rows.value.filter((c) => getUniqueVehicules(c.vehicules).length > 0).length
+})
+
+async function refreshData() {
+  await queryClient.invalidateQueries({ queryKey: ['clients'] })
+}
+
+function clearSearch() {
+  search.value = ''
+  onSearchChange()
+}
+
+function clientInitials(client) {
+  const nom = (client?.nom || '').trim()
+  if (!nom) return 'CL'
+  const parts = nom.split(/\s+/)
+  if (parts.length >= 2) {
+    return (parts[0][0] + parts[1][0]).toUpperCase()
+  }
+  return nom.slice(0, 2).toUpperCase()
+}
+
+function proprietaireDifferFromNom(client) {
+  const nom = (client?.nom || '').trim().toLowerCase()
+  const prop = proprietaireClientCardLabel(client).trim().toLowerCase()
+  return prop && prop !== '—' && prop !== nom
+}
+
+function formatKilometrage(km) {
+  if (km == null || km === '') return '—'
+  return `${Number(km).toLocaleString('fr-FR')} km`
+}
+
+function formatPhone(val) {
+  if (!val) return ''
+  const cleaned = String(val).replace(/\s+/g, '')
+  // Numéros marocains : 10 chiffres (ex. 0616522345 -> 06 16 52 23 45)
+  if (/^0\d{9}$/.test(cleaned)) {
+    return cleaned.replace(/(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})/, '$1 $2 $3 $4 $5')
+  }
+  // 9 chiffres sans le premier 0 (ex. 616522345 -> 06 16 52 23 45)
+  if (/^[5-7]\d{8}$/.test(cleaned)) {
+    const withZero = '0' + cleaned
+    return withZero.replace(/(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})/, '$1 $2 $3 $4 $5')
+  }
+}
 
 async function loadCarteGrise(clientId) {
   carteDocs.value = []
@@ -408,10 +970,10 @@ function confirmRemoveClient(row) {
   }).onOk(async () => {
     try {
       await http.delete(`/clients/${row.id}`)
-      notify.success('Supprimé')
+      notify.success('Client supprimé avec succès.')
       await queryClient.invalidateQueries({ queryKey: ['clients'] })
     } catch (e) {
-      notify.error(e?.response?.data?.message || 'Erreur')
+      notify.error(e?.response?.data?.message || 'Erreur lors de la suppression')
     }
   })
 }
@@ -428,10 +990,10 @@ function confirmRemoveVehicule(v, client) {
   }).onOk(async () => {
     try {
       await http.delete(`/vehicules/${v.id}`)
-      notify.success('Supprimé')
+      notify.success('Véhicule supprimé')
       await queryClient.invalidateQueries({ queryKey: ['clients'] })
     } catch (e) {
-      notify.error(e?.response?.data?.message || 'Erreur')
+      notify.error(e?.response?.data?.message || 'Erreur lors de la suppression')
     }
   })
 }
@@ -501,7 +1063,15 @@ const totalPages = computed(() => {
 watchEffect(() => {
   const d = clientsQuery.data.value
   if (!d) return
-  rows.value = d.data || []
+  const list = d.data || []
+  rows.value = list.map((c) => {
+    const uniqueVehs = getUniqueVehicules(c.vehicules)
+    return {
+      ...c,
+      vehicules: uniqueVehs,
+      vehicules_count: uniqueVehs.length,
+    }
+  })
   const meta = d.meta
   if (meta?.total != null) pagination.value.rowsNumber = meta.total
   if (meta?.current_page != null) pagination.value.page = meta.current_page
@@ -518,7 +1088,7 @@ function onSearchChange() {
 }
 
 function proprietaireClientCardLabel(client) {
-  const vehicules = Array.isArray(client?.vehicules) ? client.vehicules : []
+  const vehicules = getUniqueVehicules(client?.vehicules)
   const names = []
   const seen = new Set()
   for (const v of vehicules) {
@@ -601,7 +1171,7 @@ async function saveClient() {
       const { data: created } = await http.post('/clients', payload)
       targetClientId = created?.data?.id ?? created?.id ?? null
     }
-    notify.success('Enregistré')
+    notify.success('Client enregistré avec succès')
 
     const pending = (Array.isArray(clientCarteGrisePair.value) ? clientCarteGrisePair.value : []).filter(
       (f) => f instanceof File,
@@ -630,7 +1200,7 @@ async function saveClient() {
     clientModal.value = false
     await queryClient.invalidateQueries({ queryKey: ['clients'] })
   } catch (e) {
-    notify.error(e?.response?.data?.message || 'Erreur')
+    notify.error(e?.response?.data?.message || 'Erreur lors de l\'enregistrement')
   } finally {
     clientSaving.value = false
   }
@@ -662,7 +1232,7 @@ async function saveVehicule() {
     const payload = { ...vehiculeForm.value }
     if (vehiculeEditId.value) await http.put(`/vehicules/${vehiculeEditId.value}`, payload)
     else await http.post('/vehicules', payload)
-    notify.success('Véhicule enregistré')
+    notify.success('Véhicule enregistré avec succès')
 
     const cid = vehiculeForm.value.client_id
     const pending = (Array.isArray(carteGrisePair.value) ? carteGrisePair.value : []).filter((f) => f instanceof File)
@@ -687,7 +1257,7 @@ async function saveVehicule() {
     vehiculeClientIdLocked.value = null
     await queryClient.invalidateQueries({ queryKey: ['clients'] })
   } catch (e) {
-    notify.error(e?.response?.data?.message || 'Erreur')
+    notify.error(e?.response?.data?.message || 'Erreur lors de l\'enregistrement du véhicule')
   } finally {
     vehiculeSaving.value = false
   }
@@ -698,10 +1268,160 @@ useDataRefreshListener(() => queryClient.invalidateQueries({ queryKey: ['clients
 
 <style scoped lang="scss">
 .cv-page {
+  width: 100%;
   color: var(--text-primary);
 }
 
-.cv-page__title {
+.header-avatar {
+  box-shadow: 0 4px 12px rgba(249, 115, 22, 0.25);
+}
+
+.page-title {
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+
+.add-client-btn {
+  font-weight: 600;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(249, 115, 22, 0.25);
+}
+
+.action-refresh-btn {
+  transition: transform 0.2s ease;
+  &:hover {
+    transform: rotate(45deg);
+  }
+}
+
+/* KPI Cards */
+.kpi-card {
+  background: var(--bg-secondary);
+  border-color: var(--border);
+  border-radius: 10px;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
+  }
+}
+
+.kpi-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.kpi-value {
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.kpi-icon {
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.08);
+}
+
+/* Filter Card */
+.cv-filter-card {
+  background: var(--bg-secondary);
+  border-color: var(--border);
+  border-radius: 10px;
+}
+
+.result-count-badge {
+  border-radius: 6px;
+  font-weight: 600;
+}
+
+/* Client Card */
+.cv-card {
+  background: var(--bg-secondary);
+  border-color: var(--border) !important;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.03);
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
+
+  &:hover {
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.06);
+  }
+}
+
+.cv-card__head {
+  padding: 14px 18px;
+}
+
+.client-avatar {
+  font-weight: 700;
+  font-size: 0.9rem;
+  letter-spacing: 0.05em;
+  box-shadow: 0 2px 6px rgba(249, 115, 22, 0.2);
+}
+
+.cv-client-name {
+  color: var(--text-primary);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.doc-badge {
+  font-size: 0.72rem;
+  font-weight: 600;
+  border-radius: 6px;
+}
+
+.stat-chip {
+  font-weight: 600;
+  font-size: 0.75rem;
+}
+
+.phone-badge-link {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+.client-phone-badge {
+  font-size: 0.8rem;
+  font-weight: 700;
+  border-radius: 6px;
+  letter-spacing: 0.02em;
+  box-shadow: 0 1px 4px rgba(16, 185, 129, 0.25);
+  transition: transform 0.15s ease;
+  cursor: pointer;
+
+  &:hover {
+    transform: scale(1.04);
+  }
+}
+
+.chassis-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  background: var(--bg-hover, #f8fafc);
+  border: 1px solid var(--border, #cbd5e1);
+  border-radius: 6px;
+  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-weight: 700;
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  color: var(--text-primary);
+}
+
+.chassis-summary-chip {
+  display: inline-block;
+  padding: 2px 7px;
+  background: var(--bg-hover, #f1f5f9);
+  border: 1px solid var(--border, #cbd5e1);
+  border-radius: 4px;
+  font-family: 'SFMono-Regular', Consolas, monospace;
+  font-weight: 700;
+  font-size: 0.76rem;
   color: var(--text-primary);
 }
 
@@ -709,38 +1429,76 @@ useDataRefreshListener(() => queryClient.invalidateQueries({ queryKey: ['clients
   text-transform: uppercase;
 }
 
-.cv-card {
-  background: var(--bg-secondary);
-  border-color: var(--border) !important;
-}
-
-.cv-card__head {
-  padding-bottom: 8px;
-}
-
-.cv-card__ico {
-  color: var(--text-secondary);
-  flex-shrink: 0;
-}
-
-.cv-card__meta {
-  color: var(--text-secondary);
+/* Vehicles Table */
+.cv-table-wrapper {
+  overflow-x: auto;
 }
 
 .cv-veh-table {
-  :deep(th),
-  :deep(td) {
-    color: var(--text-primary);
-    border-color: var(--border);
-    font-size: 0.8125rem;
-  }
+  background: transparent;
 
   :deep(thead tr) {
-    background: var(--bg-hover);
+    background: var(--bg-hover, #f8fafc);
+  }
+
+  :deep(thead th) {
+    font-size: 0.76rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-secondary);
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  :deep(tbody td) {
+    padding: 8px 16px;
+    font-size: 0.85rem;
+    color: var(--text-primary);
+    border-bottom: 1px solid var(--border);
+  }
+
+  :deep(tbody tr:hover) {
+    background: var(--bg-hover, #f1f5f9) !important;
   }
 }
 
-.cv-pagination {
+/* Moroccan license plate style */
+.immat-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  background: var(--bg-hover, #f8fafc);
+  border: 1.5px solid var(--border, #cbd5e1);
+  border-radius: 6px;
+  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-weight: 700;
+  font-size: 0.82rem;
+  letter-spacing: 0.05em;
+  color: var(--text-primary);
+  text-transform: uppercase;
+}
+
+.chassis-code {
+  font-family: 'SFMono-Regular', Consolas, monospace;
+  letter-spacing: 0.03em;
+  color: var(--text-secondary);
+}
+
+.empty-vehicules-box {
+  background: var(--bg-main, #f9fafb);
+  border-top: 1px dashed var(--border);
+}
+
+/* Empty State */
+.cv-empty-state {
+  background: var(--bg-secondary);
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+}
+
+/* Pagination */
+.cv-pagination-wrapper {
   color: var(--text-secondary);
 }
 </style>

@@ -21,8 +21,8 @@ class DatabaseSeeder extends Seeder
 
         foreach (
             [
-                ['code' => 'installation', 'libelle' => 'Installation + VAI', 'actif' => true],
-                ['code' => 'vp', 'libelle' => 'Vérification périodique', 'actif' => true],
+                ['code' => 'installation', 'libelle' => 'INST+VAI', 'actif' => true],
+                ['code' => 'vp', 'libelle' => 'VP', 'actif' => true],
             ] as $row
         ) {
             DemandeType::query()->updateOrCreate(
