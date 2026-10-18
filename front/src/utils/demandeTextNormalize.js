@@ -8,22 +8,18 @@ export function trimLower(s) {
   return t === '' ? '' : t.toLowerCase()
 }
 
-/** Première lettre en majuscule, le reste en minuscules (une seule « phrase »). */
+/** Convertit tout en majuscules (aligné avec la saisie majuscule de la demande). */
 export function sentenceCase(s) {
-  const t = trimLower(s)
-  if (!t) return ''
-  return t.charAt(0).toUpperCase() + t.slice(1)
+  if (s == null) return ''
+  const t = String(s).trim()
+  return t === '' ? '' : t.toUpperCase()
 }
 
-/** Mots séparés par espaces : capitalize chaque mot (noms, marques, etc.). */
+/** Mots en majuscules. */
 export function titleCaseWords(s) {
-  const t = trimLower(s)
-  if (!t) return ''
-  return t
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(' ')
+  if (s == null) return ''
+  const t = String(s).trim()
+  return t === '' ? '' : t.toUpperCase()
 }
 
 /**

@@ -231,6 +231,14 @@ class DemandeController extends Controller {
     $isTechOnly = $user->hasRole(['installateur', 'verificateur'])
     && !$user->hasRole(['admin', 'dv', 'rts', 'sous_rts', 'rc', 'dr', 'rq']);
 
+    /* Les demandes en attente de signature sur tablette (brouillon de signature) ne doivent JAMAIS
+     * apparaître dans la liste des demandes jusqu'à leur validation finale à l'étape 7. */
+    $query->where(function (Builder $q): void {
+      $q->whereNull('wizard_metadata->for_signature_only')
+        ->orWhere('wizard_metadata->for_signature_only', false)
+        ->orWhere('wizard_metadata->for_signature_only', 'false');
+    });
+
     /* Routage auto : demandes réclamables par le rôle (assigned_to null, statut selon
      * le prochain rôle attendu). Mélangées aux demandes déjà affectées au user pour que
      * la file partagée soit visible — le premier technicien qui enregistre le
@@ -729,7 +737,19 @@ class DemandeController extends Controller {
 
       $demandeCreatedAt = now();
 
-      $initialStatut = $isClientRefusal ? 'rejetee' : 'brouillon';
+      $forSignatureOnly = $request->boolean('for_signature_only')
+        || (($metaArr['client_signature_status'] ?? '') === 'a_signer' && empty($metaArr['client_signature_data']));
+
+      if ($forSignatureOnly) {
+        $metaArr['for_signature_only'] = true;
+        if ($assignedToId) {
+          $metaArr['pending_assigned_to'] = (int) $assignedToId;
+          $assignedToId = null;
+        }
+        $initialStatut = 'brouillon';
+      } else {
+        $initialStatut = $isClientRefusal ? 'rejetee' : 'brouillon';
+      }
 
       $demande = Demande::query()->create([
         'type_demande_id'      => $d['type_demande_id'],
@@ -745,7 +765,7 @@ class DemandeController extends Controller {
         'rejet_categorie'      => $isClientRefusal ? 'refus_client' : null,
         'created_by'           => $user->id,
         'date_demande'         => $demandeCreatedAt,
-        'wizard_metadata'      => $this->wizardMetadataWithDemandeDate($wizardMetadata, $demandeCreatedAt),
+        'wizard_metadata'      => $this->wizardMetadataWithDemandeDate($metaArr, $demandeCreatedAt),
       ]);
 
       HistoriqueDemande::query()->create([
@@ -753,9 +773,11 @@ class DemandeController extends Controller {
         'ancien_statut'  => null,
         'nouveau_statut' => $initialStatut,
         'utilisateur_id' => $user->id,
-        'commentaire'    => $isClientRefusal
-        ? 'Demande rejetée : refus client à la création'
-        : 'Création de la demande',
+        'commentaire'    => $forSignatureOnly
+        ? 'Préparation de la demande pour signature tablette client'
+        : ($isClientRefusal
+          ? 'Demande rejetée : refus client à la création'
+          : 'Création de la demande'),
       ]);
 
       if ($isClientRefusal) {
@@ -768,7 +790,7 @@ class DemandeController extends Controller {
           'peut_etre_ressoumis'     => false,
           'rejete_par'              => $user->id,
         ]);
-      } elseif ($assignedToId) {
+      } elseif (!$forSignatureOnly && $assignedToId) {
         $assignee = User::query()->findOrFail((int) $assignedToId);
         if (!$assignee->active) {
           throw ValidationException::withMessages([
@@ -777,7 +799,7 @@ class DemandeController extends Controller {
         }
         $this->applyTechnicianAssignment($demande, $assignee, $user);
         $demande->refresh();
-      } elseif (AppSetting::autoRoutingEnabled()) {
+      } elseif (!$forSignatureOnly && AppSetting::autoRoutingEnabled()) {
         $this->autoAssignDemandeOnCreation($demande, $user);
         $demande->refresh();
       }
@@ -791,7 +813,7 @@ class DemandeController extends Controller {
         || $accordRaw === 1 || $accordRaw === 0
         || $accordRaw === '1' || $accordRaw === '0'
         || $accordRaw === 'true' || $accordRaw === 'false';
-      if ($sigRaw !== '' && $hasAccordChoice) {
+      if (!$forSignatureOnly && $sigRaw !== '' && $hasAccordChoice) {
         $accord = $accordRaw === true || $accordRaw === 1 || $accordRaw === '1' || $accordRaw === 'true';
         try {
           $this->applyClientSignatureFromPayload($demande, $user, [
@@ -810,7 +832,7 @@ class DemandeController extends Controller {
 
       $demande->load(['demandeType', 'client', 'vehicule', 'chronotachygraphe', 'creator', 'assignedUser', 'photosDocuments']);
 
-      if (!$isClientRefusal) {
+      if (!$isClientRefusal && !$forSignatureOnly) {
         $this->notifyRole('admin', 'new_demande', $demande);
         $this->notifyRole('adv', 'new_demande', $demande);
         if ($assignedToId) {
@@ -6474,9 +6496,57 @@ class DemandeController extends Controller {
       return $claimFail;
     }
 
+    $wasForSignatureOnly = (bool) (($demande->wizard_metadata['for_signature_only'] ?? false) || $request->boolean('finaliser_creation'));
+
     $demande->update($data);
     $demande->refresh();
     $this->syncLinkedEntitiesFromWizardMetadata($demande, $rawWizardInput);
+
+    if ($wasForSignatureOnly) {
+      $meta = is_array($demande->wizard_metadata) ? $demande->wizard_metadata : [];
+      unset($meta['for_signature_only']);
+      $demande->wizard_metadata = $meta;
+
+      $accord = $meta['validation_accord'] ?? null;
+      $isRefusal = $accord === false || Demande::wizardMetadataIndiqueRefusClient($meta);
+
+      if ($isRefusal) {
+        $demande->statut = 'rejetee';
+        $demande->rejet_categorie = 'refus_client';
+        $motif = trim((string) ($meta['refus_commentaire'] ?? 'Refus client'));
+        RejetDemande::query()->firstOrCreate(
+          ['demande_id' => $demande->id],
+          [
+            'workflow_affectation_id' => null,
+            'cause_id' => null,
+            'description' => $motif !== '' ? $motif : 'Refus client',
+            'peut_etre_ressoumis' => false,
+            'rejete_par' => $actor->id,
+          ]
+        );
+        $this->recordHistorique($demande, 'brouillon', 'rejetee', $actor->id, 'Demande rejetée : refus client à la validation finale.');
+      } else {
+        $assigneeId = $request->input('assigned_to')
+          ?? ($meta['pending_assigned_to'] ?? null)
+          ?? ($existing['pending_assigned_to'] ?? null);
+
+        if ($assigneeId) {
+          $assignee = User::query()->find((int) $assigneeId);
+          if ($assignee && $assignee->active) {
+            $this->applyTechnicianAssignment($demande, $assignee, $actor);
+            $this->createNotification($assignee, 'assignment', $demande, $actor);
+          }
+        } elseif (AppSetting::autoRoutingEnabled()) {
+          $this->autoAssignDemandeOnCreation($demande, $actor);
+        } else {
+          $demande->statut = 'en_attente_affectation';
+        }
+        $this->notifyRole('admin', 'new_demande', $demande);
+        $this->notifyRole('adv', 'new_demande', $demande);
+        $this->recordHistorique($demande, 'brouillon', (string) $demande->statut, $actor->id, 'Création et validation finale de la demande (Étape 7).');
+      }
+      $demande->save();
+    }
 
     if ($actor && $actor->hasRole(['admin', 'dv'])) {
       $this->maybeApplyRefusClientApresMotifDv($demande->fresh(), $actor);
@@ -7355,14 +7425,19 @@ class DemandeController extends Controller {
         $q->where('wizard_metadata->type_change_notification', '!=', null)
           ->where('wizard_metadata->type_change_notification->treated', false);
       })
-      ->with(['client', 'demandeType'])
+      ->with(['client', 'demandeType', 'vehicule'])
       ->orderByDesc('updated_at')
       ->get();
 
     $items = $demandes->map(fn(Demande $d): array=> [
       'id'                       => $d->id,
       'numero_demande'           => $d->numero_demande,
+      'numero_certificat'        => $d->numero_certificat ?? $d->numero_certificat_provisoire ?? null,
       'statut'                   => $d->statut,
+      'vehicule'                 => $d->vehicule ? [
+        'immatriculation' => $d->vehicule->immatriculation,
+        'marque'          => $d->vehicule->marque,
+      ] : null,
       'client'                   => $d->client ? [
         'nom'       => $d->client->nom,
         'telephone' => $d->client->telephone,
@@ -7387,8 +7462,8 @@ class DemandeController extends Controller {
   public function markTypeChangeNotificationTreated(Request $request, Demande $demande): JsonResponse {
     $user = $request->user();
 
-    if (empty($user) || !$user->hasRole(['admin', 'dv'])) {
-      return response()->json(['message' => 'Accès réservé aux administrateurs / ADV.'], 403);
+    if (empty($user) || !$user->hasRole('admin')) {
+      return response()->json(['message' => 'Seul l\'administrateur peut supprimer ou marquer cette notification comme traitée.'], 403);
     }
 
     $meta = is_array($demande->wizard_metadata) ? $demande->wizard_metadata : [];

@@ -41,14 +41,14 @@ const routes = [
         path: 'tableau-de-bord',
         name: 'tableau-de-bord',
         component: () => import('../pages/TableauBordPage.vue'),
-        meta: { keepAlive: true, breadcrumb: [{ label: 'Tableau de bord' }] },
+        meta: { keepAlive: true },
       },
       {
         path: 'demandes',
         name: 'demandes',
         component: () => import('../pages/DemandesPage.vue'),
         props: { viewMode: 'default' },
-        meta: { keepAlive: true, breadcrumb: [{ label: 'Demandes' }] },
+        meta: { keepAlive: true },
       },
       {
         path: 'demandes-traitees',
@@ -95,7 +95,6 @@ const routes = [
         meta: {
           keepAlive: true,
           forbiddenRoles: ['installateur', 'verificateur'],
-          breadcrumb: [{ label: 'Clients & Véhicules' }],
         },
       },
       {
@@ -106,7 +105,7 @@ const routes = [
         path: 'tachygraphes',
         name: 'tachygraphes',
         component: () => import('../pages/TachygraphesPage.vue'),
-        meta: { keepAlive: true, roles: ['admin'], breadcrumb: [{ label: 'Chronotachygraphes' }] },
+        meta: { keepAlive: true, roles: ['admin'] },
       },
       {
         path: 'utilisateurs',
@@ -127,10 +126,6 @@ const routes = [
         meta: {
           keepAlive: true,
           roles: ['admin'],
-          breadcrumb: [
-            { label: 'Tableau de bord', to: '/tableau-de-bord' },
-            { label: 'Paramètres' },
-          ],
         },
       },
       {
@@ -152,7 +147,7 @@ const routes = [
           keepAlive: true,
           roles: ['super_admin'],
           emails: ['a.elhaddad@uca.ac.ma'],
-          breadcrumb: [{ label: 'Backups systeme' }],
+          breadcrumb: [{ label: 'Sauvegardes système' }],
         },
       },
       {

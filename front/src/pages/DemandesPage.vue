@@ -15,7 +15,25 @@
 
   <CreateDemandeModal v-model="createOpen" @created="onDemandeCreated" />
 
-  <!-- Installateur / vérificateur : pas d’onglets (équivalent « Toutes » + périmètre API assigné). RTC et autres rôles : onglets inchangés. -->
+  <!-- Installateur / vérificateur : bascule rapide À traiter vs Traitées. Autres rôles : onglets standards. -->
+  <div v-if="isTechRole" class="row items-center justify-between q-mb-md">
+    <q-btn-toggle
+      :model-value="isVerifierTreatedView ? 'traitees' : 'a_traiter'"
+      no-caps
+      rounded
+      unelevated
+      toggle-color="primary"
+      color="grey-2"
+      text-color="grey-8"
+      style="border: 1px solid var(--border); min-height: 38px;"
+      :options="[
+        { label: 'Demandes à traiter', value: 'a_traiter', icon: 'pending_actions' },
+        { label: 'Demandes traitées', value: 'traitees', icon: 'task_alt' },
+      ]"
+      @update:model-value="(val) => $router.push(val === 'traitees' ? '/demandes-traitees' : '/demandes')"
+    />
+  </div>
+
   <q-tabs v-if="!isVerifierTreatedView && !isTechRole" v-model="tab" dense align="left" class="q-mb-md">
     <q-tab name="toutes" label="Toutes" />
     <q-tab name="installation_vai" label="Inst+VAI" />
@@ -103,7 +121,11 @@
         :loading="demandeStore.loading"
         @update:model-value="onSearchInput"
         @keyup.enter="refresh"
-      />
+      >
+        <template #prepend>
+          <q-icon name="search" color="grey-6" />
+        </template>
+      </q-input>
       <q-select
         v-if="!isRtsRole && !isTechRole"
         v-model="statut"
@@ -119,7 +141,6 @@
       <AppDateField v-if="!isTechRole" v-model="dateRange" range class="col-12 col-md-2" label="Période" />
       <div :class="searchButtonWrapClass" class="demandes-page__btn-col">
         <q-btn
-          v-if="!isTechRole"
           color="primary"
           outline
           dense
@@ -157,7 +178,7 @@
       flat
       bordered
       dense
-      :class="['demandes-table', { 'demandes-table--full': !isTechRole }]"
+      :class="['demandes-table', { 'demandes-table--full': !isTechRole && rows?.length > 0, 'demandes-table--empty': !rows?.length }]"
       table-header-class="demandes-table__head"
       :rows="rows"
       :columns="columns"
@@ -278,16 +299,36 @@
           <div class="row items-center no-wrap justify-end q-gutter-xs">
             <template v-if="isTechRole">
               <q-btn
+                v-if="!isVerifierTreatedView"
+                unelevated
                 dense
-                flat
-                round
+                no-caps
+                size="sm"
                 color="primary"
-                icon="assignment_turned_in"
-                class="demandes-table__action-btn"
-                aria-label="Traiter la demande"
+                :icon="authStore.hasRole('installateur') ? 'build' : 'fact_check'"
+                :label="authStore.hasRole('installateur') ? 'Installer' : 'Vérifier'"
+                class="demandes-table__action-btn q-px-sm"
+                :aria-label="authStore.hasRole('installateur') ? 'Installer la demande' : 'Vérifier la demande'"
                 @click.stop="openTraitement(props.row.id)"
               >
-                <q-tooltip anchor="center left" self="center right">Traiter la demande</q-tooltip>
+                <q-tooltip anchor="center left" self="center right">
+                  {{ authStore.hasRole('installateur') ? 'Effectuer les travaux d\'installation' : 'Effectuer la vérification technique' }}
+                </q-tooltip>
+              </q-btn>
+              <q-btn
+                v-else
+                flat
+                dense
+                no-caps
+                size="sm"
+                color="grey-8"
+                icon="visibility"
+                label="Consulter"
+                class="demandes-table__action-btn q-px-sm"
+                aria-label="Consulter le dossier"
+                @click.stop="openTraitement(props.row.id)"
+              >
+                <q-tooltip anchor="center left" self="center right">Consulter le dossier et documents</q-tooltip>
               </q-btn>
               <q-btn
                 v-if="isAdminRole"
@@ -356,17 +397,29 @@
                 </q-menu>
               </q-btn>
             </template>
-            <q-btn
-              v-if="!isTechRole && !isRtsRole"
-              dense
-              flat
-              round
-              color="grey-7"
-              icon="more_vert"
-              class="demandes-table__action-btn"
-              aria-label="Actions de la demande"
-              @click.stop
-            >
+            <template v-if="!isTechRole && !isRtsRole">
+              <q-btn
+                dense
+                flat
+                round
+                color="primary"
+                icon="visibility"
+                class="demandes-table__action-btn"
+                aria-label="Aperçu de la demande"
+                @click.stop="openTraitement(props.row.id)"
+              >
+                <q-tooltip anchor="center left" self="center right">Détails de la demande</q-tooltip>
+              </q-btn>
+              <q-btn
+                dense
+                flat
+                round
+                color="grey-7"
+                icon="more_vert"
+                class="demandes-table__action-btn"
+                aria-label="Actions de la demande"
+                @click.stop
+              >
               <q-menu anchor="bottom right" self="top right">
                 <q-list dense style="min-width: 210px">
                 <q-item v-if="canViewOrdreService" clickable v-close-popup @click="openOrdreService(props.row.id)">
@@ -551,8 +604,49 @@
               </q-list>
             </q-menu>
           </q-btn>
+          </template>
           </div>
         </q-td>
+      </template>
+
+      <!-- Slot État vide (Empty State) adaptable et parfaitement centré -->
+      <template #no-data>
+        <!-- Cas 1 : Des filtres ou une recherche sont appliqués -->
+        <div v-if="hasActiveFilters" class="full-width column flex-center q-pa-xl text-grey-7 empty-table-state">
+          <q-icon name="search_off" size="56px" color="grey-4" class="q-mb-md" />
+          <div class="text-subtitle1 text-weight-medium text-grey-8 text-center q-mb-xs">Aucune demande trouvée</div>
+          <div class="text-caption text-grey-6 q-mb-md text-center" style="max-width: 420px; margin-left: auto; margin-right: auto;">
+            Aucun résultat ne correspond aux filtres de recherche ou au statut sélectionné.
+          </div>
+          <q-btn
+            unelevated
+            no-caps
+            color="primary"
+            icon="filter_alt_off"
+            label="Réinitialiser les filtres"
+            @click="resetFilters"
+          />
+        </div>
+
+        <!-- Cas 2 : Vue par défaut (journée en cours, aucun filtre, aucune demande créée) -->
+        <div v-else class="full-width column flex-center q-pa-xl text-grey-7 empty-table-state">
+          <q-icon name="event_available" size="56px" color="grey-4" class="q-mb-md" />
+          <div class="text-subtitle1 text-weight-medium text-grey-8 text-center q-mb-xs">
+            {{ isTechRole ? (isVerifierTreatedView ? "Aucune demande traitée" : "Aucune demande assignée") : "Aucune demande pour aujourd'hui" }}
+          </div>
+          <div class="text-caption text-grey-6 q-mb-md text-center" style="max-width: 440px; margin-left: auto; margin-right: auto;">
+            {{ isTechRole ? (isVerifierTreatedView ? "Aucune demande traitée dans votre historique pour le moment." : (authStore.hasRole('installateur') ? "Aucune demande d'installation ne vous est assignée pour le moment." : "Aucune demande de vérification ne vous est assignée pour le moment.")) : "Aucune demande n'a encore été créée pour la journée en cours." }}
+          </div>
+          <q-btn
+            v-if="authStore.hasRole(['admin', 'dv'])"
+            unelevated
+            no-caps
+            color="primary"
+            icon="add"
+            label="Nouvelle demande"
+            @click="createOpen = true"
+          />
+        </div>
       </template>
     </q-table>
   </div>
@@ -787,6 +881,33 @@ const q = ref('')
 const searchType = ref('proprietaire')
 const statut = ref(null)
 const dateRange = ref(null)
+
+const defaultTabName = computed(() => (isRtsRole.value ? 'attente_validation' : 'toutes'))
+
+const hasActiveFilters = computed(() => {
+  const isCustomTab = !isTechRole.value && tab.value !== defaultTabName.value
+  return Boolean(
+    isCustomTab ||
+    (q.value && q.value.trim() !== '') ||
+    statut.value !== null ||
+    dateRange.value !== null ||
+    searchType.value !== 'proprietaire'
+  )
+})
+
+function resetFilters() {
+  q.value = ''
+  statut.value = null
+  dateRange.value = null
+  searchType.value = 'proprietaire'
+  if (!isTechRole.value) {
+    tab.value = defaultTabName.value
+  }
+  pagination.value.page = 1
+  invalidateTabViewCache()
+  refresh()
+}
+
 watch(
   isTechRole,
   (tech) => {
@@ -866,18 +987,24 @@ const fullColumns = [
   { name: 'actions', label: 'Actions', field: 'id', align: 'right' },
 ]
 
-const techColumns = [
+const techColumns = computed(() => [
   { name: 'ods', label: 'N° ODS', field: 'numero_demande', align: 'left' },
   { name: 'certificat', label: 'N° Certificat', field: (r) => certificatColonneListe(r), align: 'left' },
   { name: 'date', label: 'Date', field: 'date_demande', align: 'left' },
   { name: 'immatr', label: 'Immatr', field: (r) => displayUpperText(r.vehicule?.immatriculation), align: 'left' },
   { name: 'proprietaire', label: 'Propriétaire', field: (r) => displayUpperText(proprietaireColonneListe(r)), align: 'left' },
+  { name: 'type', label: 'Prestation', field: (r) => r.demande_type?.code, align: 'left' },
+  {
+    name: 'decision_rts',
+    label: isVerifierTreatedView.value ? 'Statut / Décision RTC' : 'Statut',
+    field: (r) => decisionRtsColonne(r),
+    align: 'left',
+  },
   { name: 'actions', label: 'Actions', field: 'id', align: 'right' },
-]
+])
 
 const columns = computed(() => {
-  const base = isTechRole.value ? techColumns : fullColumns
-  // Colonne « Motif (aperçu) » masquée à la demande UX.
+  const base = isTechRole.value ? techColumns.value : fullColumns
   return base
 })
 
@@ -1423,6 +1550,8 @@ useDataRefreshListener(refresh)
 
   :deep(tbody tr) {
     background: var(--bg-secondary);
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.1s ease;
   }
 
   :deep(tbody td) {
@@ -1433,7 +1562,7 @@ useDataRefreshListener(refresh)
   }
 
   :deep(tbody tr:hover) {
-    background: var(--bg-hover);
+    background: var(--bg-hover) !important;
   }
 
   :deep(tr.demandes-table__row--rejetee) {
@@ -1454,6 +1583,11 @@ useDataRefreshListener(refresh)
     background: rgba(245, 158, 11, 0.10) !important;
   }
 
+  :deep(tbody tr.q-tr--no-hover td) {
+    vertical-align: middle !important;
+    text-align: center !important;
+  }
+
   :deep(.q-table__bottom) {
     background: var(--bg-secondary);
     color: var(--text-secondary);
@@ -1463,6 +1597,24 @@ useDataRefreshListener(refresh)
 
 .demandes-table--full {
   min-width: 1520px;
+}
+
+.demandes-table.demandes-table--empty {
+  min-width: 0 !important;
+  width: 100% !important;
+}
+
+.empty-table-state {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  text-align: center !important;
+  width: 100% !important;
+  margin: 0 auto !important;
+  min-height: 280px;
+  padding: 48px 16px !important;
+  box-sizing: border-box;
 }
 
 .demandes-table__pill {

@@ -97,10 +97,12 @@ class StoreDemandeTransactionnelleRequest extends FormRequest
             'chronotachygraphe.voltage' => [Rule::excludeIf(fn () => $this->filled('chronotachygraphe_id')), 'nullable', 'in:12V,24V'],
 
             'type_demande_id' => ['required', 'exists:demande_types,id'],
+            'for_signature_only' => ['nullable', 'boolean'],
             'assigned_to' => ['nullable', 'exists:users,id'],
             'numero_ordre_service' => ['nullable', 'string', 'max:50'],
             'date_demande' => ['nullable', 'date'],
             'wizard_metadata' => ['nullable', 'array'],
+            'wizard_metadata.for_signature_only' => ['nullable', 'boolean'],
             'wizard_metadata.commentaire_validation' => ['nullable', 'string', 'max:4000'],
             'chauffeur_nom' => ['nullable', 'string', 'max:100'],
             'chauffeur_cin' => ['nullable', 'string', 'max:50'],

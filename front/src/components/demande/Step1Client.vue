@@ -1,134 +1,189 @@
 <template>
-  <!-- Une seule grille (sans q-gutter-md) : même largeur de piste pour select, inputs et textarea -->
-  <div
-    class="demande-wizard-step client-fields-grid"
-    role="group"
-    aria-label="Recherche client, identité et coordonnées"
-  >
-    <div class="client-fields-grid__span-2">
-      <q-select
-        ref="clientSelectRef"
-        outlined
-        dense
-        label="Rechercher un client existant"
-        use-input
-        hide-selected
-        fill-input
-        input-debounce="0"
-        :loading="clientSearchLoading"
-        :options="clientOptions"
-        option-value="id"
-        option-label="nom"
-        emit-value
-        map-options
-        clearable
-        hint="Au moins 2 caractères — recherche par nom du client ou par immatriculation uniquement"
-        class="full-width demande-wizard-client-search"
-        @filter="filterClients"
-        @filter-abort="onFilterAbort"
-        :model-value="values.client_id"
-        @update:model-value="onPickClient"
-      >
-        <template #option="scope">
-          <q-item v-bind="scope.itemProps">
-            <q-item-section>
-              <q-item-label class="text-weight-medium">{{ scope.opt.nom }}</q-item-label>
-              <q-item-label v-if="clientIdentityLine(scope.opt)" caption class="q-mt-xs">
-                {{ clientIdentityLine(scope.opt) }}
-              </q-item-label>
-              <q-item-label
-                v-if="vehiculesLines(scope.opt).length"
-                caption
-                class="q-mt-xs client-opt-veh-block text-body2"
+  <div class="demande-wizard-step full-height" role="group" aria-label="Recherche client, identité et coordonnées">
+    <q-card flat bordered class="q-pa-sm full-height column no-wrap step1-client-card">
+      <div class="step1-header-row row items-center justify-between q-mb-xs">
+        <div class="row items-center q-gutter-x-sm">
+          <q-icon name="person" size="20px" color="primary" />
+          <div class="text-subtitle1 text-weight-bold">Informations du client</div>
+        </div>
+        <div class="header-info-badge row items-center q-gutter-x-xs text-caption">
+          <q-icon name="info" size="14px" color="primary" />
+          <span class="ellipsis">Dossier client et informations de contact pour le suivi réglementaire.</span>
+        </div>
+      </div>
+
+      <div class="client-step-container">
+          <!-- Ligne 1 : Recherche client existant (pleine largeur) -->
+          <div>
+            <q-select
+              ref="clientSelectRef"
+              outlined
+              label="Rechercher un client existant"
+              use-input
+              hide-selected
+              fill-input
+              input-debounce="0"
+              :loading="clientSearchLoading"
+              :options="clientOptions"
+              option-value="id"
+              option-label="nom"
+              emit-value
+              map-options
+              clearable
+              hint="Au moins 2 caractères — recherche par nom du client ou par immatriculation uniquement"
+              class="full-width wizard-medium-input demande-wizard-client-search"
+              @filter="filterClients"
+              @filter-abort="onFilterAbort"
+              :model-value="values.client_id"
+              @update:model-value="onPickClient"
+            >
+              <template #prepend>
+                <q-icon name="person_search" color="primary" />
+              </template>
+              <template #option="scope">
+                <q-item v-bind="scope.itemProps">
+                  <q-item-section>
+                    <q-item-label class="text-weight-medium text-uppercase">{{ scope.opt.nom }}</q-item-label>
+                    <q-item-label v-if="clientIdentityLine(scope.opt)" caption class="q-mt-xs text-uppercase">
+                      {{ clientIdentityLine(scope.opt) }}
+                    </q-item-label>
+                    <q-item-label
+                      v-if="vehiculesLines(scope.opt).length"
+                      caption
+                      class="q-mt-xs client-opt-veh-block text-body2 text-uppercase"
+                    >
+                      {{ vehiculesLines(scope.opt).join('\n') }}
+                    </q-item-label>
+                    <q-item-label v-else caption class="q-mt-xs text-grey-7">
+                      Aucun véhicule enregistré
+                    </q-item-label>
+                  </q-item-section>
+                </q-item>
+              </template>
+            </q-select>
+          </div>
+
+          <!-- Ligne 2 : Nom du client (pleine largeur) -->
+          <div>
+            <Field name="client.nom" v-slot="{ value, handleChange, errorMessage }">
+              <q-input
+                outlined
+                label="Nom du client *"
+                class="full-width wizard-medium-input"
+                :model-value="value"
+                @update:model-value="handleChange"
+                @blur="handleChange(sentenceCase(value))"
+                :error="!!errorMessage"
+                :error-message="errorMessage"
+                hide-bottom-space
               >
-                {{ vehiculesLines(scope.opt).join('\n') }}
-              </q-item-label>
-              <q-item-label v-else caption class="q-mt-xs text-grey-7">
-                Aucun véhicule enregistré
-              </q-item-label>
-            </q-item-section>
-          </q-item>
-        </template>
-      </q-select>
-    </div>
-    <div class="client-fields-grid__span-2">
-      <Field name="client.nom" v-slot="{ value, handleChange, errorMessage }">
-        <q-input
-          outlined
-          dense
-          label="Nom du client"
-          class="full-width"
-          :model-value="value"
-          @update:model-value="handleChange"
-          @blur="handleChange(sentenceCase(value))"
-          :error="!!errorMessage"
-          :error-message="errorMessage"
-        />
-      </Field>
-    </div>
-    <Field name="client.cin" v-slot="{ value, handleChange }">
-      <q-input
-        outlined
-        dense
-        label="CIN"
-        class="full-width"
-        :model-value="value"
-        @update:model-value="handleChange"
-        @blur="handleChange(sentenceCase(value))"
-      />
-    </Field>
-    <Field name="client.telephone" v-slot="{ value, handleChange }">
-      <q-input
-        outlined
-        dense
-        label="Téléphone *"
-        class="full-width"
-        :model-value="value"
-        @update:model-value="handleChange"
-        @blur="onPhoneBlur(value)"
-        :error="!!telephoneError"
-        :error-message="telephoneError"
-      />
-    </Field>
-    <Field name="client.contact_personne" v-slot="{ value, handleChange }">
-      <q-input
-        outlined
-        dense
-        label="Personne à contacter"
-        class="full-width"
-        :model-value="value"
-        @update:model-value="handleChange"
-        @blur="handleChange(sentenceCase(value))"
-      />
-    </Field>
-    <Field name="client.email" v-slot="{ value, handleChange, errorMessage }">
-      <q-input
-        outlined
-        dense
-        label="E-mail"
-        class="full-width"
-        :model-value="value"
-        @update:model-value="handleChange"
-        @blur="handleChange(trimLower(value))"
-        :error="!!errorMessage"
-        :error-message="errorMessage"
-      />
-    </Field>
-    <div class="client-fields-grid__span-2">
-      <Field name="client.adresse" v-slot="{ value, handleChange }">
-        <q-input
-          outlined
-          dense
-          label="Adresse"
-          type="textarea"
-          autogrow
-          class="full-width"
-          :model-value="value"
-          @update:model-value="handleChange"
-          @blur="handleChange(sentenceCase(value))"
-        />
-      </Field>
-    </div>
+                <template #prepend>
+                  <q-icon name="business" color="grey-6" />
+                </template>
+              </q-input>
+            </Field>
+          </div>
+
+          <!-- Ligne 3 : CIN & Téléphone (2 colonnes) -->
+          <div class="row q-col-gutter-md">
+            <div class="col-12 col-sm-6">
+              <Field name="client.cin" v-slot="{ value, handleChange }">
+                <q-input
+                  outlined
+                  label="CIN"
+                  class="full-width wizard-medium-input"
+                  :model-value="value"
+                  @update:model-value="handleChange"
+                  @blur="handleChange(sentenceCase(value))"
+                  hide-bottom-space
+                >
+                  <template #prepend>
+                    <q-icon name="badge" color="grey-6" />
+                  </template>
+                </q-input>
+              </Field>
+            </div>
+            <div class="col-12 col-sm-6">
+              <Field name="client.telephone" v-slot="{ value, handleChange }">
+                <q-input
+                  outlined
+                  label="Téléphone *"
+                  class="full-width wizard-medium-input"
+                  :model-value="value"
+                  @update:model-value="handleChange"
+                  @blur="onPhoneBlur(value)"
+                  :error="!!telephoneError"
+                  :error-message="telephoneError"
+                  hide-bottom-space
+                >
+                  <template #prepend>
+                    <q-icon name="phone" color="grey-6" />
+                  </template>
+                </q-input>
+              </Field>
+            </div>
+          </div>
+
+          <!-- Ligne 4 : Personne à contacter & E-mail (2 colonnes) -->
+          <div class="row q-col-gutter-md">
+            <div class="col-12 col-sm-6">
+              <Field name="client.contact_personne" v-slot="{ value, handleChange }">
+                <q-input
+                  outlined
+                  label="Personne à contacter"
+                  class="full-width wizard-medium-input"
+                  :model-value="value"
+                  @update:model-value="handleChange"
+                  @blur="handleChange(sentenceCase(value))"
+                  hide-bottom-space
+                >
+                  <template #prepend>
+                    <q-icon name="contact_phone" color="grey-6" />
+                  </template>
+                </q-input>
+              </Field>
+            </div>
+            <div class="col-12 col-sm-6">
+              <Field name="client.email" v-slot="{ value, handleChange, errorMessage }">
+                <q-input
+                  outlined
+                  label="E-mail"
+                  class="full-width wizard-medium-input"
+                  :model-value="value"
+                  @update:model-value="handleChange"
+                  @blur="handleChange(trimLower(value))"
+                  :error="!!errorMessage"
+                  :error-message="errorMessage"
+                  hide-bottom-space
+                >
+                  <template #prepend>
+                    <q-icon name="email" color="grey-6" />
+                  </template>
+                </q-input>
+              </Field>
+            </div>
+          </div>
+
+          <!-- Ligne 5 : Adresse (pleine largeur) -->
+          <div>
+            <Field name="client.adresse" v-slot="{ value, handleChange }">
+              <q-input
+                outlined
+                label="Adresse"
+                class="full-width wizard-medium-input"
+                :model-value="value"
+                @update:model-value="handleChange"
+                @blur="handleChange(sentenceCase(value))"
+                hide-bottom-space
+              >
+                <template #prepend>
+                  <q-icon name="place" color="grey-6" />
+                </template>
+              </q-input>
+            </Field>
+          </div>
+        </div>
+      </q-card>
   </div>
 </template>
 
@@ -379,36 +434,27 @@ function filterClients(val, update) {
   min-width: 0;
 }
 
-/* Grille unique : select, nom, paires, adresse partagent les mêmes colonnes (pas de marge q-gutter par enfant) */
-.client-fields-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
-  width: 100%;
-  box-sizing: border-box;
+.client-step-container {
+  width: 100% !important;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  gap: clamp(4px, 1vh, 8px);
 }
 
-.client-fields-grid > * {
-  min-width: 0;
+.wizard-medium-input :deep(.q-field__control) {
+  min-height: 44px;
+  height: 44px;
+  border-radius: 8px;
 }
 
-.client-fields-grid__span-2 {
-  grid-column: 1 / -1;
-  min-width: 0;
+.wizard-medium-input :deep(.q-field__marginal) {
+  height: 44px;
 }
 
-.client-fields-grid :deep(.q-field) {
-  width: 100%;
-}
-
-@media (max-width: 599px) {
-  .client-fields-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .client-fields-grid__span-2 {
-    grid-column: 1;
-  }
+.wizard-medium-input :deep(.q-field__native),
+.wizard-medium-input :deep(.q-field__input) {
+  font-size: 0.9375rem;
 }
 
 .client-opt-veh-block {
@@ -431,6 +477,13 @@ function filterClients(val, update) {
   font-weight: 600;
 }
 
+.demande-wizard-client-search :deep(.q-field__bottom) {
+  padding-top: 2px;
+  min-height: 14px;
+  line-height: 1.1;
+  font-size: 0.72rem;
+}
+
 .body--dark .demande-wizard-client-search :deep(.q-field__control) {
   background: linear-gradient(135deg, rgba(100, 181, 246, 0.14), rgba(100, 181, 246, 0.04));
 }
@@ -441,5 +494,34 @@ function filterClients(val, update) {
 
 .body--dark .demande-wizard-client-search :deep(.q-field__label) {
   color: #90caf9;
+}
+
+.step1-client-card {
+  width: 100% !important;
+  display: flex !important;
+  flex-direction: column !important;
+  flex-wrap: nowrap !important;
+}
+
+.step1-header-row {
+  width: 100% !important;
+  flex-shrink: 0;
+  min-height: 26px;
+}
+
+.header-info-badge {
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(25, 118, 210, 0.06);
+  border: 1px solid rgba(25, 118, 210, 0.14);
+  white-space: nowrap;
+}
+
+.body--dark .header-info-badge {
+  background: rgba(100, 181, 246, 0.08);
+  border-color: rgba(100, 181, 246, 0.18);
+  color: #94a3b8;
 }
 </style>

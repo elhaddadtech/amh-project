@@ -1,155 +1,211 @@
 <template>
-  <div class="demande-wizard-step column q-gutter-md">
-    <div class="row q-col-gutter-md">
+  <div class="demande-wizard-step full-height">
+    <div class="row q-col-gutter-sm full-height">
+      <!-- Colonne Gauche : Caractéristiques du véhicule -->
       <div class="col-12 col-sm-6">
-        <Field name="vehicule.marque" v-slot="{ value, handleChange, errorMessage }">
-          <q-input
-            class="full-width"
-            outlined
-            dense
-            label="Marque *"
-            :model-value="value"
-            @update:model-value="handleChange"
-            @blur="handleChange(sentenceCase(value))"
-            :error="!!errorMessage"
-            :error-message="errorMessage"
-          />
-        </Field>
-      </div>
-      <div class="col-12 col-sm-6">
-        <Field name="vehicule.proprietaire" v-slot="{ value, handleChange, errorMessage }">
-          <q-input
-            class="full-width"
-            outlined
-            dense
-            label="Propriétaire du véhicule *"
-            :model-value="value"
-            @update:model-value="handleChange"
-            @blur="handleChange(sentenceCase(value))"
-            :error="!!errorMessage"
-            :error-message="errorMessage"
-          />
-        </Field>
-      </div>
-    </div>
-    <div class="row q-col-gutter-md">
-      <div class="col-12 col-sm-6">
-        <Field name="vehicule.immatriculation" v-slot="{ value, handleChange, errorMessage }">
-          <q-input
-            class="full-width"
-            outlined
-            dense
-            label="Immatriculation *"
-            :model-value="value"
-            @update:model-value="handleChange"
-            @blur="handleChange(sentenceCase(value))"
-            :error="!!errorMessage"
-            :error-message="errorMessage"
-          />
-        </Field>
-      </div>
-      <div class="col-12 col-sm-6">
-        <Field name="vehicule.numero_chassis" v-slot="{ value, handleChange, errorMessage }">
-          <q-input
-            class="full-width"
-            outlined
-            dense
-            maxlength="50"
-            label="N° du châssis *"
-            :model-value="value"
-            @update:model-value="handleChange"
-            @blur="handleChange(String(value ?? '').trim())"
-            :error="!!errorMessage"
-            :error-message="errorMessage"
-          />
-        </Field>
-      </div>
-    </div>
-    <Field name="vehicule.date_mec" v-slot="{ value, handleChange, errorMessage }">
-      <q-input
-        class="full-width"
-        outlined
-        dense
-        maxlength="10"
-        :label="dateMecLabel"
-        :model-value="manualDateFieldDisplay(value)"
-        placeholder="31/12/2020"
-        hint="Saisie manuelle — JJ/MM/AAAA (ex. 12032023)"
-        inputmode="numeric"
-        autocomplete="off"
-        :error="!!errorMessage"
-        :error-message="errorMessage"
-        @update:model-value="(v) => handleChange(formatManualDateFrInput(v))"
-        @blur="handleChange(parseManualDateFrToIso(value))"
-      />
-    </Field>
-    <div
-      v-if="hasLinkedVehicule && (loadingCarteDocs || carteExistingDocs.length || carteLibraryLoaded)"
-      class="column q-gutter-sm"
-    >
-      <div class="text-subtitle2 text-grey-9">Carte grise — dossier client</div>
-      <q-linear-progress
-        v-if="loadingCarteDocs || hydratingCartePreviews"
-        indeterminate
-        color="primary"
-        size="4px"
-      />
-      <template v-else-if="carteExistingDocs.length">
-        <div class="row q-col-gutter-sm">
-          <div v-for="doc in carteExistingDocs" :key="doc.id" class="col-6 col-sm-4">
-            <q-card flat bordered class="overflow-hidden">
-              <q-img
-                v-if="cartePreviewById[doc.id]"
-                :src="cartePreviewById[doc.id]"
-                :ratio="4 / 3"
-                fit="cover"
-                spinner-color="primary"
-                class="bg-grey-3"
-                style="cursor: zoom-in"
-                @click="openCarteViewer(doc)"
-              />
-              <div v-else class="carte-thumb-placeholder bg-grey-3 flex flex-center">
-                <q-spinner color="primary" size="28px" />
-              </div>
-            </q-card>
-          </div>
-        </div>
-        <div class="text-caption text-grey-7">
-          Photos existantes. Vous pouvez les remplacer ci-dessous si le véhicule est déjà enregistré.
-        </div>
-      </template>
-      <div v-else class="text-caption text-grey-7">
-        Aucune photo de carte grise pour ce client. Ajoutez-en avec le téléversement ci-dessous.
-      </div>
-    </div>
+        <q-card flat bordered class="q-pa-md full-height column justify-between">
+          <div>
+            <div class="row items-center q-gutter-x-sm q-mb-md">
+              <q-icon name="directions_car" size="20px" color="primary" />
+              <div class="text-subtitle1 text-weight-bold">Caractéristiques du véhicule</div>
+            </div>
 
-    <Field v-if="needsCarteGriseUpload" name="wizard_files.carte_grise_vehicule" v-slot="{ value, handleChange, errorMessage }">
-      <div class="full-width">
-        <PhotoPairUploader
-          label-prefix="Carte grise"
-          caption="Exactement 2 photos obligatoires — deux vues ou recto/verso (max. 20 Mo chacune)."
-          :model-value="Array.isArray(value) ? value : [null, null]"
-          @update:model-value="handleChange"
-        />
-        <div v-if="errorMessage" class="text-negative text-caption q-mt-xs">{{ errorMessage }}</div>
+            <div class="step-inputs-container">
+              <!-- Ligne 1 : Immatriculation & Marque -->
+              <div class="row q-col-gutter-md">
+                <div class="col-12 col-sm-6">
+                  <Field name="vehicule.immatriculation" v-slot="{ value, handleChange, errorMessage }">
+                    <q-input
+                      class="full-width wizard-medium-input"
+                      outlined
+                      label="Immatriculation *"
+                      :model-value="value"
+                      @update:model-value="handleChange"
+                      @blur="handleChange(sentenceCase(value))"
+                      :error="!!errorMessage"
+                      :error-message="errorMessage"
+                      hide-bottom-space
+                    >
+                      <template #prepend>
+                        <q-icon name="tag" color="grey-6" />
+                      </template>
+                    </q-input>
+                  </Field>
+                </div>
+                <div class="col-12 col-sm-6">
+                  <Field name="vehicule.marque" v-slot="{ value, handleChange, errorMessage }">
+                    <q-input
+                      class="full-width wizard-medium-input"
+                      outlined
+                      label="Marque *"
+                      :model-value="value"
+                      @update:model-value="handleChange"
+                      @blur="handleChange(sentenceCase(value))"
+                      :error="!!errorMessage"
+                      :error-message="errorMessage"
+                      hide-bottom-space
+                    >
+                      <template #prepend>
+                        <q-icon name="directions_car" color="grey-6" />
+                      </template>
+                    </q-input>
+                  </Field>
+                </div>
+              </div>
+
+              <!-- Ligne 2 : Propriétaire du véhicule -->
+              <Field name="vehicule.proprietaire" v-slot="{ value, handleChange, errorMessage }">
+                <q-input
+                  class="full-width wizard-medium-input"
+                  outlined
+                  label="Propriétaire du véhicule *"
+                  :model-value="value"
+                  @update:model-value="handleChange"
+                  @blur="handleChange(sentenceCase(value))"
+                  :error="!!errorMessage"
+                  :error-message="errorMessage"
+                  hide-bottom-space
+                >
+                  <template #prepend>
+                    <q-icon name="assignment_ind" color="grey-6" />
+                  </template>
+                </q-input>
+              </Field>
+
+              <!-- Ligne 3 : N° du châssis & Date de MEC -->
+              <div class="row q-col-gutter-md">
+                <div class="col-12 col-sm-6">
+                  <Field name="vehicule.numero_chassis" v-slot="{ value, handleChange, errorMessage }">
+                    <q-input
+                      class="full-width wizard-medium-input"
+                      outlined
+                      maxlength="50"
+                      label="N° du châssis *"
+                      :model-value="value"
+                      @update:model-value="handleChange"
+                      @blur="handleChange(sentenceCase(value))"
+                      :error="!!errorMessage"
+                      :error-message="errorMessage"
+                      hide-bottom-space
+                    >
+                      <template #prepend>
+                        <q-icon name="fingerprint" color="grey-6" />
+                      </template>
+                    </q-input>
+                  </Field>
+                </div>
+
+                <div class="col-12 col-sm-6">
+                  <Field name="vehicule.date_mec" v-slot="{ value, handleChange, errorMessage }">
+                    <q-input
+                      class="full-width wizard-medium-input"
+                      outlined
+                      maxlength="10"
+                      :label="dateMecLabel"
+                      :model-value="manualDateFieldDisplay(value)"
+                      placeholder="JJ/MM/AAAA"
+                      inputmode="numeric"
+                      autocomplete="off"
+                      :error="!!errorMessage"
+                      :error-message="errorMessage"
+                      hide-bottom-space
+                      @update:model-value="(v) => handleChange(formatManualDateFrInput(v))"
+                      @blur="handleChange(parseManualDateFrToIso(value))"
+                    >
+                      <template #prepend>
+                        <q-icon name="calendar_today" color="grey-6" />
+                      </template>
+                    </q-input>
+                  </Field>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="text-caption text-grey-6 q-mt-xs">
+            Caractéristiques enregistrées dans le dossier technique.
+          </div>
+        </q-card>
       </div>
-    </Field>
-    <template v-else-if="needsCarteReplaceSlot">
-      <q-banner rounded class="bg-info text-white q-mb-sm">
-        Véhicule existant : la carte en dossier est réutilisée. Importez 2 nouvelles photos seulement pour la mettre à jour.
-      </q-banner>
-      <Field name="wizard_files.carte_grise_vehicule" v-slot="{ value, handleChange, errorMessage }">
-        <div class="full-width">
-          <PhotoPairUploader
-            label-prefix="Remplacement carte grise"
-            caption="Optionnel — 0 ou 2 photos (max. 20 Mo chacune)."
-            :model-value="Array.isArray(value) ? value : [null, null]"
-            @update:model-value="handleChange"
-          />
-          <div v-if="errorMessage" class="text-negative text-caption q-mt-xs">{{ errorMessage }}</div>
-        </div>
-      </Field>
-    </template>
+
+      <!-- Colonne Droite : Carte grise -->
+      <div class="col-12 col-sm-6">
+        <q-card flat bordered class="q-pa-md full-height column justify-between">
+          <div>
+            <div class="row items-center q-gutter-x-sm q-mb-md">
+              <q-icon name="description" size="20px" color="primary" />
+              <div class="text-subtitle1 text-weight-bold">Carte grise du véhicule</div>
+            </div>
+
+            <div
+              v-if="hasLinkedVehicule && (loadingCarteDocs || carteExistingDocs.length || carteLibraryLoaded)"
+              class="column q-gutter-xs q-mb-sm"
+            >
+              <div class="text-caption text-grey-8 text-weight-medium">Dossier client existant</div>
+              <q-linear-progress
+                v-if="loadingCarteDocs || hydratingCartePreviews"
+                indeterminate
+                color="primary"
+                size="3px"
+              />
+              <template v-else-if="carteExistingDocs.length">
+                <div class="row q-col-gutter-xs">
+                  <div v-for="doc in carteExistingDocs" :key="doc.id" class="col-6">
+                    <q-card flat bordered class="overflow-hidden">
+                      <q-img
+                        v-if="cartePreviewById[doc.id]"
+                        :src="cartePreviewById[doc.id]"
+                        :ratio="16 / 9"
+                        fit="cover"
+                        spinner-color="primary"
+                        class="bg-grey-3"
+                        style="cursor: zoom-in"
+                        @click="openCarteViewer(doc)"
+                      />
+                      <div v-else class="carte-thumb-placeholder bg-grey-3 flex flex-center" style="height: 50px">
+                        <q-spinner color="primary" size="20px" />
+                      </div>
+                    </q-card>
+                  </div>
+                </div>
+              </template>
+            </div>
+
+            <Field v-if="needsCarteGriseUpload" name="wizard_files.carte_grise_vehicule" v-slot="{ value, handleChange, errorMessage }">
+              <div class="full-width">
+                <PhotoPairUploader
+                  label-prefix="Carte grise"
+                  caption="2 photos obligatoires (recto / verso)."
+                  :model-value="Array.isArray(value) ? value : [null, null]"
+                  @update:model-value="handleChange"
+                />
+                <div v-if="errorMessage" class="text-negative text-caption q-mt-xs">{{ errorMessage }}</div>
+              </div>
+            </Field>
+            <template v-else-if="needsCarteReplaceSlot">
+              <q-banner rounded dense class="bg-blue-1 text-primary text-caption q-mb-xs">
+                Véhicule enregistré : la carte grise en dossier est réutilisée automatiquement.
+              </q-banner>
+              <Field name="wizard_files.carte_grise_vehicule" v-slot="{ value, handleChange, errorMessage }">
+                <div class="full-width">
+                  <PhotoPairUploader
+                    label-prefix="Remplacement carte grise"
+                    caption="Optionnel — 0 ou 2 photos pour mettre à jour."
+                    :model-value="Array.isArray(value) ? value : [null, null]"
+                    @update:model-value="handleChange"
+                  />
+                  <div v-if="errorMessage" class="text-negative text-caption q-mt-xs">{{ errorMessage }}</div>
+                </div>
+              </Field>
+            </template>
+          </div>
+
+          <div class="text-caption text-grey-6 q-mt-xs">
+            Documents sécurisés et rattachés au dossier véhicule.
+          </div>
+        </q-card>
+      </div>
+    </div>
     <PhotoFullscreenViewer v-model="viewerOpen" :src="viewerUrl" :title="viewerTitle" />
   </div>
 </template>
@@ -282,5 +338,26 @@ onBeforeUnmount(() => {
 <style scoped>
 .carte-thumb-placeholder {
   aspect-ratio: 4 / 3;
+}
+
+.step-inputs-container {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(10px, 1.8vh, 16px);
+}
+
+.wizard-medium-input :deep(.q-field__control) {
+  min-height: 48px;
+  height: 48px;
+  border-radius: 8px;
+}
+
+.wizard-medium-input :deep(.q-field__marginal) {
+  height: 48px;
+}
+
+.wizard-medium-input :deep(.q-field__native),
+.wizard-medium-input :deep(.q-field__input) {
+  font-size: 0.9375rem;
 }
 </style>

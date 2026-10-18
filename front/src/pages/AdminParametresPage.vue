@@ -1,12 +1,150 @@
 <template>
-  <div class="text-h5 q-mb-md">Paramètres administration</div>
-  <q-tabs v-model="tab" dense align="left" class="q-mb-md">
-    <q-tab name="q" label="Questions" />
-    <q-tab name="m" label="Matériels" />
-    <q-tab name="pneus" label="Marques pneu" />
-    <q-tab name="chrono" label="Réf. chrono" />
-    <q-tab name="reports" label="Cache rapports" />
-  </q-tabs>
+  <div class="admin-parametres-page">
+    <!-- En-tête de la page -->
+    <div class="row items-center justify-between q-mb-md flex-wrap q-gutter-y-sm">
+      <div class="row items-center q-gutter-sm">
+        <q-avatar color="primary" text-color="white" icon="tune" size="42px" class="header-avatar" />
+        <div>
+          <div class="text-h6 text-weight-bold page-title">Paramètres d'administration</div>
+          <div class="text-caption text-secondary">
+            Gestion des référentiels techniques, questions d'inspection, matériels et configuration système
+          </div>
+        </div>
+      </div>
+
+      <div class="row items-center q-gutter-sm">
+        <q-btn
+          flat
+          round
+          dense
+          color="primary"
+          icon="refresh"
+          class="action-refresh-btn"
+          @click="refreshAdminData"
+        >
+          <q-tooltip>Actualiser tous les référentiels</q-tooltip>
+        </q-btn>
+      </div>
+    </div>
+
+    <!-- KPI Summary Cards -->
+    <div class="row q-col-gutter-sm q-mb-md">
+      <div class="col-6 col-md-3">
+        <q-card flat bordered class="kpi-card" clickable @click="tab = 'q'">
+          <q-card-section class="q-py-sm q-px-md row items-center justify-between">
+            <div>
+              <div class="kpi-label">Questions</div>
+              <div class="kpi-value text-primary">{{ questions.length }}</div>
+            </div>
+            <q-avatar color="primary" text-color="white" icon="quiz" size="36px" class="kpi-icon" />
+          </q-card-section>
+        </q-card>
+      </div>
+
+      <div class="col-6 col-md-3">
+        <q-card flat bordered class="kpi-card" clickable @click="tab = 'm'">
+          <q-card-section class="q-py-sm q-px-md row items-center justify-between">
+            <div>
+              <div class="kpi-label">Matériels</div>
+              <div class="kpi-value text-secondary">{{ materiels.length }}</div>
+            </div>
+            <q-avatar color="secondary" text-color="white" icon="build" size="36px" class="kpi-icon" />
+          </q-card-section>
+        </q-card>
+      </div>
+
+      <div class="col-6 col-md-3">
+        <q-card flat bordered class="kpi-card" clickable @click="tab = 'pneus'">
+          <q-card-section class="q-py-sm q-px-md row items-center justify-between">
+            <div>
+              <div class="kpi-label">Marques Pneu</div>
+              <div class="kpi-value text-teal-8">{{ marquesPneu.length }}</div>
+            </div>
+            <q-avatar color="teal" text-color="white" icon="tire_repair" size="36px" class="kpi-icon" />
+          </q-card-section>
+        </q-card>
+      </div>
+
+      <div class="col-6 col-md-3">
+        <q-card flat bordered class="kpi-card" clickable @click="tab = 'chrono'">
+          <q-card-section class="q-py-sm q-px-md row items-center justify-between">
+            <div>
+              <div class="kpi-label">Réf. Chrono</div>
+              <div class="kpi-value text-amber-9">{{ chronoManage.marques?.length || 0 }}</div>
+            </div>
+            <q-avatar color="warning" text-color="white" icon="speed" size="36px" class="kpi-icon" />
+          </q-card-section>
+        </q-card>
+      </div>
+    </div>
+
+    <!-- Segmented Navigation Tabs -->
+    <div class="segmented-tabs-wrapper q-mb-md">
+      <q-tabs
+        v-model="tab"
+        dense
+        no-caps
+        inline-label
+        class="segmented-tabs"
+        active-color="white"
+        active-bg-color="primary"
+        indicator-color="transparent"
+      >
+        <q-tab name="q" class="segmented-tab">
+          <template #default>
+            <div class="row items-center no-wrap q-gutter-xs">
+              <q-icon name="quiz" size="18px" />
+              <span class="text-weight-medium">Questions</span>
+              <q-badge color="grey-3" text-color="grey-9" rounded class="q-ml-xs tab-count-badge">
+                {{ questions.length }}
+              </q-badge>
+            </div>
+          </template>
+        </q-tab>
+
+        <q-tab name="m" class="segmented-tab">
+          <template #default>
+            <div class="row items-center no-wrap q-gutter-xs">
+              <q-icon name="build" size="18px" />
+              <span class="text-weight-medium">Matériels</span>
+              <q-badge color="grey-3" text-color="grey-9" rounded class="q-ml-xs tab-count-badge">
+                {{ materiels.length }}
+              </q-badge>
+            </div>
+          </template>
+        </q-tab>
+
+        <q-tab name="pneus" class="segmented-tab">
+          <template #default>
+            <div class="row items-center no-wrap q-gutter-xs">
+              <q-icon name="tire_repair" size="18px" />
+              <span class="text-weight-medium">Marques pneu</span>
+              <q-badge color="grey-3" text-color="grey-9" rounded class="q-ml-xs tab-count-badge">
+                {{ marquesPneu.length }}
+              </q-badge>
+            </div>
+          </template>
+        </q-tab>
+
+        <q-tab name="chrono" class="segmented-tab">
+          <template #default>
+            <div class="row items-center no-wrap q-gutter-xs">
+              <q-icon name="speed" size="18px" />
+              <span class="text-weight-medium">Réf. chrono</span>
+            </div>
+          </template>
+        </q-tab>
+
+        <q-tab name="reports" class="segmented-tab">
+          <template #default>
+            <div class="row items-center no-wrap q-gutter-xs">
+              <q-icon name="cached" size="18px" />
+              <span class="text-weight-medium">Cache rapports</span>
+            </div>
+          </template>
+        </q-tab>
+      </q-tabs>
+    </div>
 
   <q-tab-panels v-model="tab" animated>
     <q-tab-panel name="q" class="q-pa-none">
@@ -697,6 +835,7 @@
     <q-input v-model.number="vmaxForm.ordre" type="number" outlined dense label="Ordre" class="q-mb-sm" />
     <q-toggle v-model="vmaxForm.actif" label="Actif" />
   </ModalForm>
+  </div>
 </template>
 
 <script setup>
@@ -1684,5 +1823,84 @@ useDataRefreshListener(refreshAdminData)
   align-items: center;
   flex-wrap: wrap;
   justify-content: flex-end;
+}
+
+/* Styles UI / UX Modernes */
+.admin-parametres-page {
+  width: 100%;
+  color: var(--text-primary);
+}
+
+.header-avatar {
+  box-shadow: 0 4px 12px rgba(249, 115, 22, 0.25);
+}
+
+.page-title {
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+
+.action-refresh-btn {
+  transition: transform 0.2s ease;
+  &:hover {
+    transform: rotate(45deg);
+  }
+}
+
+/* Segmented Tabs */
+.segmented-tabs-wrapper {
+  background: var(--bg-hover, #f1f5f9);
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid var(--border, #e2e8f0);
+}
+
+.segmented-tabs {
+  border-radius: 8px;
+}
+
+.segmented-tab {
+  border-radius: 8px;
+  min-height: 38px;
+  padding: 0 16px;
+  transition: all 0.2s ease;
+}
+
+.tab-count-badge {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 7px;
+}
+
+/* KPI Cards */
+.kpi-card {
+  background: var(--bg-secondary);
+  border-color: var(--border);
+  border-radius: 10px;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  cursor: pointer;
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
+  }
+}
+
+.kpi-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.kpi-value {
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.kpi-icon {
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.08);
 }
 </style>

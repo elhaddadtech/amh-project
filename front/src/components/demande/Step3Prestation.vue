@@ -1,79 +1,160 @@
 <template>
-  <div class="demande-wizard-step column q-gutter-md">
-    <div class="text-caption text-weight-medium" style="color: var(--text-secondary)">Prestation demandée *</div>
-    <Field name="prestation_choice" v-slot="{ value, handleChange, errorMessage }">
-      <q-option-group
-        class="prestation-choice-inline"
-        :model-value="value"
-        @update:model-value="(v) => { handleChange(v); onPrestationChoice(v) }"
-        :options="prestationOptions"
-        type="radio"
-        color="primary"
-        inline
-      />
-      <div v-if="errorMessage" class="text-negative text-caption q-mt-xs">{{ errorMessage }}</div>
-    </Field>
-    <Field name="exigences_client" v-slot="{ value, handleChange }">
-      <q-input
-        class="full-width"
-        outlined
-        dense
-        type="textarea"
-        autogrow
-        label="Exigences spécifiques du client"
-        :model-value="value"
-        @update:model-value="handleChange"
-        @blur="handleChange(sentenceCase(value))"
-      />
-    </Field>
-    <Field name="affectation_role" v-slot="{ value, handleChange }">
-      <q-select
-        class="full-width"
-        outlined
-        dense
-        disable
-        label="Rôle pour l’affectation *"
-        :options="roleOptions"
-        emit-value
-        map-options
-        option-value="value"
-        option-label="label"
-        :model-value="value"
-        @update:model-value="handleChange"
-        :hint="affectationHint"
-        :placeholder="hasPrestationChoice ? undefined : '—'"
-      />
-    </Field>
-    <Field name="affectation_user_id" v-slot="{ value, handleChange, errorMessage }">
-      <q-select
-        class="full-width"
-        outlined
-        dense
-        :label="autoRoutingEnabled ? 'Technicien' : 'Technicien *'"
-        :options="userOptions"
-        option-value="id"
-        option-label="nom"
-        emit-value
-        map-options
-        clearable
-        :disable="!hasPrestationChoice || autoRoutingEnabled"
-        :loading="usersLoading"
-        :model-value="value"
-        @update:model-value="handleChange"
-        :error="!!errorMessage && !autoRoutingEnabled"
-        :error-message="autoRoutingEnabled ? undefined : errorMessage"
-        :hint="autoRoutingEnabled ? 'Routage automatique : la demande sera affectée automatiquement au technicien selon le type de prestation.' : undefined"
-      />
-    </Field>
-    <div
-      v-if="autoRoutingEnabled"
-      class="text-caption text-grey-7 hidden"
-      style="line-height: 1.4"
-    >
-      Routage automatique activé : la sélection du technicien est désactivée. La demande
-      sera attribuée automatiquement au technicien connecté du rôle requis selon le type
-      de prestation choisie.
+  <div class="demande-wizard-step column justify-between full-height">
+    <div>
+      <div class="text-subtitle1 text-weight-bold text-white q-mb-xs">Type de prestation *</div>
+      <Field name="prestation_choice" v-slot="{ value, handleChange, errorMessage }">
+        <div class="row q-col-gutter-sm prestation-cards-grid">
+          <div
+            v-for="opt in prestationOptions"
+            :key="opt.value"
+            class="col-12 col-sm-6"
+          >
+            <div
+              class="prestation-card"
+              :class="{ 'prestation-card--active': value === opt.value }"
+              @click="() => { handleChange(opt.value); onPrestationChoice(opt.value); }"
+            >
+              <div class="row items-center no-wrap q-gutter-x-sm">
+                <q-avatar
+                  size="32px"
+                  :color="value === opt.value ? 'primary' : 'grey-8'"
+                  text-color="white"
+                  :icon="opt.value === 'installation_vai' ? 'build' : 'verified'"
+                  font-size="18px"
+                />
+                <div class="col">
+                  <div
+                    class="prestation-card__title text-weight-bold"
+                    :class="value === opt.value ? 'text-primary' : 'text-white'"
+                  >
+                    {{ opt.label }}
+                  </div>
+                  <q-badge
+                    outline
+                    dense
+                    :color="opt.value === 'installation_vai' ? 'cyan-4' : 'teal-4'"
+                    class="text-weight-medium"
+                  >
+                    {{ opt.value === 'installation_vai' ? 'Rôle : Installateur' : 'Rôle : Vérificateur' }}
+                  </q-badge>
+                </div>
+                <q-icon
+                  v-if="value === opt.value"
+                  name="check_circle"
+                  color="primary"
+                  size="22px"
+                  class="prestation-card__check"
+                />
+                <div v-else class="prestation-card__uncheck" />
+              </div>
+              <div class="text-caption prestation-card__desc q-mt-xs">
+                {{ opt.value === 'installation_vai'
+                  ? 'Pose complète du tachygraphe et vérification initiale après installation.'
+                  : 'Contrôle périodique réglementaire de conformité, étalonnage et scellement.' }}
+              </div>
+            </div>
+          </div>
+        </div>
+        <div v-if="errorMessage" class="text-negative text-caption q-mt-xs">{{ errorMessage }}</div>
+      </Field>
     </div>
+
+    <!-- Affectation & Exigences -->
+    <q-card flat bordered class="q-pa-sm prestation-subcard col column justify-between q-mt-xs">
+      <div>
+        <div class="row items-center q-gutter-x-sm q-mb-xs">
+          <q-icon name="engineering" size="18px" color="primary" />
+          <div class="text-subtitle2 text-weight-bold">Affectation technique & exigences</div>
+        </div>
+
+        <div class="row q-col-gutter-sm q-mb-xs">
+          <div class="col-12 col-sm-6">
+            <Field name="affectation_role" v-slot="{ value, handleChange }">
+              <q-select
+                class="full-width"
+                outlined
+                dense
+                disable
+                label="Rôle technique requis *"
+                :options="roleOptions"
+                emit-value
+                map-options
+                option-value="value"
+                option-label="label"
+                :model-value="value"
+                @update:model-value="handleChange"
+                :hint="affectationHint"
+                :placeholder="hasPrestationChoice ? undefined : 'Sélectionnez une prestation'"
+              >
+                <template #prepend>
+                  <q-icon name="badge" color="grey-6" />
+                </template>
+              </q-select>
+            </Field>
+          </div>
+
+          <div class="col-12 col-sm-6">
+            <Field name="affectation_user_id" v-slot="{ value, handleChange, errorMessage }">
+              <q-select
+                class="full-width"
+                outlined
+                dense
+                :label="autoRoutingEnabled ? 'Technicien' : 'Technicien assigné *'"
+                :options="userOptions"
+                option-value="id"
+                option-label="nom"
+                emit-value
+                map-options
+                clearable
+                :disable="!hasPrestationChoice || autoRoutingEnabled"
+                :loading="usersLoading"
+                :model-value="value"
+                @update:model-value="(val) => {
+                  const num = val != null ? (typeof val === 'object' ? Number(val.id) : Number(val)) : null
+                  handleChange(num)
+                  setFieldValue('affectation_user_id', num)
+                }"
+                :error="!!errorMessage && !autoRoutingEnabled"
+                :error-message="autoRoutingEnabled ? undefined : errorMessage"
+                :hint="autoRoutingEnabled ? 'Attribué automatiquement au technicien connecté' : undefined"
+              >
+                <template #prepend>
+                  <q-icon name="person" color="grey-6" />
+                </template>
+              </q-select>
+            </Field>
+          </div>
+        </div>
+
+        <div v-if="autoRoutingEnabled" class="q-mb-xs">
+          <q-banner rounded dense class="bg-blue-1 text-primary text-caption">
+            <template #avatar>
+              <q-icon name="auto_mode" color="primary" size="18px" />
+            </template>
+            Routage automatique actif : attribution automatique au technicien disponible.
+          </q-banner>
+        </div>
+      </div>
+
+      <Field name="exigences_client" v-slot="{ value, handleChange }">
+        <q-input
+          class="full-width"
+          outlined
+          dense
+          type="textarea"
+          :rows="2"
+          label="Exigences spécifiques du client (facultatif)"
+          placeholder="Remarques particulières, demandes du client…"
+          :model-value="value"
+          @update:model-value="handleChange"
+          @blur="handleChange(sentenceCase(value))"
+        >
+          <template #prepend>
+            <q-icon name="notes" color="grey-6" />
+          </template>
+        </q-input>
+      </Field>
+    </q-card>
   </div>
 </template>
 
@@ -82,6 +163,7 @@ import { ref, watch, computed, onMounted } from 'vue'
 import { Field, useFormContext } from 'vee-validate'
 import http from '../../api/http'
 import { sentenceCase } from '../../utils/demandeTextNormalize'
+import { DEFAULT_DEMANDE_TYPES } from '../../utils/demandeTypesCache'
 import {
   getPrestationChoice,
   prestationCodesFromChoice,
@@ -98,6 +180,7 @@ const { values, setFieldValue } = useFormContext()
 
 const userOptions = ref([])
 const usersLoading = ref(false)
+let currentLoadedRole = null
 
 const autoRoutingEnabled = computed(() => props.autoRouting === true)
 
@@ -153,11 +236,15 @@ function onPrestationChoice(choice) {
 
 function typeIdForCode(code) {
   const row = props.demandeTypes.find((t) => t.code === code)
-  return row?.id ?? null
+  if (row?.id != null) return Number(row.id)
+  const defaultRow = DEFAULT_DEMANDE_TYPES.find((t) => t.code === code)
+  if (defaultRow?.id != null) return Number(defaultRow.id)
+  return code === 'installation' ? 1 : (code === 'vp' ? 3 : null)
 }
 
 function syncFromPrestationChoice(choice) {
   if (!choice || !PRESTATION_CHOICE_VALUES.includes(choice)) {
+    setFieldValue('prestation_choice', null)
     setFieldValue('prestation_codes', [])
     setFieldValue('prestation_code', null)
     setFieldValue('type_demande_id', null)
@@ -166,17 +253,19 @@ function syncFromPrestationChoice(choice) {
     setFieldValue('conditions_contractuelles.procedure_appliquee', '')
     return
   }
+  setFieldValue('prestation_choice', choice)
   const codes = prestationCodesFromChoice(choice)
   setFieldValue('prestation_codes', codes)
   const primary = choice === 'installation_vai' ? 'installation' : choice
   setFieldValue('prestation_code', primary)
   setFieldValue('type_demande_id', typeIdForCode(primary))
-  if (choice === 'installation_vai') {
-    setFieldValue('affectation_role', 'installateur')
-  } else {
-    setFieldValue('affectation_role', 'verificateur')
+
+  const newRole = choice === 'installation_vai' ? 'installateur' : 'verificateur'
+  if (values.affectation_role !== newRole) {
+    setFieldValue('affectation_role', newRole)
+    setFieldValue('affectation_user_id', null)
   }
-  setFieldValue('affectation_user_id', null)
+
   let proc = 'VP'
   if (choice === 'installation_vai') proc = 'Inst+VAI'
   else if (choice === 'vai') proc = 'VAI'
@@ -195,11 +284,14 @@ watch(
   async (role) => {
     if (!role || autoRoutingEnabled.value) {
       userOptions.value = []
+      currentLoadedRole = null
+      return
+    }
+    if (role === currentLoadedRole && userOptions.value.length > 0) {
       return
     }
     usersLoading.value = true
-    userOptions.value = []
-    setFieldValue('affectation_user_id', null)
+    currentLoadedRole = role
     try {
       const { data } = await http.get('/utilisateurs', { params: { role, per_page: 100, active: 1 } })
       userOptions.value = data.data || []
@@ -223,11 +315,58 @@ watch(
 </script>
 
 <style scoped>
-.prestation-choice-inline :deep(.q-option-group) {
+.prestation-card {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 14px;
+  background: var(--bg-secondary);
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.2, 0, 0, 1);
+  position: relative;
   display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1.25rem;
+  flex-direction: column;
+  height: 100%;
+}
+
+.prestation-card .prestation-card__title {
+  color: #ffffff;
+  font-size: 0.95rem;
+  line-height: 1.25;
+}
+
+.prestation-card--active .prestation-card__title {
+  color: var(--primary, #ff9800) !important;
+}
+
+.prestation-card .prestation-card__desc {
+  color: #cbd5e1 !important;
+  font-size: 0.775rem;
+  line-height: 1.35;
+}
+
+.prestation-card:hover {
+  border-color: rgba(255, 152, 0, 0.45);
+  background: var(--bg-hover);
+  transform: translateY(-1px);
+}
+
+.prestation-card--active {
+  border: 2px solid var(--primary, #ff9800) !important;
+  background: rgba(255, 152, 0, 0.08) !important;
+  box-shadow: 0 4px 12px rgba(255, 152, 0, 0.15);
+}
+
+.prestation-card__uncheck {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  flex-shrink: 0;
+}
+
+.prestation-subcard {
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-secondary);
 }
 </style>

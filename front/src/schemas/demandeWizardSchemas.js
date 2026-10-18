@@ -178,7 +178,10 @@ const numReq = (msg) =>
   yup
     .number()
     .nullable()
-    .transform((v, o) => (o === '' || o === null || o === undefined || Number.isNaN(Number(v)) ? null : Number(v)))
+    .transform((v, o) => {
+      if (o && typeof o === 'object' && o.id !== undefined) o = o.id
+      return o === '' || o === null || o === undefined || Number.isNaN(Number(o)) ? null : Number(o)
+    })
     .required(msg)
 
 export const PRESTATION_CHOICE_VALUES = ['installation_vai', 'vai', 'vp']
@@ -245,10 +248,28 @@ const numOptional = (msg) =>
 export function step3Schema({ autoRouting = false } = {}) {
   return yup
     .object({
-      type_demande_id: numReq('Choisissez un type de prestation'),
+      type_demande_id: yup
+        .number()
+        .nullable()
+        .transform((v, o) => {
+          if (o && typeof o === 'object' && o.id !== undefined) o = o.id
+          return o === '' || o === null || o === undefined || Number.isNaN(Number(o)) ? null : Number(o)
+        })
+        .test('type-demande-present', 'Choisissez un type de prestation', function (val) {
+          if (val != null && !Number.isNaN(Number(val))) return true
+          const choice = getPrestationChoice(this.parent)
+          return !!choice
+        }),
       affectation_user_id: autoRouting
         ? numOptional("L'affectation à un technicien est obligatoire")
-        : numReq("L'affectation à un technicien est obligatoire"),
+        : yup
+            .number()
+            .nullable()
+            .transform((v, o) => {
+              if (o && typeof o === 'object' && o.id !== undefined) o = o.id
+              return o === '' || o === null || o === undefined || Number.isNaN(Number(o)) ? null : Number(o)
+            })
+            .required("L'affectation à un technicien est obligatoire"),
       prestation_choice: yup
         .string()
         .nullable()
@@ -420,7 +441,7 @@ export const step7ValidationSchema = yup.object({
   validation_accord: yup
     .boolean()
     .nullable()
-    .required('Choisissez Accord ou Refus pour la réalisation'),
+    .optional(),
   refus_commentaire: yup
     .string()
     .transform((v) => (v == null ? '' : String(v).trim()))
@@ -466,6 +487,10 @@ export function cloneForYup(values) {
       carte_grise_vehicule: cloneWizardPhotoPair(wf.carte_grise_vehicule),
       carnet_metrologique: cloneWizardPhotoPair(wf.carnet_metrologique),
     }
+  }
+  // Déduction automatique de type_demande_id si manquant mais prestation sélectionnée
+  if (!base.type_demande_id && base.prestation_choice) {
+    base.type_demande_id = base.prestation_choice === 'installation_vai' ? 1 : 3
   }
   return base
 }

@@ -979,6 +979,7 @@ import CertificatInstallationDemandeModal from './CertificatInstallationDemandeM
 import CertificatVerificationPeriodiqueDemandeModal from './CertificatVerificationPeriodiqueDemandeModal.vue'
 import PlaquetteControleVpDemandeModal from './PlaquetteControleVpDemandeModal.vue'
 import PlaquetteInstallationDemandeModal from './PlaquetteInstallationDemandeModal.vue'
+import BadgeStatut from '../ui/BadgeStatut.vue'
 import InstallateurForm from '../intervention/InstallateurForm.vue'
 import VaiVerifierForm from '../intervention/VaiVerifierForm.vue'
 import {

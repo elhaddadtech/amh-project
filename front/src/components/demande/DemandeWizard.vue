@@ -1,18 +1,51 @@
 <template>
   <div class="demande-wizard">
-    <q-linear-progress
-      :value="progress"
-      color="primary"
-      size="8px"
-      rounded
-      class="q-mb-sm demande-wizard-progress"
-    />
-    <div class="demande-wizard-step-label q-mb-md">
-      Étape {{ stepIndex + 1 }} sur {{ stepsOrder.length }}
-      <template v-if="currentTitle">
-        <span class="demande-wizard-step-sep">·</span>
-        {{ currentTitle }}
-      </template>
+    <!-- Stepper horizontal moderne avec pastilles d'étapes -->
+    <div class="demande-wizard-stepper q-mb-xs">
+      <div class="demande-wizard-stepper-track">
+        <div
+          v-for="stepNum in stepsOrder"
+          :key="stepNum"
+          class="demande-wizard-step-node"
+          :class="{
+            'demande-wizard-step-node--active': currentStep === stepNum,
+            'demande-wizard-step-node--done': isStepDone(stepNum),
+            'demande-wizard-step-node--clickable': isStepDone(stepNum),
+          }"
+          @click="onStepHeaderClick(stepNum)"
+        >
+          <div class="demande-wizard-step-bubble">
+            <q-icon v-if="isStepDone(stepNum)" name="check" size="12px" />
+            <span v-else>{{ stepsOrder.indexOf(stepNum) + 1 }}</span>
+          </div>
+          <span class="demande-wizard-step-text">
+            {{ stepShortLabels[stepNum] }}
+          </span>
+        </div>
+      </div>
+      <q-linear-progress
+        :value="progress"
+        color="primary"
+        track-color="grey-3"
+        size="3px"
+        rounded
+        class="q-mt-xs demande-wizard-progress"
+      />
+    </div>
+
+    <!-- En-tête de l'étape courante avec badge et icône -->
+    <div class="row items-center justify-between q-mb-sm demande-wizard-step-header">
+      <div class="row items-center q-gutter-x-sm">
+        <q-avatar size="26px" color="primary" text-color="white" :icon="stepIcons[currentStep]" font-size="16px" />
+        <div>
+          <div class="text-subtitle2 text-weight-bold text-primary" style="line-height: 1.2">
+            {{ currentTitle }}
+          </div>
+          <div class="text-caption text-grey-6" style="font-size: 0.72rem; line-height: 1">
+            Étape {{ stepIndex + 1 }} sur {{ stepsOrder.length }}
+          </div>
+        </div>
+      </div>
     </div>
 
     <div class="demande-wizard-steps q-mt-none">
@@ -25,21 +58,42 @@
       <Step7ValidationFinale v-show="currentStep === 7" />
     </div>
 
-    <q-separator class="q-mt-md q-mb-md" />
+    <q-separator class="q-mt-sm q-mb-xs" />
 
-    <div class="row justify-between q-gutter-sm items-center">
-      <q-btn v-if="stepIndex > 0" flat color="primary" label="Précédent" @click="prev">
+    <div class="row justify-between q-gutter-sm items-center demande-wizard-footer">
+      <q-btn
+        v-if="stepIndex > 0"
+        flat
+        color="primary"
+        icon="arrow_back"
+        label="Précédent"
+        no-caps
+        @click="prev"
+      >
         <q-tooltip>Revenir à l’étape précédente</q-tooltip>
       </q-btn>
       <q-space v-else />
-      <div class="row q-gutter-sm">
-        <q-btn flat color="secondary" label="Effacer le brouillon" @click="clearDraft">
+      <div class="row q-gutter-sm items-center">
+        <q-btn
+          flat
+          dense
+          color="grey-7"
+          icon="delete_outline"
+          label="Effacer le brouillon"
+          no-caps
+          class="q-px-sm"
+          @click="confirmClearDraft"
+        >
           <q-tooltip>Réinitialiser le formulaire et le brouillon enregistré</q-tooltip>
         </q-btn>
         <q-btn
           v-if="!isLastStep"
+          unelevated
           color="primary"
+          icon-right="arrow_forward"
           label="Suivant"
+          no-caps
+          class="q-px-md text-weight-medium"
           :disable="!currentStepIsValid"
           @click="next"
         >
@@ -47,8 +101,12 @@
         </q-btn>
         <q-btn
           v-else
+          unelevated
           color="positive"
+          icon="check_circle"
           label="Créer la demande"
+          no-caps
+          class="q-px-lg text-weight-bold"
           :loading="submitting"
           :disable="submitting || !currentStepIsValid"
           @click="submitFinal"
@@ -64,7 +122,7 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount, provide, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { useForm } from 'vee-validate'
-import { debounce } from 'quasar'
+import { debounce, useQuasar } from 'quasar'
 import http from '../../api/http'
 import { useNotificationStore } from '../../stores/notification'
 import { useClientStore } from '../../stores/client'
@@ -85,6 +143,7 @@ import {
 import { useAuthStore } from '../../stores/auth'
 import { normalizeWizardValuesForDb } from '../../utils/demandeTextNormalize'
 import { useChronoReferencesStore } from '../../stores/chronoReferences'
+import { saveWizardFiles, loadWizardFiles, clearWizardFiles } from '../../utils/wizardFilesStorage'
 import Step1Client from './Step1Client.vue'
 import Step2Vehicule from './Step2Vehicule.vue'
 import Step3Prestation from './Step3Prestation.vue'
@@ -256,6 +315,10 @@ function saveDraftNow() {
   } catch {
     /* ignore */
   }
+  /* Sauvegarde des photos (Carte grise, Carnet) dans IndexedDB pour ne pas les perdre à la fermeture */
+  if (values.wizard_files) {
+    saveWizardFiles(props.storageKey, values.wizard_files).catch(() => {})
+  }
 }
 watch(
   values,
@@ -287,16 +350,44 @@ onMounted(() => {
       validateCurrentStepOnly()
     })
   loadAutoRoutingSetting()
+
+  /* Restauration asynchrone des photos sauvegardées depuis IndexedDB */
+  loadWizardFiles(props.storageKey).then((savedFiles) => {
+    if (savedFiles && !demandeCreee) {
+      const carteGrise = savedFiles.carte_grise_vehicule || []
+      const carnet = savedFiles.carnet_metrologique || []
+      const hasCarteGrise = carteGrise.some((f) => f instanceof File)
+      const hasCarnet = carnet.some((f) => f instanceof File)
+
+      if (hasCarteGrise) {
+        setFieldValue('wizard_files.carte_grise_vehicule', carteGrise)
+      }
+      if (hasCarnet) {
+        setFieldValue('wizard_files.carnet_metrologique', carnet)
+      }
+      if (hasCarteGrise || hasCarnet) {
+        nextTick(() => {
+          validateCurrentStepOnly()
+        })
+      }
+    }
+  }).catch(() => {})
 })
 
 /* Sauvegarder le dernier changement avant de détruire l’instance (fermeture du modal) :
-   sinon la frappe effectuée juste avant la fermeture serait perdue. */
+   les champs texte vont dans localStorage et les photos dans IndexedDB. */
 onBeforeUnmount(() => {
   clearTimeout(saveTimer)
-  if (!demandeCreee) saveDraftNow()
+  if (!demandeCreee) {
+    saveDraftNow()
+    if (values.wizard_files) {
+      saveWizardFiles(props.storageKey, values.wizard_files).catch(() => {})
+    }
+  }
 })
 
 function resetWizard() {
+  clearWizardFiles(props.storageKey).catch(() => {})
   localStorage.removeItem(props.storageKey)
   resetForm({ values: defaultWizardValues() })
   stepIndex.value = 0
@@ -312,6 +403,8 @@ const isLastStep = computed(() => stepIndex.value === stepsOrder.value.length - 
 
 const progress = computed(() => (stepIndex.value + 1) / stepsOrder.value.length)
 
+const $q = useQuasar()
+
 const titles = {
   1: 'Information client',
   2: 'Information véhicule',
@@ -323,6 +416,54 @@ const titles = {
 }
 
 const currentTitle = computed(() => titles[currentStep.value] || '')
+
+const stepShortLabels = {
+  1: 'Client',
+  2: 'Véhicule',
+  3: 'Chrono',
+  4: 'Prestation',
+  5: 'Faisabilité',
+  6: 'Conditions',
+  7: 'Validation',
+}
+
+const stepIcons = {
+  1: 'person',
+  2: 'directions_car',
+  3: 'speed',
+  4: 'assignment',
+  5: 'fact_check',
+  6: 'gavel',
+  7: 'verified',
+}
+
+function isStepDone(stepNum) {
+  const targetIdx = stepsOrder.value.indexOf(stepNum)
+  return targetIdx !== -1 && targetIdx < stepIndex.value
+}
+
+function onStepHeaderClick(stepNum) {
+  if (isStepDone(stepNum)) {
+    goToWizardStep(stepNum)
+  }
+}
+
+function confirmClearDraft() {
+  $q.dialog({
+    title: 'Effacer le brouillon ?',
+    message: 'Toutes les informations saisies seront réinitialisées. Cette action est irréversible.',
+    cancel: { label: 'Annuler', flat: true, noCaps: true },
+    ok: { label: 'Effacer', color: 'negative', unelevated: true, noCaps: true },
+    persistent: true,
+  }).onOk(() => {
+    const existingId = Number(values.signature_demande_id || 0)
+    if (existingId > 0) {
+      http.delete(`/demandes/${existingId}`).catch(() => {})
+    }
+    resetWizard()
+    notify.info('Brouillon réinitialisé.')
+  })
+}
 
 watch(stepsOrder, (order) => {
   if (stepIndex.value >= order.length) stepIndex.value = Math.max(0, order.length - 1)
@@ -637,13 +778,14 @@ function extractWizardFiles(raw) {
   return { carteGriseFiles, carnetMetrologiqueFiles }
 }
 
-function buildCreationBody(v, todayStr, wizard_metadata) {
+function buildCreationBody(v, todayStr, wizard_metadata, forSignatureOnly = false) {
   const body = {
     type_demande_id: v.type_demande_id,
     assigned_to: v.affectation_user_id,
     date_demande: todayStr,
     numero_ordre_service: (v.ordre_service || '').trim() || null,
     wizard_metadata,
+    for_signature_only: forSignatureOnly,
   }
   if (v.client_id) body.client_id = v.client_id
   else body.client = buildClientPayloadForApi(v)
@@ -686,10 +828,11 @@ async function createDemandeFromWizard(v, raw, { forSignatureOnly = false } = {}
   v.date_demande = todayStr
   const wizard_metadata = buildWizardPayload(v)
   if (forSignatureOnly) {
+    wizard_metadata.for_signature_only = true
     wizard_metadata.client_signature_status = 'a_signer'
     wizard_metadata.client_signature_data = null
   }
-  const body = buildCreationBody(v, todayStr, wizard_metadata)
+  const body = buildCreationBody(v, todayStr, wizard_metadata, forSignatureOnly)
   const { data } = await http.post('/demandes/creation-transactionnelle', body)
   const created = data.data ?? data
   const { carteGriseFiles, carnetMetrologiqueFiles } = extractWizardFiles(raw)
@@ -710,10 +853,6 @@ async function sendToSignatureFromStep6() {
     notify.error(formatNotifyError(firstYupMessage(e)))
     return null
   }
-  if (raw.validation_accord !== true && raw.validation_accord !== false) {
-    notify.error('Choisissez la décision du client (Accord/Refus) avant l’envoi au compte signature.')
-    return null
-  }
   if (raw.validation_accord === false && !String(raw.refus_commentaire || '').trim()) {
     notify.error('Le motif de refus est obligatoire.')
     return null
@@ -728,9 +867,7 @@ async function sendToSignatureFromStep6() {
     if (created.numero_ordre_service) {
       setFieldValue('ordre_service', String(created.numero_ordre_service))
     }
-    notify.success(`Demande #${created.numero_demande || created.id} envoyée au compte signature.`)
-    demandeCreee = true
-    localStorage.removeItem(props.storageKey)
+    notify.success(`Demande transmise à la tablette pour signature client.`)
     return created.id
   } catch (e) {
     notify.error(formatNotifyError(e?.response?.data?.message || 'Envoi au compte signature impossible.'))
@@ -759,7 +896,12 @@ async function submitFinal() {
     let created = null
     if (existingId > 0) {
       const wizard_metadata = buildWizardPayload(v)
-      await http.patch(`/demandes/${existingId}`, { wizard_metadata })
+      delete wizard_metadata.for_signature_only
+      await http.patch(`/demandes/${existingId}`, {
+        wizard_metadata,
+        assigned_to: v.affectation_user_id || undefined,
+        finaliser_creation: true,
+      })
       try {
         await submitClientSignatureAsDedicatedAccount(existingId, v)
       } catch {
@@ -779,6 +921,7 @@ async function submitFinal() {
     clientStore.ensureWizardPoolLoaded(true).catch(() => {})
     demandeCreee = true
     localStorage.removeItem(props.storageKey)
+    clearWizardFiles(props.storageKey).catch(() => {})
     const os = created.numero_ordre_service
     if (created.statut === 'rejetee') {
       notify.warning(
@@ -811,16 +954,90 @@ async function submitFinal() {
 </script>
 
 <style scoped>
-.demande-wizard-step-label {
-  color: var(--text-secondary);
-  font-size: 0.9375rem;
-  font-weight: 500;
-  line-height: 1.4;
+.demande-wizard-stepper {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 8px 12px 10px;
 }
 
-.demande-wizard-step-sep {
-  margin: 0 0.35rem;
-  opacity: 0.55;
+.demande-wizard-stepper-track {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.demande-wizard-stepper-track::-webkit-scrollbar {
+  display: none;
+}
+
+.demande-wizard-step-node {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 20px;
+  transition: all 0.2s ease;
+  user-select: none;
+  opacity: 0.6;
+}
+
+.demande-wizard-step-node--clickable {
+  cursor: pointer;
+  opacity: 0.85;
+}
+.demande-wizard-step-node--clickable:hover {
+  opacity: 1;
+  background: var(--bg-hover);
+}
+
+.demande-wizard-step-node--active {
+  opacity: 1;
+  background: rgba(37, 99, 235, 0.1);
+  color: var(--primary, #1976d2);
+  font-weight: 600;
+}
+
+.demande-wizard-step-node--done {
+  color: #10b981;
+}
+
+.demande-wizard-step-bubble {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: var(--border);
+  color: var(--text-secondary);
+  flex-shrink: 0;
+  transition: all 0.2s ease;
+}
+
+.demande-wizard-step-node--active .demande-wizard-step-bubble {
+  background: var(--primary, #1976d2);
+  color: #fff;
+  box-shadow: 0 0 0 3px rgba(25, 118, 210, 0.2);
+}
+
+.demande-wizard-step-node--done .demande-wizard-step-bubble {
+  background: #10b981;
+  color: #fff;
+}
+
+.demande-wizard-step-text {
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.demande-wizard-step-header {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 8px;
 }
 
 .demande-wizard-progress {
@@ -828,10 +1045,37 @@ async function submitFinal() {
   overflow: hidden;
 }
 
-/* Même largeur utile pour tous les champs (select, input, textarea) dans la colonne */
+/* Conteneur des étapes : hauteur FIXE uniforme basée sur l'étape 6 (Conditions contractuelles) */
+.demande-wizard-steps {
+  height: 350px;
+  min-height: 350px;
+  max-height: 350px;
+  box-sizing: border-box;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+}
+
+/* Même largeur utile pour tous les champs dans la colonne d'étape */
 .demande-wizard-steps :deep(.demande-wizard-step) {
   width: 100%;
   min-width: 0;
+  min-height: 100%;
+  box-sizing: border-box;
+}
+
+/* Saisie et affichage en majuscules de toutes les informations dans le wizard */
+.demande-wizard :deep(.q-field__native),
+.demande-wizard :deep(.q-field__input),
+.demande-wizard :deep(input:not([type="password"])),
+.demande-wizard :deep(textarea),
+.demande-wizard :deep(.q-chip__content) {
+  text-transform: uppercase;
+}
+
+.demande-wizard :deep(input::placeholder),
+.demande-wizard :deep(textarea::placeholder) {
+  text-transform: none;
 }
 </style>
 

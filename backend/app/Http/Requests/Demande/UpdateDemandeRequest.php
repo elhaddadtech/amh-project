@@ -36,6 +36,8 @@ class UpdateDemandeRequest extends FormRequest
                 ),
             ],
             'chronotachygraphe_id' => ['nullable', 'exists:chronotachygraphes,id'],
+            'assigned_to' => ['sometimes', 'nullable', 'exists:users,id'],
+            'finaliser_creation' => ['sometimes', 'nullable', 'boolean'],
             'chauffeur_nom' => ['nullable', 'string', 'max:100'],
             'chauffeur_cin' => ['nullable', 'string', 'max:50'],
             'chauffeur_tel' => ['nullable', 'string', 'max:20'],

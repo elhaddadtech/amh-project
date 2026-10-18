@@ -1,203 +1,274 @@
 <template>
-  <div class="demande-wizard-step column q-gutter-md">
-    <div class="row q-col-gutter-md">
+  <div class="demande-wizard-step full-height">
+    <div class="row q-col-gutter-sm full-height">
+      <!-- Colonne Gauche : Caractéristiques du chronotachygraphe -->
       <div class="col-12 col-sm-6">
-        <Field name="chrono.marque" v-slot="{ value, handleChange, errorMessage }">
-          <q-select
-            outlined
-            dense
-            use-input
-            hide-selected
-            fill-input
-            input-debounce="0"
-            label="Marque *"
-            :options="filteredMarques"
-            :model-value="value"
-            @update:model-value="handleChange"
-            @filter="filterMarques"
-            :error="!!errorMessage"
-            :error-message="errorMessage"
-          />
-        </Field>
-      </div>
-      <div class="col-12 col-sm-6">
-        <Field name="chrono.numero_serie" v-slot="{ value, handleChange, errorMessage }">
-          <q-input
-            outlined
-            dense
-            label="N° de série *"
-            :model-value="value"
-            @update:model-value="handleChange"
-            @blur="handleChange(sentenceCase(value))"
-            :error="!!errorMessage"
-            :error-message="errorMessage"
-          />
-        </Field>
-      </div>
-    </div>
-    <Field name="chrono.type_modele" v-slot="{ value, handleChange, errorMessage }">
-      <q-select
-        outlined
-        dense
-        use-input
-        hide-selected
-        fill-input
-        input-debounce="0"
-        label="Type *"
-        class="full-width"
-        :options="filteredTypes"
-        :model-value="value"
-        @update:model-value="handleChange"
-        @filter="filterTypes"
-        new-value-mode="add-unique"
-        @new-value="(val, done) => onNewTypeValue(val, done, handleChange)"
-        :disable="!values.chrono?.marque"
-        :hint="!values.chrono?.marque ? 'Choisissez d’abord une marque' : 'Recherche, liste ou saisie libre'"
-        :error="!!errorMessage"
-        :error-message="errorMessage"
-      />
-    </Field>
-    <div class="row q-col-gutter-md">
-      <div class="col-12 col-sm-4">
-        <Field name="chrono.annee_fabrication" v-slot="{ value, handleChange, errorMessage }">
-          <q-input
-            outlined
-            dense
-            type="number"
-            label="Date de fabrication (année) *"
-            :model-value="value"
-            @update:model-value="(v) => handleChange(v === '' || v === null ? undefined : Number(v))"
-            :error="!!errorMessage"
-            :error-message="errorMessage"
-          />
-        </Field>
-      </div>
-      <div class="col-12 col-sm-4">
-        <Field name="chrono.v_max" v-slot="{ value, handleChange, errorMessage }">
-          <q-select
-            outlined
-            dense
-            use-input
-            hide-selected
-            fill-input
-            input-debounce="0"
-            label="V max (km/h) *"
-            emit-value
-            map-options
-            option-value="value"
-            option-label="label"
-            :options="filteredVmax"
-            :model-value="value"
-            @update:model-value="(v) => handleChange(v === '' || v === null ? undefined : Number(v))"
-            @filter="filterVmax"
-            :error="!!errorMessage"
-            :error-message="errorMessage"
-          />
-        </Field>
-      </div>
-      <div class="col-12 col-sm-4">
-        <Field name="chrono.numero_homologation" v-slot="{ value, handleChange, errorMessage }">
-          <q-select
-            outlined
-            dense
-            use-input
-            hide-selected
-            fill-input
-            input-debounce="0"
-            label="N° homologation *"
-            :options="filteredHomolog"
-            :model-value="value"
-            @update:model-value="handleChange"
-            @filter="filterHomolog"
-            new-value-mode="add-unique"
-            @new-value="(val, done) => onNewHomologValue(val, done, handleChange)"
-            :disable="!values.chrono?.marque"
-            :hint="!values.chrono?.marque ? 'Choisissez d’abord une marque' : 'Recherche, liste ou saisie libre'"
-            :error="!!errorMessage"
-            :error-message="errorMessage"
-          />
-        </Field>
-      </div>
-    </div>
+        <q-card flat bordered class="q-pa-md full-height column justify-between">
+          <div>
+            <div class="row items-center q-gutter-x-sm q-mb-md">
+              <q-icon name="speed" size="20px" color="primary" />
+              <div class="text-subtitle1 text-weight-bold">Caractéristiques du chronotachygraphe</div>
+            </div>
 
-    <template v-if="showCarnetMetrologiqueBlock">
-      <!-- Téléversement avant la galerie : visible dès l’étape 3 (prestation souvent choisie à l’étape 4) -->
-      <Field
-        v-if="needsCarnetReplaceSlot || carnetPhotosNewChronoUploader"
-        name="wizard_files.carnet_metrologique"
-        v-slot="{ value, handleChange, errorMessage }"
-      >
-        <div class="full-width column q-gutter-sm">
-          <template v-if="needsCarnetReplaceSlot">
-            <q-banner rounded class="bg-info text-white">
-              Chrono existant : le carnet en base est réutilisé. Ajoutez 2 nouvelles photos uniquement pour le mettre à jour.
-            </q-banner>
-            <PhotoPairUploader
-              label-prefix="Remplacement carnet"
-              caption="Optionnel — 0 ou 2 photos (max. 20 Mo chacune) pour remplacer le carnet en dossier."
-              :optional="true"
-              :model-value="Array.isArray(value) ? value : [null, null]"
-              @update:model-value="handleChange"
-            />
-          </template>
-          <template v-else>
-            <div class="text-subtitle2 text-grey-9">Photos du carnet métrologique</div>
-            <PhotoPairUploader
-              label-prefix="Carnet métrologique"
-              :optional="true"
-              caption="Optionnel — 0 ou 2 photos (max. 20 Mo chacune). Vous pourrez les ajouter plus tard."
-              :model-value="Array.isArray(value) ? value : [null, null]"
-              @update:model-value="handleChange"
-            />
-          </template>
-          <div v-if="errorMessage" class="text-negative text-caption">{{ errorMessage }}</div>
-        </div>
-      </Field>
-
-      <div
-        v-if="hasLinkedChrono && clientId && (loadingCarnetDocs || carnetExistingDocs.length || carnetLibraryLoaded)"
-        class="column q-gutter-sm wizard-step-doc-ref"
-      >
-        <div class="text-subtitle2 text-grey-9">Référence — carnet en dossier client</div>
-        <q-linear-progress
-          v-if="loadingCarnetDocs || hydratingCarnetPreviews"
-          indeterminate
-          color="primary"
-          size="4px"
-        />
-        <template v-else-if="carnetExistingDocs.length">
-          <div class="wizard-doc-gallery">
-            <q-card
-              v-for="doc in carnetExistingDocs"
-              :key="doc.id"
-              flat
-              bordered
-              class="overflow-hidden wizard-doc-gallery__card"
-            >
-              <q-img
-                v-if="carnetPreviewById[doc.id]"
-                :src="carnetPreviewById[doc.id]"
-                :ratio="4 / 3"
-                fit="cover"
-                spinner-color="primary"
-                class="bg-grey-3"
-                style="cursor: zoom-in"
-                @click="openCarnetViewer(doc)"
-              />
-              <div v-else class="carte-thumb-placeholder bg-grey-3 flex flex-center">
-                <q-spinner color="primary" size="28px" />
+            <div class="step-inputs-container">
+              <!-- Ligne 1 : Marque & Type -->
+              <div class="row q-col-gutter-md">
+                <div class="col-12 col-sm-6">
+                  <Field name="chrono.marque" v-slot="{ value, handleChange, errorMessage }">
+                    <q-select
+                      class="full-width wizard-medium-input"
+                      outlined
+                      use-input
+                      hide-selected
+                      fill-input
+                      input-debounce="0"
+                      label="Marque *"
+                      :options="filteredMarques"
+                      :model-value="value"
+                      @update:model-value="handleChange"
+                      @filter="filterMarques"
+                      :error="!!errorMessage"
+                      :error-message="errorMessage"
+                      hide-bottom-space
+                    >
+                      <template #prepend>
+                        <q-icon name="speed" color="grey-6" />
+                      </template>
+                    </q-select>
+                  </Field>
+                </div>
+                <div class="col-12 col-sm-6">
+                  <Field name="chrono.type_modele" v-slot="{ value, handleChange, errorMessage }">
+                    <q-select
+                      class="full-width wizard-medium-input"
+                      outlined
+                      use-input
+                      hide-selected
+                      fill-input
+                      input-debounce="0"
+                      label="Type *"
+                      :options="filteredTypes"
+                      :model-value="value"
+                      @update:model-value="handleChange"
+                      @filter="filterTypes"
+                      new-value-mode="add-unique"
+                      @new-value="(val, done) => onNewTypeValue(val, done, handleChange)"
+                      :disable="!values.chrono?.marque"
+                      :hint="!values.chrono?.marque ? 'Choisissez d’abord une marque' : undefined"
+                      :error="!!errorMessage"
+                      :error-message="errorMessage"
+                      hide-bottom-space
+                    >
+                      <template #prepend>
+                        <q-icon name="category" color="grey-6" />
+                      </template>
+                    </q-select>
+                  </Field>
+                </div>
               </div>
-            </q-card>
+
+              <!-- Ligne 2 : N° de série & N° d'homologation -->
+              <div class="row q-col-gutter-md">
+                <div class="col-12 col-sm-6">
+                  <Field name="chrono.numero_serie" v-slot="{ value, handleChange, errorMessage }">
+                    <q-input
+                      class="full-width wizard-medium-input"
+                      outlined
+                      label="N° de série *"
+                      :model-value="value"
+                      @update:model-value="handleChange"
+                      @blur="handleChange(sentenceCase(value))"
+                      :error="!!errorMessage"
+                      :error-message="errorMessage"
+                      hide-bottom-space
+                    >
+                      <template #prepend>
+                        <q-icon name="tag" color="grey-6" />
+                      </template>
+                    </q-input>
+                  </Field>
+                </div>
+                <div class="col-12 col-sm-6">
+                  <Field name="chrono.numero_homologation" v-slot="{ value, handleChange, errorMessage }">
+                    <q-select
+                      class="full-width wizard-medium-input"
+                      outlined
+                      use-input
+                      hide-selected
+                      fill-input
+                      input-debounce="0"
+                      label="N° homologation *"
+                      :options="filteredHomolog"
+                      :model-value="value"
+                      @update:model-value="handleChange"
+                      @filter="filterHomolog"
+                      new-value-mode="add-unique"
+                      @new-value="(val, done) => onNewHomologValue(val, done, handleChange)"
+                      :disable="!values.chrono?.marque"
+                      :hint="!values.chrono?.marque ? 'Choisissez d’abord une marque' : undefined"
+                      :error="!!errorMessage"
+                      :error-message="errorMessage"
+                      hide-bottom-space
+                    >
+                      <template #prepend>
+                        <q-icon name="verified" color="grey-6" />
+                      </template>
+                    </q-select>
+                  </Field>
+                </div>
+              </div>
+
+              <!-- Ligne 3 : Année de fabrication & V max -->
+              <div class="row q-col-gutter-md">
+                <div class="col-12 col-sm-6">
+                  <Field name="chrono.annee_fabrication" v-slot="{ value, handleChange, errorMessage }">
+                    <q-input
+                      class="full-width wizard-medium-input"
+                      outlined
+                      type="number"
+                      label="Année de fabrication *"
+                      :model-value="value"
+                      @update:model-value="(v) => handleChange(v === '' || v === null ? undefined : Number(v))"
+                      :error="!!errorMessage"
+                      :error-message="errorMessage"
+                      hide-bottom-space
+                    >
+                      <template #prepend>
+                        <q-icon name="calendar_today" color="grey-6" />
+                      </template>
+                    </q-input>
+                  </Field>
+                </div>
+                <div class="col-12 col-sm-6">
+                  <Field name="chrono.v_max" v-slot="{ value, handleChange, errorMessage }">
+                    <q-select
+                      class="full-width wizard-medium-input"
+                      outlined
+                      use-input
+                      hide-selected
+                      fill-input
+                      input-debounce="0"
+                      label="V max (km/h) *"
+                      emit-value
+                      map-options
+                      option-value="value"
+                      option-label="label"
+                      :options="filteredVmax"
+                      :model-value="value"
+                      @update:model-value="(v) => handleChange(v === '' || v === null ? undefined : Number(v))"
+                      @filter="filterVmax"
+                      :error="!!errorMessage"
+                      :error-message="errorMessage"
+                      hide-bottom-space
+                    >
+                      <template #prepend>
+                        <q-icon name="trending_up" color="grey-6" />
+                      </template>
+                    </q-select>
+                  </Field>
+                </div>
+              </div>
+            </div>
           </div>
-          <div class="text-caption text-grey-7">
-            Photos déjà enregistrées (aperçu). Le téléversement se fait avec le champ ci-dessus.
+
+          <div class="text-caption text-grey-6 q-mt-xs">
+            Appareil de mesure réglementaire conforme aux exigences techniques.
           </div>
-        </template>
-        <div v-else class="text-caption text-grey-7">
-          Aucune photo de carnet en dossier pour ce client.
-        </div>
+        </q-card>
       </div>
-    </template>
+
+      <!-- Colonne Droite : Carnet métrologique -->
+      <div class="col-12 col-sm-6">
+        <q-card flat bordered class="q-pa-md full-height column justify-between">
+          <div>
+            <div class="row items-center q-gutter-x-sm q-mb-md">
+              <q-icon name="menu_book" size="20px" color="primary" />
+              <div class="text-subtitle1 text-weight-bold">Carnet métrologique</div>
+            </div>
+
+            <template v-if="showCarnetMetrologiqueBlock">
+              <Field
+                v-if="needsCarnetReplaceSlot || carnetPhotosNewChronoUploader"
+                name="wizard_files.carnet_metrologique"
+                v-slot="{ value, handleChange, errorMessage }"
+              >
+                <div class="full-width column q-gutter-xs">
+                  <template v-if="needsCarnetReplaceSlot">
+                    <q-banner rounded dense class="bg-blue-1 text-primary text-caption q-mb-sm">
+                      Chrono existant : le carnet en base est réutilisé. Optionnel d'ajouter 2 nouvelles photos.
+                    </q-banner>
+                    <PhotoPairUploader
+                      label-prefix="Remplacement carnet"
+                      caption="Optionnel — 0 ou 2 photos."
+                      :optional="true"
+                      :model-value="Array.isArray(value) ? value : [null, null]"
+                      @update:model-value="handleChange"
+                    />
+                  </template>
+                  <template v-else>
+                    <div class="text-caption text-grey-8 text-weight-medium q-mb-xs">Photos du carnet métrologique</div>
+                    <PhotoPairUploader
+                      label-prefix="Carnet métrologique"
+                      :optional="true"
+                      caption="Optionnel — 0 ou 2 photos (max. 20 Mo chacune)."
+                      :model-value="Array.isArray(value) ? value : [null, null]"
+                      @update:model-value="handleChange"
+                    />
+                  </template>
+                  <div v-if="errorMessage" class="text-negative text-caption">{{ errorMessage }}</div>
+                </div>
+              </Field>
+
+              <div
+                v-if="hasLinkedChrono && clientId && (loadingCarnetDocs || carnetExistingDocs.length || carnetLibraryLoaded)"
+                class="column q-gutter-xs wizard-step-doc-ref q-mt-sm"
+              >
+                <div class="text-caption text-grey-8 text-weight-medium">Dossier client existant</div>
+                <q-linear-progress
+                  v-if="loadingCarnetDocs || hydratingCarnetPreviews"
+                  indeterminate
+                  color="primary"
+                  size="3px"
+                />
+                <template v-else-if="carnetExistingDocs.length">
+                  <div class="row q-col-gutter-sm">
+                    <div v-for="doc in carnetExistingDocs" :key="doc.id" class="col-6">
+                      <q-card flat bordered class="overflow-hidden">
+                        <q-img
+                          v-if="carnetPreviewById[doc.id]"
+                          :src="carnetPreviewById[doc.id]"
+                          :ratio="16 / 9"
+                          fit="cover"
+                          spinner-color="primary"
+                          class="bg-grey-3"
+                          style="cursor: zoom-in"
+                          @click="openCarnetViewer(doc)"
+                        />
+                        <div v-else class="carte-thumb-placeholder bg-grey-3 flex flex-center" style="height: 50px">
+                          <q-spinner color="primary" size="20px" />
+                        </div>
+                      </q-card>
+                    </div>
+                  </div>
+                </template>
+              </div>
+            </template>
+            <template v-else>
+              <q-banner rounded dense class="bg-grey-1 text-grey-8 text-caption q-mt-md">
+                <template #avatar>
+                  <q-icon name="info" color="grey-6" size="20px" />
+                </template>
+                Le carnet métrologique sera demandé lors des prestations de type installation.
+              </q-banner>
+            </template>
+          </div>
+
+          <div class="text-caption text-grey-6 q-mt-xs">
+            Suivi des étalonnages et des contrôles réglementaires.
+          </div>
+        </q-card>
+      </div>
+    </div>
     <PhotoFullscreenViewer v-model="viewerOpen" :src="viewerUrl" :title="viewerTitle" />
   </div>
 </template>
@@ -462,7 +533,7 @@ function filterVmax(val, update) {
 }
 
 function onNewComboValue(val, done, handleChange, sourceRef, filteredRef) {
-  const v = String(val ?? '').trim()
+  const v = String(val ?? '').trim().toUpperCase()
   if (!v) return
   done(v, 'add-unique')
   handleChange(v)
@@ -484,6 +555,27 @@ function onNewHomologValue(val, done, handleChange) {
 <style scoped>
 .carte-thumb-placeholder {
   aspect-ratio: 4 / 3;
+}
+
+.step-inputs-container {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(10px, 1.8vh, 16px);
+}
+
+.wizard-medium-input :deep(.q-field__control) {
+  min-height: 48px;
+  height: 48px;
+  border-radius: 8px;
+}
+
+.wizard-medium-input :deep(.q-field__marginal) {
+  height: 48px;
+}
+
+.wizard-medium-input :deep(.q-field__native),
+.wizard-medium-input :deep(.q-field__input) {
+  font-size: 0.9375rem;
 }
 
 .wizard-step-doc-ref {

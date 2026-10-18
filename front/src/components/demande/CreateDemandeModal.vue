@@ -128,11 +128,11 @@ function onWizardSuccess() {
 .create-demande-panel {
   position: relative;
   width: 100%;
-  max-width: 56rem;
-  max-height: min(90vh, 920px);
+  max-width: min(1060px, 95vw);
+  max-height: min(94vh, 900px);
   display: flex;
   flex-direction: column;
-  border-radius: 12px;
+  border-radius: 14px;
   border: 1px solid var(--border);
   box-shadow:
     0 25px 50px -12px rgba(0, 0, 0, 0.28),
@@ -142,10 +142,10 @@ function onWizardSuccess() {
 
 .create-demande-title {
   margin: 0;
-  padding: 1rem 3rem 0.25rem 1.25rem;
-  font-size: 1.125rem;
+  padding: 0.625rem 2.75rem 0.625rem 1.25rem;
+  font-size: 1.05rem;
   font-weight: 600;
-  line-height: 1.35;
+  line-height: 1.3;
   color: var(--text-primary);
   border-bottom: 1px solid var(--border);
 }
@@ -153,13 +153,13 @@ function onWizardSuccess() {
 @media (min-width: 600px) {
   .create-demande-title {
     padding-left: 1.5rem;
-    padding-right: 3.25rem;
+    padding-right: 3rem;
   }
 }
 
 .create-demande-close {
   position: absolute;
-  top: 10px;
+  top: 8px;
   right: 10px;
   z-index: 2;
   color: var(--text-secondary) !important;
@@ -172,22 +172,21 @@ function onWizardSuccess() {
   background: var(--bg-main) !important;
 }
 
-/* Zone des étapes : même inset horizontal que le titre, bas un peu plus aéré (actions + scroll) */
+/* Zone des étapes : conteneur flexible avec scrollbar fine si nécessaire */
 .create-demande-body {
   flex: 1;
-  overflow: auto;
-  min-height: 200px;
+  overflow-y: auto;
+  overflow-x: hidden;
   box-sizing: border-box;
-  /* Largeur stable : évite que la zone utile change quand la scrollbar apparaît (décalage champs) */
-  scrollbar-gutter: stable;
-  padding: 0.875rem 1.25rem 1.25rem;
-  padding-bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+  scrollbar-width: thin;
+  padding: 0.75rem 1.25rem 0.875rem;
+  padding-bottom: calc(0.875rem + env(safe-area-inset-bottom, 0px));
 }
 
 @media (min-width: 600px) {
   .create-demande-body {
-    padding: 1rem 1.5rem 1.375rem;
-    padding-bottom: calc(1.375rem + env(safe-area-inset-bottom, 0px));
+    padding: 0.75rem 1.5rem 0.875rem;
+    padding-bottom: calc(0.875rem + env(safe-area-inset-bottom, 0px));
   }
 }
 
@@ -216,5 +215,19 @@ function onWizardSuccess() {
 .create-demande-panel-leave-to {
   opacity: 0;
   transform: scale(0.98) translateY(6px);
+}
+
+/* Affichage en majuscules pour toutes les informations saisies dans la modale Nouvelle demande */
+.create-demande-panel :deep(.q-field__native),
+.create-demande-panel :deep(.q-field__input),
+.create-demande-panel :deep(input:not([type="password"])),
+.create-demande-panel :deep(textarea),
+.create-demande-panel :deep(.q-chip__content) {
+  text-transform: uppercase;
+}
+
+.create-demande-panel :deep(input::placeholder),
+.create-demande-panel :deep(textarea::placeholder) {
+  text-transform: none;
 }
 </style>
