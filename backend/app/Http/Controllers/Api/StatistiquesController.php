@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Models\Vehicule;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class StatistiquesController extends Controller
@@ -310,19 +311,21 @@ class StatistiquesController extends Controller
             return $this->dashboardEligibleDemandeIds;
         }
 
-        $ids = [];
-        Demande::query()
-            ->select(['id', 'wizard_metadata', 'type_demande_id'])
-            ->with(['demandeType:id,code'])
-            ->chunkById(500, function ($demandes) use (&$ids): void {
-                foreach ($demandes as $demande) {
-                    if ($demande->isEligibleForDashboard()) {
-                        $ids[] = $demande->id;
+        return $this->dashboardEligibleDemandeIds = Cache::remember('dashboard_eligible_demande_ids', 30, function (): array {
+            $ids = [];
+            Demande::query()
+                ->select(['id', 'wizard_metadata', 'type_demande_id'])
+                ->with(['demandeType:id,code'])
+                ->chunkById(500, function ($demandes) use (&$ids): void {
+                    foreach ($demandes as $demande) {
+                        if ($demande->isEligibleForDashboard()) {
+                            $ids[] = $demande->id;
+                        }
                     }
-                }
-            });
+                });
 
-        return $this->dashboardEligibleDemandeIds = $ids;
+            return $ids;
+        });
     }
 
     public function rts(Request $request): JsonResponse

@@ -981,18 +981,21 @@ async function uploadPhotoFiles(files) {
   photosUploading.value = true
   let uploaded = 0
   try {
-    for (const file of files) {
-      const body = await uploadPhotoFile(file)
-      if (!body?.id) continue
-      uploaded += 1
-      const currentPhotos = Array.isArray(iv.value?.photos_vehicule) ? iv.value.photos_vehicule : []
-      const mergedPhotos = [...currentPhotos, body]
-      iv.value = { ...(iv.value || {}), photos_vehicule: mergedPhotos }
-      if (ivStore.current && Number(ivStore.current.id) === Number(props.interventionId)) {
-        ivStore.current = { ...ivStore.current, photos_vehicule: mergedPhotos }
+    const bodies = await Promise.all(files.map((file) => uploadPhotoFile(file)))
+    const currentPhotos = Array.isArray(iv.value?.photos_vehicule) ? [...iv.value.photos_vehicule] : []
+    for (const body of bodies) {
+      if (body?.id) {
+        uploaded += 1
+        currentPhotos.push(body)
       }
     }
-    if (uploaded > 0) emit('saved')
+    if (uploaded > 0) {
+      iv.value = { ...(iv.value || {}), photos_vehicule: currentPhotos }
+      if (ivStore.current && Number(ivStore.current.id) === Number(props.interventionId)) {
+        ivStore.current = { ...ivStore.current, photos_vehicule: currentPhotos }
+      }
+      emit('saved')
+    }
     return uploaded
   } finally {
     photosUploading.value = false

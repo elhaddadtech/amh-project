@@ -125,9 +125,26 @@ class CentreConfiguration extends Model
             : self::DEFAULT_RAPPORT_VERIFICATION_SEMAC_COLOR;
     }
 
+    private static ?self $currentInstance = null;
+
+    protected static function booted(): void
+    {
+        static::saved(static fn() => self::clearStaticCache());
+        static::deleted(static fn() => self::clearStaticCache());
+    }
+
+    public static function clearStaticCache(): void
+    {
+        self::$currentInstance = null;
+    }
+
     public static function current(): self
     {
-        return self::query()->firstOrCreate(
+        if (self::$currentInstance !== null) {
+            return self::$currentInstance;
+        }
+
+        return self::$currentInstance = self::query()->firstOrCreate(
             ['id' => self::SINGLETON_ID],
             self::defaultAttributes(),
         );

@@ -88,11 +88,10 @@ class ClientController extends Controller
             return ClientResource::collection($clients);
         }
 
-        $query = Client::query()
-            ->withCount(['vehicules', 'demandes'])
-            ->orderBy('nom');
+        $query = Client::query()->orderBy('nom');
 
         if ($request->boolean('with_vehicules')) {
+            $query->withCount('vehicules');
             $query->with([
                 'vehicules' => static function ($q): void {
                     $q->select(
@@ -119,6 +118,8 @@ class ClientController extends Controller
                     );
                 },
             ]);
+        } else {
+            $query->withCount(['vehicules', 'demandes']);
         }
 
         if ($trimmed !== null) {
@@ -139,7 +140,8 @@ class ClientController extends Controller
             });
         }
 
-        $perPage = min((int) $request->query('per_page', 15), 100);
+        $maxLimit = $request->boolean('with_vehicules') ? 1000 : 100;
+        $perPage = min((int) $request->query('per_page', 15), $maxLimit);
 
         return ClientResource::collection($query->paginate($perPage));
     }

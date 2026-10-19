@@ -61,14 +61,32 @@ class CentreAsset extends Model
         ];
     }
 
+    /** @var array<string, self> */
+    private static array $instancesByKey = [];
+
+    protected static function booted(): void
+    {
+        static::saved(static fn() => self::clearStaticCache());
+        static::deleted(static fn() => self::clearStaticCache());
+    }
+
+    public static function clearStaticCache(): void
+    {
+        self::$instancesByKey = [];
+    }
+
     public static function currentForKey(string $key): self
     {
+        if (isset(self::$instancesByKey[$key])) {
+            return self::$instancesByKey[$key];
+        }
+
         $definition = self::definitions()[$key] ?? null;
         if ($definition === null) {
             abort(404, 'Asset centre introuvable.');
         }
 
-        return self::query()->firstOrCreate(
+        return self::$instancesByKey[$key] = self::query()->firstOrCreate(
             ['asset_key' => $key],
             [
                 'title' => $definition['title'],

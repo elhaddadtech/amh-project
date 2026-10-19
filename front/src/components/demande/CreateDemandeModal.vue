@@ -81,7 +81,7 @@ watch(
   (open) => {
     if (open) {
       ensureTypes()
-      clientStore.ensureWizardPoolLoaded(true).catch(() => {})
+      clientStore.ensureWizardPoolLoaded().catch(() => {})
       useChronoReferencesStore().fetchWizardReferences().catch(() => {})
       window.addEventListener('keydown', onEscapeKey)
     } else {

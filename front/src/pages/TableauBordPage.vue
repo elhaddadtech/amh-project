@@ -815,30 +815,35 @@ async function load(opts = {}) {
   const silent = opts.background === true
   if (!silent) loading.value = true
   try {
+    const promises = []
+
     if (authStore.hasRole(['admin', 'dv'])) {
       const params = {}
       if (evolutionFilterMode.value === 'month') {
         params.mois = `${selectedYear.value}-${selectedMonth.value}`
       }
-      const { data } = await http.get('/statistiques/dv', { params })
-      dvData.value = data
+      promises.push(http.get('/statistiques/dv', { params }).then(({ data }) => { dvData.value = data }))
     }
     if (authStore.hasRole('admin')) {
-      const { data } = await http.get('/statistiques/admin')
-      adminData.value = data
+      promises.push(http.get('/statistiques/admin').then(({ data }) => { adminData.value = data }))
     }
     if (authStore.hasRole(['installateur', 'verificateur'])) {
-      const { data } = await http.get('/statistiques/technicien')
-      techData.value = data
-      const treatedRes = await http.get('/demandes', {
-        params: { scope: 'technicien_traitees', per_page: 1 },
-      }).catch(() => null)
-      techTreatedCount.value = treatedRes?.data?.meta?.total ?? 0
+      promises.push(http.get('/statistiques/technicien').then(({ data }) => { techData.value = data }))
+      promises.push(
+        http.get('/demandes', {
+          params: { scope: 'technicien_traitees', per_page: 1 },
+        }).then((treatedRes) => {
+          techTreatedCount.value = treatedRes?.data?.meta?.total ?? 0
+        }).catch(() => {
+          techTreatedCount.value = 0
+        })
+      )
     }
     if (authStore.hasRole(['rts', 'sous_rts'])) {
-      const { data } = await http.get('/statistiques/rts')
-      rtsData.value = data
+      promises.push(http.get('/statistiques/rts').then(({ data }) => { rtsData.value = data }))
     }
+
+    await Promise.all(promises)
   } finally {
     if (!silent) loading.value = false
     await nextTick()

@@ -1439,8 +1439,10 @@ async function onSectionFilesPicked(section, files) {
   photosUploadingType.value = section.type
   let uploaded = 0
   try {
-    for (const file of files) {
-      const body = await uploadPhotoFileForSection(section, file)
+    const bodies = await Promise.all(
+      Array.from(files).map((file) => uploadPhotoFileForSection(section, file))
+    )
+    for (const body of bodies) {
       if (body?.id) {
         mergeUploadedPhoto(body)
         uploaded += 1

@@ -27,15 +27,26 @@ class AppSetting extends Model
         ];
     }
 
+    private static array $runtimeCache = [];
+
+    public static function clearRuntimeCache(): void
+    {
+        self::$runtimeCache = [];
+    }
+
     public static function getValue(string $key, mixed $default = null): mixed
     {
+        if (array_key_exists($key, self::$runtimeCache)) {
+            return self::$runtimeCache[$key];
+        }
+
         $cached = Cache::remember("app_setting:{$key}", 300, function () use ($key, $default) {
             $row = static::query()->where('key', $key)->first();
 
             return $row?->value ?? $default;
         });
 
-        return $cached ?? $default;
+        return self::$runtimeCache[$key] = ($cached ?? $default);
     }
 
     public static function getBool(string $key, bool $default = true): bool
@@ -56,6 +67,8 @@ class AppSetting extends Model
 
     public static function setValue(string $key, mixed $value): void
     {
+        unset(self::$runtimeCache[$key]);
+
         static::query()->updateOrCreate(
             ['key' => $key],
             ['value' => $value],

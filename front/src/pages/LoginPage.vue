@@ -1,42 +1,49 @@
 <template>
   <div class="login-container">
-    <!-- GAUCHE : Volet AMH Orange signature avec micro-animations douces -->
+    <!-- ================================================================= -->
+    <!-- GAUCHE : Volet AMH Orange signature, sobre, motivant & informatif -->
+    <!-- ================================================================= -->
     <div class="login-left">
-      <!-- Formes d'ambiance lumineuses flottantes -->
+      <!-- Cercles d'ambiance discrets et subtils -->
       <div class="ambient-circle circle-1" aria-hidden="true"></div>
       <div class="ambient-circle circle-2" aria-hidden="true"></div>
-      <div class="ambient-circle circle-3" aria-hidden="true"></div>
 
       <div class="left-content">
-        <!-- Logo & Marque -->
+        <!-- Logo AMH officiel sur fond blanc propre (aucun fond orange sous le logo) -->
         <div class="brand">
           <div class="logo-box">
-            <img :src="centreAssetUrl(CENTRE_ASSET_KEYS.appLogo)" alt="AMH Contrôle" class="brand-logo" />
+            <img
+              :src="centreAssetUrl(CENTRE_ASSET_KEYS.appLogo)"
+              alt="AMH Contrôle"
+              class="brand-logo"
+            />
           </div>
           <div class="brand-status">
             <span class="status-dot"></span>
             <span>Système Opérationnel</span>
+            <span v-if="liveClock" class="clock-separator">·</span>
+            <span v-if="liveClock" class="clock-display">{{ liveClock }}</span>
           </div>
         </div>
 
-        <!-- Titre & Introduction -->
+        <!-- Titre & Description motivante -->
         <div class="hero-block">
           <h1 class="hero-title">
             AMH Contrôle
             <span class="hero-subtitle-line">Technique & Métrologie</span>
           </h1>
           <p class="hero-desc">
-            Solution professionnelle de gestion et de conformité des chronotachygraphes pour centres agréés.
+            Plateforme professionnelle de gestion, de vérification métrologique et de conformité des chronotachygraphes pour centres agréés.
           </p>
         </div>
 
-        <!-- Points clés avec animations douces -->
+        <!-- Informations globales & indicateurs motivants (simples et bien ordonnés) -->
         <div class="features-list">
           <div
             v-for="(feature, idx) in features"
             :key="idx"
             class="feature-row"
-            :style="{ animationDelay: `${idx * 120}ms` }"
+            :style="{ animationDelay: `${idx * 100}ms` }"
           >
             <div class="feature-icon-box">
               <q-icon :name="feature.icon" />
@@ -48,29 +55,37 @@
           </div>
         </div>
 
-        <!-- Pied de page gauche -->
+        <!-- Pied de volet gauche -->
         <div class="left-footer">
           <div class="badge-pill">
             <q-icon name="verified_user" size="16px" />
-            <span>Agrément National & Conformité RTC</span>
+            <span>Agrément National & Conformité RTC · NM ISO/CEI 17020</span>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- DROITE : Formulaire de connexion épuré et centré sur l'essentiel -->
+    <!-- ================================================================= -->
+    <!-- DROITE : Formulaire de connexion épuré, centré et professionnel  -->
+    <!-- ================================================================= -->
     <div class="login-right">
       <div class="login-card" :class="{ 'shake': formShake }">
-        <!-- En-tête de la carte -->
+        <!-- En-tête de carte avec logo officiel dans un conteneur blanc dédié -->
         <div class="card-header">
           <div class="card-header-logo">
-            <img :src="centreAssetUrl(CENTRE_ASSET_KEYS.appLogo)" alt="AMH Contrôle" class="header-logo-img" />
+            <div class="header-logo-box">
+              <img
+                :src="centreAssetUrl(CENTRE_ASSET_KEYS.appLogo)"
+                alt="AMH Contrôle"
+                class="header-logo-img"
+              />
+            </div>
           </div>
           <h2 class="card-title">Connexion</h2>
           <p class="card-subtitle">Saisissez vos identifiants pour accéder à votre espace</p>
         </div>
 
-        <!-- Formulaire épuré et direct -->
+        <!-- Formulaire de connexion -->
         <q-form @submit.prevent="handleLogin" class="login-form">
           <!-- Champ Email -->
           <div class="input-group" :class="{ 'focused': emailFocused, 'error': emailError }">
@@ -119,7 +134,7 @@
             </div>
             <span v-if="passError" class="error-text">{{ passError }}</span>
 
-            <!-- Alerte Majuscule active -->
+            <!-- Alerte Touche Majuscule (Caps Lock) -->
             <transition name="fade">
               <div v-if="capsLockActive" class="caps-lock-hint">
                 <q-icon name="keyboard_capslock" size="14px" />
@@ -128,7 +143,7 @@
             </transition>
           </div>
 
-          <!-- Options : Rester connecté & Aide -->
+          <!-- Options : Rester connecté & Mot de passe oublié -->
           <div class="form-options">
             <label class="remember-me">
               <input type="checkbox" v-model="rememberMe" />
@@ -144,7 +159,7 @@
             </button>
           </div>
 
-          <!-- Bouton de connexion Orange avec micro-animation -->
+          <!-- Bouton de connexion Orange AMH avec animation -->
           <button
             type="submit"
             class="login-btn"
@@ -164,7 +179,7 @@
 
         <!-- Bas de carte discret -->
         <div class="card-footer">
-          <div class="version-badge">v{{ pkg.version }} · AMH Contrôle</div>
+          <div class="version-badge">v{{ pkg.version }} · AMH Contrôle · Session Sécurisée</div>
         </div>
       </div>
     </div>
@@ -192,11 +207,11 @@
 
         <q-card-section class="q-pt-md text-body2 text-grey-8">
           <p class="q-mb-sm">
-            Pour des raisons de sécurité réglementaire, la réinitialisation de vos identifiants est gérée par votre administrateur AMH.
+            Pour des impératifs stricts de conformité réglementaire et de traçabilité, la réinitialisation de vos identifiants est gérée par votre administrateur AMH.
           </p>
           <div class="help-note q-pa-sm">
             <q-icon name="info" size="18px" color="orange-9" class="q-mr-xs" />
-            <span>Veuillez vous rapprocher du responsable technique de votre centre.</span>
+            <span>Veuillez vous rapprocher du Responsable Technique de Centre (RTC) de votre atelier.</span>
           </div>
         </q-card-section>
 
@@ -232,6 +247,17 @@ const passError = ref('')
 const formShake = ref(false)
 const capsLockActive = ref(false)
 const forgotPasswordOpen = ref(false)
+
+const liveClock = ref('')
+let clockTimer = null
+
+function updateClock() {
+  const now = new Date()
+  const hours = String(now.getHours()).padStart(2, '0')
+  const minutes = String(now.getMinutes()).padStart(2, '0')
+  const seconds = String(now.getSeconds()).padStart(2, '0')
+  liveClock.value = `${hours}:${minutes}:${seconds}`
+}
 
 const notification = reactive({
   show: false,
@@ -272,19 +298,38 @@ const features = computed(() => [
   },
   {
     icon: 'verified_user',
-    title: 'Conformité sécurisée',
-    desc: 'Validation RTC et traçabilité inviolable des interventions',
+    title: 'Conformité & Traçabilité 100%',
+    desc: 'Validation RTC, respect de la norme NM ISO/CEI 17020 et archivage scellé',
   },
   {
     icon: 'speed',
-    title: 'Performance terrain',
-    desc: 'Saisie rapide des contrôles et édition immédiate des documents',
+    title: 'Calculs L / W / K instantanés',
+    desc: 'Saisie rapide atelier et édition immédiate des ODS & procès-verbaux',
+  },
+  {
+    icon: 'lan',
+    title: 'Réseau atelier & Session sécurisée',
+    desc: 'Synchronisation multi-postes continue et chiffrement des signatures',
   },
 ])
 
 onMounted(async () => {
   document.body.style.overflow = 'hidden'
   document.documentElement.style.overflow = 'hidden'
+
+  updateClock()
+  clockTimer = setInterval(updateClock, 1000)
+
+  try {
+    const savedEmail = localStorage.getItem('amh_remembered_email')
+    if (savedEmail) {
+      email.value = savedEmail
+      rememberMe.value = true
+    }
+  } catch (e) {
+    // ignore
+  }
+
   try {
     const { data } = await http.get('/public/demande-types')
     demandeTypes.value = Array.isArray(data) ? data : data?.data ?? []
@@ -296,6 +341,8 @@ onMounted(async () => {
 onUnmounted(() => {
   document.body.style.overflow = ''
   document.documentElement.style.overflow = ''
+  if (clockTimer) clearInterval(clockTimer)
+  if (notifTimeout) clearTimeout(notifTimeout)
 })
 
 function onPasswordKey(e) {
@@ -359,7 +406,18 @@ const handleLogin = async () => {
 
   try {
     const data = await authStore.login(email.value, password.value)
-    showNotification('success', 'Connexion réussie.')
+
+    if (rememberMe.value) {
+      try {
+        localStorage.setItem('amh_remembered_email', email.value)
+      } catch (e) {}
+    } else {
+      try {
+        localStorage.removeItem('amh_remembered_email')
+      } catch (e) {}
+    }
+
+    showNotification('success', 'Connexion réussie. Redirection...')
     const redirect = String(route.query.redirect || '').trim()
     if (redirect) {
       await router.push(redirect)
@@ -401,7 +459,7 @@ const handleLogin = async () => {
 }
 
 /* ==========================================================================
-   PANNEAU GAUCHE : COULEUR ORANGE AMH SIGNATURE & ANIMATIONS DOUCES
+   PANNEAU GAUCHE : COULEUR ORANGE AMH SIGNATURE (SOBRE & ÉLÉGANT)
    ========================================================================== */
 .login-left {
   flex: 1.1;
@@ -441,15 +499,6 @@ const handleLogin = async () => {
   animation: floatCircle2 16s infinite alternate ease-in-out;
 }
 
-.circle-3 {
-  width: 200px;
-  height: 200px;
-  top: 45%;
-  right: 15%;
-  background: rgba(255, 255, 255, 0.04);
-  animation: floatCircle3 24s infinite alternate ease-in-out;
-}
-
 @keyframes floatCircle1 {
   0% { transform: translate(0, 0) scale(1); }
   100% { transform: translate(-30px, 40px) scale(1.08); }
@@ -460,37 +509,33 @@ const handleLogin = async () => {
   100% { transform: translate(40px, -30px) scale(1.12); }
 }
 
-@keyframes floatCircle3 {
-  0% { transform: translate(0, 0); }
-  100% { transform: translate(-20px, 20px); }
-}
-
 .left-content {
   max-width: 540px;
   position: relative;
   z-index: 2;
 }
 
-/* En-tête Marque */
+/* En-tête Marque : Logo dans une boîte blanche épurée, SANS fond orange */
 .brand {
   display: flex;
   align-items: center;
   gap: 14px;
-  margin-bottom: clamp(14px, 2.5vh, 28px);
+  margin-bottom: clamp(14px, 2.5vh, 26px);
 }
 
 .logo-box {
-  background: rgba(255, 255, 255, 0.95);
-  padding: 6px 14px;
-  border-radius: 10px;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+  background: #ffffff;
+  padding: 8px 16px;
+  border-radius: 12px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
   display: inline-flex;
   align-items: center;
+  justify-content: center;
 }
 
 .brand-logo {
   max-height: clamp(34px, 4.5vh, 42px);
-  max-width: 180px;
+  max-width: 170px;
   object-fit: contain;
   display: block;
 }
@@ -501,10 +546,10 @@ const handleLogin = async () => {
   gap: 8px;
   background: rgba(0, 0, 0, 0.2);
   border: 1px solid rgba(255, 255, 255, 0.2);
-  padding: 5px 12px;
+  padding: 6px 14px;
   border-radius: 50px;
   color: white;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   backdrop-filter: blur(8px);
 }
@@ -518,6 +563,16 @@ const handleLogin = async () => {
   animation: pulseDot 2s infinite ease-in-out;
 }
 
+.clock-separator {
+  opacity: 0.6;
+}
+
+.clock-display {
+  font-family: monospace;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
 @keyframes pulseDot {
   0%, 100% { opacity: 1; transform: scale(1); }
   50% { opacity: 0.4; transform: scale(0.85); }
@@ -525,12 +580,12 @@ const handleLogin = async () => {
 
 /* Titre & Description */
 .hero-block {
-  margin-bottom: clamp(14px, 2.5vh, 26px);
+  margin-bottom: clamp(14px, 2.2vh, 24px);
 }
 
 .hero-title {
   color: white;
-  font-size: clamp(24px, 3vw, 32px);
+  font-size: clamp(24px, 2.8vw, 32px);
   font-weight: 800;
   line-height: 1.15;
   margin: 0 0 8px;
@@ -547,17 +602,17 @@ const handleLogin = async () => {
 
 .hero-desc {
   color: rgba(255, 255, 255, 0.9);
-  font-size: clamp(12.5px, 1.1vw, 14px);
+  font-size: clamp(12.5px, 1.05vw, 14px);
   line-height: 1.45;
   margin: 0;
 }
 
-/* Liste des fonctionnalités */
+/* Liste des fonctionnalités & indicateurs clés */
 .features-list {
   display: flex;
   flex-direction: column;
-  gap: clamp(10px, 1.6vh, 16px);
-  margin-bottom: clamp(16px, 2.5vh, 28px);
+  gap: clamp(10px, 1.5vh, 14px);
+  margin-bottom: clamp(16px, 2.5vh, 26px);
 }
 
 .feature-row {
@@ -565,13 +620,13 @@ const handleLogin = async () => {
   align-items: flex-start;
   gap: 14px;
   color: white;
-  animation: slideInLeft 0.6s ease-out backwards;
+  animation: slideInLeft 0.5s ease-out backwards;
 }
 
 @keyframes slideInLeft {
   from {
     opacity: 0;
-    transform: translateX(-20px);
+    transform: translateX(-16px);
   }
   to {
     opacity: 1;
@@ -580,36 +635,36 @@ const handleLogin = async () => {
 }
 
 .feature-icon-box {
-  width: 40px;
-  height: 40px;
+  width: 38px;
+  height: 38px;
   background: rgba(255, 255, 255, 0.2);
   border: 1px solid rgba(255, 255, 255, 0.25);
   border-radius: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 20px;
+  font-size: 19px;
   flex-shrink: 0;
   backdrop-filter: blur(10px);
-  transition: transform 0.25s ease;
+  transition: transform 0.2s ease;
 }
 
 .feature-row:hover .feature-icon-box {
-  transform: scale(1.06);
+  transform: scale(1.05);
   background: rgba(255, 255, 255, 0.28);
 }
 
 .feature-text h3 {
   margin: 0 0 2px;
-  font-size: 15px;
+  font-size: 14.5px;
   font-weight: 700;
   color: white;
 }
 
 .feature-text p {
   margin: 0;
-  font-size: 12.5px;
-  color: rgba(255, 255, 255, 0.85);
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.88);
   line-height: 1.35;
 }
 
@@ -629,7 +684,7 @@ const handleLogin = async () => {
 }
 
 /* ==========================================================================
-   PANNEAU DROIT : FORMULAIRE SIMPLE, ÉPURÉ ET HAUTEMENT ATTRACTIF
+   PANNEAU DROIT : FORMULAIRE ÉPURÉ, CLAIR & ACCESSIBLE
    ========================================================================== */
 .login-right {
   flex: 0.9;
@@ -641,20 +696,20 @@ const handleLogin = async () => {
   position: relative;
   z-index: 1;
   height: 100%;
-  overflow: hidden;
+  overflow-y: auto;
 }
 
 .login-card {
   width: 100%;
-  max-width: 410px;
-  animation: cardSlideUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  max-width: 420px;
+  animation: cardSlideUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) backwards;
   margin: auto 0;
 }
 
 @keyframes cardSlideUp {
   from {
     opacity: 0;
-    transform: translateY(24px);
+    transform: translateY(20px);
   }
   to {
     opacity: 1;
@@ -672,35 +727,46 @@ const handleLogin = async () => {
   40%, 80% { transform: translateX(8px); }
 }
 
-/* En-tête de carte */
+/* En-tête de carte avec logo AMH officiel sur fond blanc dédié (sans fond orange) */
 .card-header {
   text-align: center;
-  margin-bottom: clamp(16px, 2.4vh, 26px);
+  margin-bottom: clamp(14px, 2vh, 20px);
 }
 
 .card-header-logo {
   display: flex;
   justify-content: center;
-  margin-bottom: clamp(8px, 1.4vh, 14px);
+  margin-bottom: 12px;
+}
+
+.header-logo-box {
+  background: #ffffff;
+  padding: 6px 16px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
 }
 
 .header-logo-img {
-  max-height: clamp(36px, 4.8vh, 44px);
-  max-width: 170px;
+  max-height: clamp(34px, 4.5vh, 40px);
+  max-width: 160px;
   object-fit: contain;
+  display: block;
 }
 
 .card-title {
   color: #f8fafc;
-  font-size: clamp(22px, 2.5vw, 26px);
+  font-size: clamp(22px, 2.4vw, 26px);
   font-weight: 700;
-  margin: 0 0 6px;
+  margin: 0 0 4px;
   letter-spacing: -0.5px;
 }
 
 .card-subtitle {
   color: #94a3b8;
-  font-size: clamp(13px, 1.1vw, 14px);
+  font-size: 13.5px;
   margin: 0;
   line-height: 1.35;
 }
@@ -709,7 +775,7 @@ const handleLogin = async () => {
 .login-form {
   display: flex;
   flex-direction: column;
-  gap: clamp(14px, 2vh, 18px);
+  gap: clamp(14px, 1.8vh, 16px);
 }
 
 .input-group {
@@ -732,9 +798,9 @@ const handleLogin = async () => {
 
 .input-icon {
   position: absolute;
-  left: 15px;
+  left: 14px;
   color: #64748b;
-  font-size: 19px;
+  font-size: 18px;
   pointer-events: none;
   transition: color 0.25s ease;
 }
@@ -744,7 +810,7 @@ const handleLogin = async () => {
   background: #1e293b;
   border: 2px solid #334155;
   border-radius: 12px;
-  padding: clamp(11px, 1.5vh, 13px) 42px clamp(11px, 1.5vh, 13px) 44px;
+  padding: 12px 42px 12px 42px;
   color: #f8fafc;
   font-size: 14px;
   transition: all 0.25s ease;
@@ -777,7 +843,7 @@ const handleLogin = async () => {
   margin-top: 2px;
 }
 
-/* Bouton affichage mot de passe */
+/* Bouton toggle mot de passe */
 .toggle-pass {
   position: absolute;
   right: 14px;
@@ -796,7 +862,7 @@ const handleLogin = async () => {
   color: #cbd5e1;
 }
 
-/* Indicateur touche Majuscule */
+/* Indicateur Caps Lock */
 .caps-lock-hint {
   display: inline-flex;
   align-items: center;
@@ -885,13 +951,13 @@ const handleLogin = async () => {
   width: 100%;
   border: none;
   border-radius: 12px;
-  padding: clamp(11px, 1.5vh, 14px);
+  padding: 13px;
   font-size: 15px;
   font-weight: 700;
   color: white;
   background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
   cursor: pointer;
-  min-height: clamp(44px, 5.2vh, 50px);
+  min-height: 48px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -935,7 +1001,7 @@ const handleLogin = async () => {
 
 /* Pied de carte */
 .card-footer {
-  margin-top: clamp(12px, 1.8vh, 20px);
+  margin-top: 18px;
   text-align: center;
 }
 

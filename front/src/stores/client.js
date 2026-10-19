@@ -35,39 +35,44 @@ export const useClientStore = defineStore('client', {
     },
     async ensureWizardPoolLoaded(force = false) {
       if (!force && this.wizardPoolLoaded) return this.wizardPool
-      if (this.wizardPoolLoading) return this.wizardPool
+      if (this._wizardPoolPromise) return this._wizardPoolPromise
 
       this.wizardPoolLoading = true
-      try {
-        const perPage = 100
-        const maxPages = 50
-        let page = 1
-        let lastPage = 1
-        const all = []
+      this._wizardPoolPromise = (async () => {
+        try {
+          const perPage = 1000
+          const maxPages = 10
+          let page = 1
+          let lastPage = 1
+          const all = []
 
-        do {
-          const { data } = await http.get('/clients', {
-            params: {
-              page,
-              per_page: perPage,
-              with_vehicules: 1,
-            },
-            skipLoadingBar: true,
-          })
-          const rows = Array.isArray(data?.data) ? data.data : []
-          all.push(...rows)
+          do {
+            const { data } = await http.get('/clients', {
+              params: {
+                page,
+                per_page: perPage,
+                with_vehicules: 1,
+              },
+              skipLoadingBar: true,
+            })
+            const rows = Array.isArray(data?.data) ? data.data : []
+            all.push(...rows)
 
-          const lp = Number(data?.meta?.last_page || 1)
-          lastPage = Number.isFinite(lp) && lp > 0 ? lp : 1
-          page += 1
-        } while (page <= lastPage && page <= maxPages)
+            const lp = Number(data?.meta?.last_page || 1)
+            lastPage = Number.isFinite(lp) && lp > 0 ? lp : 1
+            page += 1
+          } while (page <= lastPage && page <= maxPages)
 
-        this.wizardPool = all
-        this.wizardPoolLoaded = true
-        return this.wizardPool
-      } finally {
-        this.wizardPoolLoading = false
-      }
+          this.wizardPool = all
+          this.wizardPoolLoaded = true
+          return this.wizardPool
+        } finally {
+          this.wizardPoolLoading = false
+          this._wizardPoolPromise = null
+        }
+      })()
+
+      return this._wizardPoolPromise
     },
   },
 })
