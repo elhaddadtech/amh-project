@@ -93,7 +93,11 @@
       <!-- ONGLET 1 : CENTRE & AGRÉMENT              -->
       <!-- ========================================== -->
       <q-tab-panel name="centre" class="q-pa-none">
+<<<<<<< HEAD
         <div class="column q-gutter-y-md">
+=======
+        <div class="column q-gutter-md">
+>>>>>>> 0cb62c2d1f91ebf604b72486a8dfe0f61a39391d
           <!-- Section 1 : Établissement & Agrément officiel -->
           <q-card flat bordered class="config-card">
             <q-card-section class="config-card-header row items-center justify-between">
@@ -247,7 +251,11 @@
       <!-- ONGLET 2 : LOGOS & IDENTITÉ VISUELLE       -->
       <!-- ========================================== -->
       <q-tab-panel name="assets" class="q-pa-none">
+<<<<<<< HEAD
         <div class="column q-gutter-y-md">
+=======
+        <div class="column q-gutter-md">
+>>>>>>> 0cb62c2d1f91ebf604b72486a8dfe0f61a39391d
           <q-banner rounded class="bg-blue-1 text-primary text-caption q-pa-sm">
             <template #avatar><q-icon name="info" color="primary" size="20px" /></template>
             Les logos téléchargés sont automatiquement convertis et injectés dans l'interface, les documents d'impression et les rapports PDF.
@@ -280,7 +288,11 @@
                 <q-separator />
 
                 <!-- Asset Card Body -->
+<<<<<<< HEAD
                 <div class="q-pa-md column q-gutter-y-sm col">
+=======
+                <div class="q-pa-md column q-gutter-sm col">
+>>>>>>> 0cb62c2d1f91ebf604b72486a8dfe0f61a39391d
                   <!-- Visual Preview Box -->
                   <div class="asset-preview-container" @click="openViewer(assetPreviewUrl(asset), asset.title)">
                     <img :src="assetPreviewUrl(asset)" :alt="asset.title || asset.asset_key" class="asset-img" />
@@ -373,7 +385,11 @@
       <q-tab-panel name="semac" class="q-pa-none">
         <div class="row q-col-gutter-md">
           <!-- Colonne Gauche : Paramètres & Upload -->
+<<<<<<< HEAD
           <div class="col-12 col-lg-7 column q-gutter-y-md">
+=======
+          <div class="col-12 col-lg-7 column q-gutter-md">
+>>>>>>> 0cb62c2d1f91ebf604b72486a8dfe0f61a39391d
             <q-card flat bordered class="config-card">
               <q-card-section class="config-card-header row items-center justify-between">
                 <div class="row items-center q-gutter-x-sm">
@@ -396,7 +412,11 @@
               </q-card-section>
               <q-separator />
 
+<<<<<<< HEAD
               <q-card-section class="q-pa-md column q-gutter-y-md">
+=======
+              <q-card-section class="q-pa-md column q-gutter-md">
+>>>>>>> 0cb62c2d1f91ebf604b72486a8dfe0f61a39391d
                 <q-banner
                   rounded
                   dense
@@ -559,7 +579,11 @@
       <!-- ONGLET 4 : RÉFÉRENCES RÉGLEMENTAIRES       -->
       <!-- ========================================== -->
       <q-tab-panel name="documents" class="q-pa-none">
+<<<<<<< HEAD
         <div class="column q-gutter-y-md">
+=======
+        <div class="column q-gutter-md">
+>>>>>>> 0cb62c2d1f91ebf604b72486a8dfe0f61a39391d
           <q-banner rounded class="bg-blue-1 text-primary text-caption q-pa-sm">
             <template #avatar><q-icon name="menu_book" color="primary" size="20px" /></template>
             Ces références et numéros de version sont légalement exigés par la norme NM ISO/CEI 17020 et figurent dans l'en-tête de chaque document d'intervention.
@@ -578,18 +602,29 @@
                   </q-badge>
                 </div>
                 <q-separator />
+<<<<<<< HEAD
                 <q-card-section class="q-pa-md">
                   <div class="row q-col-gutter-sm items-center">
                     <div class="col-12 col-sm-7">
+=======
+                <div class="q-pa-md column q-gutter-sm">
+                  <div class="row q-col-gutter-sm">
+                    <div class="col-7">
+>>>>>>> 0cb62c2d1f91ebf604b72486a8dfe0f61a39391d
                       <q-input v-model="form[doc.reference]" label="Référence officielle *" outlined dense>
                         <template #prepend><q-icon name="pin" size="18px" color="primary" /></template>
                       </q-input>
                     </div>
+<<<<<<< HEAD
                     <div class="col-12 col-sm-5">
+=======
+                    <div class="col-5">
+>>>>>>> 0cb62c2d1f91ebf604b72486a8dfe0f61a39391d
                       <q-input v-model="form[doc.version]" label="Version *" outlined dense>
                         <template #prepend><q-icon name="tag" size="18px" color="primary" /></template>
                       </q-input>
                     </div>
+<<<<<<< HEAD
                     <div v-if="doc.title" class="col-12 q-mt-xs">
                       <q-input v-model="form[doc.title]" label="Titre officiel affiché sur l'en-tête" outlined dense>
                         <template #prepend><q-icon name="title" size="18px" color="primary" /></template>
@@ -597,6 +632,15 @@
                     </div>
                   </div>
                 </q-card-section>
+=======
+                  </div>
+                  <div v-if="doc.title" class="q-mt-xs">
+                    <q-input v-model="form[doc.title]" label="Titre officiel affiché sur l'en-tête" outlined dense>
+                      <template #prepend><q-icon name="title" size="18px" color="primary" /></template>
+                    </q-input>
+                  </div>
+                </div>
+>>>>>>> 0cb62c2d1f91ebf604b72486a8dfe0f61a39391d
               </q-card>
             </div>
           </div>

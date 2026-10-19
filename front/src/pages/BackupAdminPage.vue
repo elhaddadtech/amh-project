@@ -206,7 +206,11 @@
       <!-- ONGLET 1 : PLANIFICATION & STOCKAGE        -->
       <!-- ========================================== -->
       <q-tab-panel name="schedule" class="q-pa-none">
+<<<<<<< HEAD
         <div class="column q-gutter-y-md">
+=======
+        <div class="column q-gutter-md">
+>>>>>>> 0cb62c2d1f91ebf604b72486a8dfe0f61a39391d
           <!-- Section 1 : Automatisation & Fréquence -->
           <q-card flat bordered class="config-card">
             <q-card-section class="config-card-header row items-center justify-between">
@@ -418,7 +422,11 @@
       <!-- ONGLET 2 : CLOUD GOOGLE DRIVE              -->
       <!-- ========================================== -->
       <q-tab-panel name="drive" class="q-pa-none">
+<<<<<<< HEAD
         <div class="column q-gutter-y-md">
+=======
+        <div class="column q-gutter-md">
+>>>>>>> 0cb62c2d1f91ebf604b72486a8dfe0f61a39391d
           <q-card flat bordered class="config-card">
             <q-card-section class="config-card-header row items-center justify-between">
               <div class="row items-center q-gutter-x-sm">
@@ -441,7 +449,11 @@
             </q-card-section>
             <q-separator />
 
+<<<<<<< HEAD
             <q-card-section class="q-pa-md column q-gutter-y-md">
+=======
+            <q-card-section class="q-pa-md column q-gutter-md">
+>>>>>>> 0cb62c2d1f91ebf604b72486a8dfe0f61a39391d
               <div class="row items-center justify-between bg-blue-1 text-primary q-pa-sm rounded-borders text-caption">
                 <div class="row items-center q-gutter-x-sm">
                   <q-icon name="info" size="20px" />
@@ -809,7 +821,11 @@
         </q-card-section>
         <q-separator />
 
+<<<<<<< HEAD
         <q-card-section v-if="selectedRun" class="q-pa-md column q-gutter-y-md">
+=======
+        <q-card-section v-if="selectedRun" class="q-pa-md column q-gutter-md">
+>>>>>>> 0cb62c2d1f91ebf604b72486a8dfe0f61a39391d
           <!-- Mini recap cards -->
           <div class="row q-col-gutter-sm">
             <div class="col-6 col-sm-3">

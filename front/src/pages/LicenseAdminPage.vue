@@ -186,7 +186,11 @@
       <!-- ONGLET 1 : LICENCE MAC & SÉRIAL           -->
       <!-- ========================================== -->
       <q-tab-panel name="mac" class="q-pa-none">
+<<<<<<< HEAD
         <div class="column q-gutter-y-md">
+=======
+        <div class="column q-gutter-md">
+>>>>>>> 0cb62c2d1f91ebf604b72486a8dfe0f61a39391d
           <!-- Alerte d'état matériel -->
           <div
             class="mac-banner row items-center justify-between q-pa-md"
@@ -329,7 +333,11 @@
             </q-card-section>
             <q-separator />
 
+<<<<<<< HEAD
             <q-card-section class="q-pa-md column q-gutter-y-md">
+=======
+            <q-card-section class="q-pa-md column q-gutter-md">
+>>>>>>> 0cb62c2d1f91ebf604b72486a8dfe0f61a39391d
               <div class="row q-col-gutter-md items-center">
                 <div class="col-12 col-md-4">
                   <q-btn
@@ -415,7 +423,11 @@
       <!-- ONGLET 2 : PARAMÈTRES TERRAIN & ROUTAGE   -->
       <!-- ========================================== -->
       <q-tab-panel name="terrain" class="q-pa-none">
+<<<<<<< HEAD
         <div class="column q-gutter-y-md">
+=======
+        <div class="column q-gutter-md">
+>>>>>>> 0cb62c2d1f91ebf604b72486a8dfe0f61a39391d
           <q-card flat bordered class="config-card">
             <q-card-section class="config-card-header row items-center justify-between">
               <div class="row items-center q-gutter-x-sm">
@@ -431,7 +443,11 @@
             </q-card-section>
             <q-separator />
 
+<<<<<<< HEAD
             <q-card-section class="q-pa-md column q-gutter-y-md">
+=======
+            <q-card-section class="q-pa-md column q-gutter-md">
+>>>>>>> 0cb62c2d1f91ebf604b72486a8dfe0f61a39391d
               <!-- Re-vérification terrain switch -->
               <div class="control-box">
                 <div class="row items-center justify-between no-wrap">
@@ -533,7 +549,11 @@
       <!-- ONGLET 3 : ALERTES SONORES                -->
       <!-- ========================================== -->
       <q-tab-panel name="audio" class="q-pa-none">
+<<<<<<< HEAD
         <div class="column q-gutter-y-md">
+=======
+        <div class="column q-gutter-md">
+>>>>>>> 0cb62c2d1f91ebf604b72486a8dfe0f61a39391d
           <q-card flat bordered class="config-card">
             <q-card-section class="config-card-header row items-center justify-between">
               <div class="row items-center q-gutter-x-sm">
@@ -558,7 +578,11 @@
             </q-card-section>
             <q-separator />
 
+<<<<<<< HEAD
             <q-card-section class="q-pa-md column q-gutter-y-md">
+=======
+            <q-card-section class="q-pa-md column q-gutter-md">
+>>>>>>> 0cb62c2d1f91ebf604b72486a8dfe0f61a39391d
               <!-- Player box -->
               <div class="audio-player-box row items-center justify-between q-pa-md">
                 <div class="row items-center q-gutter-x-md">
