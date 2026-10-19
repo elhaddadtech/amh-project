@@ -187,114 +187,632 @@
       </template>
     </q-banner>
 
-    <q-card v-if="demande" flat bordered class="q-mb-md">
-      <q-card-section class="history-head">
-        <div>
-          <div class="text-h6">Demande {{ demande.numero_demande }}</div>
-          <div class="text-body2 text-grey-7">
-            ODS {{ valueOrDash(demande.numero_ordre_service) }} ·
-            {{ prestationsLabel }}
+    <!-- ==================== APERÇU MASTER HERO CARD ==================== -->
+    <q-card v-if="demande" flat class="demand-overview-card q-mb-lg">
+      <div class="overview-header-wrapper">
+        <div class="overview-header">
+          <div class="overview-title-block">
+            <div class="overview-icon-wrap">
+              <q-icon name="assignment" size="28px" />
+            </div>
+            <div>
+              <div class="overview-reference-row">
+                <span class="overview-title">Demande {{ demande.numero_demande || ('#' + demande.id) }}</span>
+                <q-btn
+                  flat
+                  round
+                  dense
+                  icon="content_copy"
+                  size="11px"
+                  class="overview-copy-btn"
+                  @click="copyText(demande.numero_demande || demande.id, 'N° Demande')"
+                >
+                  <q-tooltip>Copier le N° de demande</q-tooltip>
+                </q-btn>
+              </div>
+              <div class="overview-submeta">
+                <span class="meta-item">
+                  <q-icon name="tag" size="14px" class="q-mr-xs text-primary" />
+                  ODS : <strong>{{ valueOrDash(demande.numero_ordre_service) }}</strong>
+                </span>
+                <span class="meta-separator">·</span>
+                <span class="meta-item">
+                  <q-icon name="build_circle" size="14px" class="q-mr-xs text-teal" />
+                  {{ prestationsLabel }}
+                </span>
+                <span v-if="demande.date_demande" class="meta-separator">·</span>
+                <span v-if="demande.date_demande" class="meta-item">
+                  <q-icon name="event" size="14px" class="q-mr-xs text-grey-6" />
+                  {{ formatDate(demande.date_demande) }}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div class="overview-status-block">
+            <div class="overview-status-pill" :class="`status--${getStatutBadgeColor(demande.statut)}`">
+              <q-icon :name="getStatutIcon(demande.statut)" size="18px" class="q-mr-xs" />
+              <span>{{ libelleStatut(demande.statut) }}</span>
+            </div>
+            <div class="overview-actions-row q-mt-xs">
+              <q-btn
+                flat
+                dense
+                no-caps
+                size="12px"
+                icon="content_copy"
+                label="Copier synthèse"
+                class="overview-btn-action"
+                @click="copyFullDossier"
+              >
+                <q-tooltip>Copier toutes les informations du dossier</q-tooltip>
+              </q-btn>
+              <q-btn
+                flat
+                dense
+                no-caps
+                size="12px"
+                icon="open_in_new"
+                label="Voir aux demandes"
+                class="overview-btn-action"
+                :to="{ path: '/demandes', query: { q: demande.numero_demande || demande.id } }"
+              >
+                <q-tooltip>Rechercher cette demande dans la liste</q-tooltip>
+              </q-btn>
+            </div>
           </div>
         </div>
-        <q-chip square color="blue-grey-8" text-color="white" :label="libelleStatut(demande.statut)" />
-      </q-card-section>
 
-      <q-separator />
-
-      <q-card-section>
-        <div class="history-grid">
-          <section v-for="section in summarySections" :key="section.title" class="history-section">
-            <div class="history-section__title">{{ section.title }}</div>
-            <div class="history-kv" v-for="row in section.rows" :key="row.label">
-              <span>{{ row.label }}</span>
-              <strong>{{ valueOrDash(row.value) }}</strong>
+        <!-- Highlights Strip (4 Key Tiles) -->
+        <div class="overview-highlights-grid">
+          <div class="highlight-tile">
+            <div class="highlight-tile__icon-box tile--client">
+              <q-icon name="business" size="20px" />
             </div>
-          </section>
+            <div class="highlight-tile__content">
+              <div class="highlight-label">CLIENT PRINCIPAL</div>
+              <div class="highlight-val" :title="demande.client?.nom">
+                {{ valueOrDash(demande.client?.nom) }}
+              </div>
+              <div class="highlight-sub">
+                {{ demande.client?.ice ? `ICE: ${demande.client.ice}` : (demande.client?.telephone || 'Aucun contact') }}
+              </div>
+            </div>
+          </div>
+
+          <div class="highlight-tile">
+            <div class="highlight-tile__icon-box tile--vehicle">
+              <q-icon name="directions_car" size="20px" />
+            </div>
+            <div class="highlight-tile__content">
+              <div class="highlight-label">VÉHICULE</div>
+              <div class="highlight-val">
+                <span class="plate-text-pill">{{ valueOrDash(demande.vehicule?.immatriculation) }}</span>
+              </div>
+              <div class="highlight-sub">
+                {{ demande.vehicule?.marque || 'Marque non spécifiée' }} · {{ demande.vehicule?.numero_chassis ? `VIN: ${demande.vehicule.numero_chassis}` : 'Sans VIN' }}
+              </div>
+            </div>
+          </div>
+
+          <div class="highlight-tile">
+            <div class="highlight-tile__icon-box tile--chrono">
+              <q-icon name="speed" size="20px" />
+            </div>
+            <div class="highlight-tile__content">
+              <div class="highlight-label">CHRONOTACHYGRAPHE</div>
+              <div class="highlight-val" :title="`${demande.chronotachygraphe?.marque || ''} ${demande.chronotachygraphe?.type_modele || ''}`">
+                {{ demande.chronotachygraphe?.marque ? `${demande.chronotachygraphe.marque} ${demande.chronotachygraphe.type_modele || ''}` : 'Non spécifié' }}
+              </div>
+              <div class="highlight-sub">
+                S/N : {{ valueOrDash(demande.chronotachygraphe?.numero_serie) }}
+              </div>
+            </div>
+          </div>
+
+          <div class="highlight-tile">
+            <div class="highlight-tile__icon-box tile--tech">
+              <q-icon name="engineering" size="20px" />
+            </div>
+            <div class="highlight-tile__content">
+              <div class="highlight-label">INTERVENANT ASSIGNÉ</div>
+              <div class="highlight-val">
+                {{ valueOrDash(demande.assigned_user?.nom) }}
+              </div>
+              <div class="highlight-sub">
+                {{ demande.assigned_user?.role_label || demande.assigned_user?.role || (demande.created_by_user ? `Créateur : ${demande.created_by_user.nom}` : 'Non assigné') }}
+              </div>
+            </div>
+          </div>
         </div>
-      </q-card-section>
+      </div>
     </q-card>
 
-    <q-banner v-if="demande && nonConformInfo" rounded class="history-nonconform q-mb-md">
+    <!-- ==================== 4 CORE PILLAR CARDS ==================== -->
+    <div v-if="demande" class="row q-col-gutter-md q-mb-lg">
+      <!-- 1. Dossier & Références -->
+      <div class="col-12 col-md-6 col-lg-3">
+        <q-card flat class="info-pillar-card pillar--dossier">
+          <div class="info-pillar-header">
+            <div class="pillar-icon-box">
+              <q-icon name="folder_special" size="20px" />
+            </div>
+            <div class="pillar-title-block">
+              <div class="pillar-title">Dossier & Références</div>
+              <div class="pillar-subtitle">Identifiants officiels</div>
+            </div>
+            <q-badge color="primary" class="q-ml-auto" :label="`ID #${demande.id}`" />
+          </div>
+          <q-separator />
+          <div class="info-pillar-body">
+            <div class="info-item-row">
+              <span class="info-item-label">N° Demande</span>
+              <div class="info-item-val-group">
+                <span class="info-item-value text-weight-bold">{{ valueOrDash(demande.numero_demande) }}</span>
+                <q-btn
+                  v-if="demande.numero_demande"
+                  flat
+                  round
+                  dense
+                  size="10px"
+                  icon="content_copy"
+                  class="mini-copy-btn"
+                  @click="copyText(demande.numero_demande, 'N° Demande')"
+                />
+              </div>
+            </div>
+            <div class="info-item-row">
+              <span class="info-item-label">N° Ordre de service (ODS)</span>
+              <div class="info-item-val-group">
+                <span class="info-item-value font-mono">{{ valueOrDash(demande.numero_ordre_service) }}</span>
+                <q-btn
+                  v-if="demande.numero_ordre_service"
+                  flat
+                  round
+                  dense
+                  size="10px"
+                  icon="content_copy"
+                  class="mini-copy-btn"
+                  @click="copyText(demande.numero_ordre_service, 'N° ODS')"
+                />
+              </div>
+            </div>
+            <div class="info-item-row">
+              <span class="info-item-label">N° Rapport vérification</span>
+              <div class="info-item-val-group">
+                <span class="info-item-value font-mono">{{ valueOrDash(demande.numero_rapport_verification) }}</span>
+                <q-btn
+                  v-if="demande.numero_rapport_verification"
+                  flat
+                  round
+                  dense
+                  size="10px"
+                  icon="content_copy"
+                  class="mini-copy-btn"
+                  @click="copyText(demande.numero_rapport_verification, 'N° Rapport')"
+                />
+              </div>
+            </div>
+            <div class="info-item-row">
+              <span class="info-item-label">N° Certificat</span>
+              <div class="info-item-val-group">
+                <span
+                  class="info-item-value font-mono"
+                  :class="{ 'text-positive text-weight-bold': demande.numero_certificat }"
+                >
+                  {{ valueOrDash(demande.numero_certificat) }}
+                </span>
+                <q-btn
+                  v-if="demande.numero_certificat"
+                  flat
+                  round
+                  dense
+                  size="10px"
+                  icon="content_copy"
+                  class="mini-copy-btn"
+                  @click="copyText(demande.numero_certificat, 'N° Certificat')"
+                />
+              </div>
+            </div>
+            <div class="info-item-row">
+              <span class="info-item-label">N° Fiche intervention</span>
+              <div class="info-item-val-group">
+                <span class="info-item-value font-mono">{{ valueOrDash(demande.numero_fiche_intervention) }}</span>
+              </div>
+            </div>
+            <div class="info-item-row">
+              <span class="info-item-label">Date création</span>
+              <span class="info-item-value text-caption">{{ formatDate(demande.date_demande) || '—' }}</span>
+            </div>
+            <div class="info-item-row">
+              <span class="info-item-label">Créé par</span>
+              <span class="info-item-value text-caption">{{ valueOrDash(demande.created_by_user?.nom) }}</span>
+            </div>
+          </div>
+        </q-card>
+      </div>
+
+      <!-- 2. Client & Contact -->
+      <div class="col-12 col-md-6 col-lg-3">
+        <q-card flat class="info-pillar-card pillar--client">
+          <div class="info-pillar-header">
+            <div class="pillar-icon-box">
+              <q-icon name="business" size="20px" />
+            </div>
+            <div class="pillar-title-block">
+              <div class="pillar-title">Client & Contact</div>
+              <div class="pillar-subtitle">Données contractuelles</div>
+            </div>
+            <q-badge
+              :color="demande.client?.ice ? 'indigo-7' : 'teal-7'"
+              class="q-ml-auto"
+              :label="demande.client?.ice ? 'Entreprise' : 'Particulier'"
+            />
+          </div>
+          <q-separator />
+          <div class="info-pillar-body">
+            <div class="info-item-row highlight-row">
+              <span class="info-item-label">Nom / Société</span>
+              <span class="info-item-value text-weight-bold client-name">{{ valueOrDash(demande.client?.nom) }}</span>
+            </div>
+            <div class="info-item-row">
+              <span class="info-item-label">Identifiant ICE</span>
+              <div class="info-item-val-group">
+                <span class="info-item-value font-mono">{{ valueOrDash(demande.client?.ice) }}</span>
+                <q-btn
+                  v-if="demande.client?.ice"
+                  flat
+                  round
+                  dense
+                  size="10px"
+                  icon="content_copy"
+                  class="mini-copy-btn"
+                  @click="copyText(demande.client.ice, 'ICE Client')"
+                />
+              </div>
+            </div>
+            <div class="info-item-row">
+              <span class="info-item-label">CIN</span>
+              <div class="info-item-val-group">
+                <span class="info-item-value font-mono">{{ valueOrDash(demande.client?.cin) }}</span>
+                <q-btn
+                  v-if="demande.client?.cin"
+                  flat
+                  round
+                  dense
+                  size="10px"
+                  icon="content_copy"
+                  class="mini-copy-btn"
+                  @click="copyText(demande.client.cin, 'CIN')"
+                />
+              </div>
+            </div>
+            <div class="info-item-row">
+              <span class="info-item-label">Téléphone</span>
+              <div class="info-item-val-group">
+                <a
+                  v-if="demande.client?.telephone"
+                  :href="`tel:${demande.client.telephone}`"
+                  class="info-link"
+                >
+                  <q-icon name="call" size="13px" class="q-mr-xs" />
+                  {{ demande.client.telephone }}
+                </a>
+                <span v-else class="info-item-value">—</span>
+              </div>
+            </div>
+            <div class="info-item-row">
+              <span class="info-item-label">Email</span>
+              <div class="info-item-val-group">
+                <a
+                  v-if="demande.client?.email"
+                  :href="`mailto:${demande.client.email}`"
+                  class="info-link text-truncate"
+                >
+                  <q-icon name="mail" size="13px" class="q-mr-xs" />
+                  {{ demande.client.email }}
+                </a>
+                <span v-else class="info-item-value">—</span>
+              </div>
+            </div>
+            <div class="info-item-row">
+              <span class="info-item-label">Adresse</span>
+              <span class="info-item-value text-caption">{{ valueOrDash(demande.client?.adresse) }}</span>
+            </div>
+          </div>
+        </q-card>
+      </div>
+
+      <!-- 3. Véhicule & Carte Grise -->
+      <div class="col-12 col-md-6 col-lg-3">
+        <q-card flat class="info-pillar-card pillar--vehicle">
+          <div class="info-pillar-header">
+            <div class="pillar-icon-box">
+              <q-icon name="directions_car" size="20px" />
+            </div>
+            <div class="pillar-title-block">
+              <div class="pillar-title">Véhicule</div>
+              <div class="pillar-subtitle">Immatriculation & Châssis</div>
+            </div>
+            <div class="moroccan-plate-badge q-ml-auto">
+              <span class="plate-text">{{ demande.vehicule?.immatriculation || '—' }}</span>
+              <span class="plate-flag">MA</span>
+            </div>
+          </div>
+          <q-separator />
+          <div class="info-pillar-body">
+            <div class="info-item-row">
+              <span class="info-item-label">Immatriculation</span>
+              <div class="info-item-val-group">
+                <span class="info-item-value text-weight-bold">{{ valueOrDash(demande.vehicule?.immatriculation) }}</span>
+                <q-btn
+                  v-if="demande.vehicule?.immatriculation"
+                  flat
+                  round
+                  dense
+                  size="10px"
+                  icon="content_copy"
+                  class="mini-copy-btn"
+                  @click="copyText(demande.vehicule.immatriculation, 'Immatriculation')"
+                />
+              </div>
+            </div>
+            <div class="info-item-row">
+              <span class="info-item-label">N° Châssis (VIN)</span>
+              <div class="info-item-val-group">
+                <span class="info-item-value font-mono vin-code">{{ valueOrDash(demande.vehicule?.numero_chassis) }}</span>
+                <q-btn
+                  v-if="demande.vehicule?.numero_chassis"
+                  flat
+                  round
+                  dense
+                  size="10px"
+                  icon="content_copy"
+                  class="mini-copy-btn"
+                  @click="copyText(demande.vehicule.numero_chassis, 'N° Châssis')"
+                />
+              </div>
+            </div>
+            <div class="info-item-row">
+              <span class="info-item-label">Marque</span>
+              <span class="info-item-value text-weight-medium">{{ valueOrDash(demande.vehicule?.marque) }}</span>
+            </div>
+            <div class="info-item-row">
+              <span class="info-item-label">Genre / Type</span>
+              <span class="info-item-value">{{ valueOrDash(demande.vehicule?.type_vehicule) }}</span>
+            </div>
+            <div class="info-item-row">
+              <span class="info-item-label">Date 1ère MEC</span>
+              <span class="info-item-value text-caption">{{ formatDate(demande.vehicule?.date_mec) || '—' }}</span>
+            </div>
+            <div class="info-item-row">
+              <span class="info-item-label">Kilométrage</span>
+              <span class="info-item-value">
+                <q-badge color="teal-1" text-color="teal-10" class="text-weight-bold">
+                  {{ demande.vehicule?.kilometrage_actuel ? `${Number(demande.vehicule.kilometrage_actuel).toLocaleString('fr-FR')} km` : '—' }}
+                </q-badge>
+              </span>
+            </div>
+          </div>
+        </q-card>
+      </div>
+
+      <!-- 4. Chronotachygraphe & Étalonnage -->
+      <div class="col-12 col-md-6 col-lg-3">
+        <q-card flat class="info-pillar-card pillar--chrono">
+          <div class="info-pillar-header">
+            <div class="pillar-icon-box">
+              <q-icon name="speed" size="20px" />
+            </div>
+            <div class="pillar-title-block">
+              <div class="pillar-title">Chronotachygraphe</div>
+              <div class="pillar-subtitle">Appareil & Constantes</div>
+            </div>
+            <q-badge color="amber-9" class="q-ml-auto" :label="demande.chronotachygraphe?.marque || 'Appareil'" />
+          </div>
+          <q-separator />
+          <div class="info-pillar-body">
+            <div class="info-item-row">
+              <span class="info-item-label">Marque & Modèle</span>
+              <span class="info-item-value text-weight-bold">
+                {{ demande.chronotachygraphe?.marque || '—' }} {{ demande.chronotachygraphe?.type_modele || '' }}
+              </span>
+            </div>
+            <div class="info-item-row">
+              <span class="info-item-label">N° de série</span>
+              <div class="info-item-val-group">
+                <span class="info-item-value font-mono">{{ valueOrDash(demande.chronotachygraphe?.numero_serie) }}</span>
+                <q-btn
+                  v-if="demande.chronotachygraphe?.numero_serie"
+                  flat
+                  round
+                  dense
+                  size="10px"
+                  icon="content_copy"
+                  class="mini-copy-btn"
+                  @click="copyText(demande.chronotachygraphe.numero_serie, 'N° Série Chronotachygraphe')"
+                />
+              </div>
+            </div>
+            <div class="info-item-row">
+              <span class="info-item-label">Homologation</span>
+              <span class="info-item-value font-mono">{{ valueOrDash(demande.chronotachygraphe?.numero_homologation) }}</span>
+            </div>
+
+            <!-- Dashboard Mini-Matrice W et K -->
+            <div class="chrono-metrology-matrix q-mt-xs">
+              <div class="matrix-head">
+                <q-icon name="tune" size="14px" class="q-mr-xs text-amber-9" />
+                <span>Paramètres d'étalonnage</span>
+              </div>
+              <div class="matrix-grid">
+                <div class="matrix-cell">
+                  <div class="matrix-cell__title">Coeff W</div>
+                  <div class="matrix-cell__vals">
+                    <span class="val-pill pill--ins" title="W Installé">
+                      <small>Ins:</small> {{ valueOrDash(demande.chronotachygraphe?.coefficient_w_installe) }}
+                    </span>
+                    <span class="val-pill pill--cor" title="W Corrigé">
+                      <small>Cor:</small> {{ valueOrDash(demande.chronotachygraphe?.coefficient_w_corrige) }}
+                    </span>
+                  </div>
+                </div>
+                <div class="matrix-cell">
+                  <div class="matrix-cell__title">Constante K</div>
+                  <div class="matrix-cell__vals">
+                    <span class="val-pill pill--ins" title="K Installé">
+                      <small>Ins:</small> {{ valueOrDash(demande.chronotachygraphe?.constante_k_installe) }}
+                    </span>
+                    <span class="val-pill pill--cor" title="K Corrigé">
+                      <small>Cor:</small> {{ valueOrDash(demande.chronotachygraphe?.constante_k_corrige) }}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </q-card>
+      </div>
+    </div>
+
+    <!-- ==================== BANNER NON CONFORMITE ==================== -->
+    <q-banner v-if="demande && nonConformInfo" rounded class="history-nonconform q-mb-lg">
       <template #avatar>
-        <q-icon :name="nonConformInfo.icon" size="30px" />
+        <q-icon :name="nonConformInfo.icon" size="32px" class="text-negative" />
       </template>
       <div class="text-weight-bold text-subtitle1">{{ nonConformInfo.title }}</div>
       <div class="text-body2 q-mt-xs">
-        <strong>Cause :</strong> {{ nonConformInfo.motif || '—' }}
+        <strong>Motif / Cause :</strong> {{ nonConformInfo.motif || '—' }}
       </div>
-      <div v-if="nonConformInfo.par || nonConformInfo.date" class="text-caption q-mt-xs">
-        {{ nonConformInfo.par ? `Par ${nonConformInfo.par}` : '' }}{{ nonConformInfo.role ? ` (${nonConformInfo.role})` : ''
-        }}{{ nonConformInfo.date ? ` · ${nonConformInfo.date}` : '' }}
+      <div v-if="nonConformInfo.par || nonConformInfo.date" class="text-caption q-mt-xs text-grey-8">
+        {{ nonConformInfo.par ? `Signalé par ${nonConformInfo.par}` : '' }}{{ nonConformInfo.role ? ` (${nonConformInfo.role})` : ''
+        }}{{ nonConformInfo.date ? ` · le ${nonConformInfo.date}` : '' }}
       </div>
     </q-banner>
 
-    <q-card v-if="demande" flat bordered class="q-mb-md">
-      <q-card-section>
-        <div class="row items-center">
-          <div class="col">
-            <div class="text-subtitle1 text-weight-medium">Scénario / Parcours de la demande</div>
-            <div class="text-caption text-grey-6">{{ prestationsLabel }}</div>
+    <!-- ==================== WORKFLOW TRACKER (SCÉNARIO) ==================== -->
+    <q-card v-if="demande" flat class="workflow-tracker-card q-mb-lg">
+      <div class="workflow-tracker-header">
+        <div class="row items-center justify-between no-wrap">
+          <div class="row items-center q-gutter-x-sm">
+            <div class="workflow-header-icon">
+              <q-icon name="alt_route" size="22px" />
+            </div>
+            <div>
+              <div class="workflow-header-title">Parcours & Progression de la Demande</div>
+              <div class="workflow-header-subtitle">
+                {{ prestationsLabel }} · {{ scenarioSteps.filter((s) => s.done).length }} / {{ scenarioSteps.length }} étape(s) franchie(s)
+              </div>
+            </div>
           </div>
+          <q-badge
+            :color="demande.statut === 'validee' ? 'positive' : demande.statut === 'rejetee' ? 'negative' : 'primary'"
+            class="text-weight-bold q-pa-sm"
+          >
+            {{ libelleStatut(demande.statut) }}
+          </q-badge>
         </div>
-        <div class="row wrap items-center q-gutter-xs q-mt-sm">
+      </div>
+      <q-separator />
+      <div class="workflow-tracker-body">
+        <div class="workflow-steps-track">
           <template v-for="(step, i) in scenarioSteps" :key="step.key">
-            <q-icon v-if="i > 0" name="chevron_right" size="18px" color="grey-5" />
-            <q-chip
-              square
-              :icon="step.icon"
-              :color="step.fail ? 'red-2' : step.done ? 'green-2' : 'grey-3'"
-              :text-color="step.fail ? 'red-10' : step.done ? 'green-10' : 'grey-8'"
+            <div
+              class="workflow-step-node"
+              :class="{
+                'step--done': step.done,
+                'step--fail': step.fail,
+                'step--pending': !step.done && !step.fail,
+              }"
             >
-              {{ step.label }}
-              <span v-if="step.date" class="text-weight-regular">&nbsp;· {{ step.date }}</span>
-            </q-chip>
+              <div class="node-icon-circle">
+                <q-icon :name="step.fail ? 'priority_high' : step.done ? 'check' : step.icon" size="18px" />
+              </div>
+              <div class="node-info">
+                <div class="node-title">{{ step.label }}</div>
+                <div class="node-date">
+                  <q-icon v-if="step.date" name="schedule" size="11px" class="q-mr-xs" />
+                  {{ step.date || (step.done ? 'Validé' : 'En attente') }}
+                </div>
+              </div>
+            </div>
+            <div
+              v-if="i < scenarioSteps.length - 1"
+              class="workflow-step-connector"
+              :class="{ 'connector--active': step.done }"
+            />
           </template>
         </div>
-      </q-card-section>
+      </div>
     </q-card>
 
-    <q-card v-if="demande && photosDocuments.length" flat bordered class="q-mb-md">
-      <q-card-section>
-        <div class="text-subtitle1 text-weight-medium">Photos et documents</div>
-        <div class="text-caption text-grey-6">{{ photosDocuments.length }} fichier(s)</div>
-      </q-card-section>
+    <!-- ==================== PROOF GALLERY (PHOTOS & DOCUMENTS) ==================== -->
+    <q-card v-if="demande && photosDocuments.length" flat class="proof-gallery-card q-mb-lg">
+      <div class="proof-gallery-header">
+        <div class="row items-center justify-between">
+          <div class="row items-center q-gutter-x-sm">
+            <div class="proof-header-icon">
+              <q-icon name="photo_library" size="22px" />
+            </div>
+            <div>
+              <div class="proof-header-title">Galerie des Pièces & Justificatifs</div>
+              <div class="proof-header-subtitle">
+                {{ photosDocuments.length }} document(s) et prise(s) de vue attachés
+              </div>
+            </div>
+          </div>
+          <q-chip dense color="teal-1" text-color="teal-10" icon="verified" :label="`${photosDocuments.length} pièces`" />
+        </div>
+      </div>
       <q-separator />
-      <q-card-section>
-        <div class="history-photos-grid">
-          <a
+      <div class="proof-gallery-body">
+        <div class="proof-photos-grid">
+          <div
             v-for="ph in photosDocuments"
             :key="ph.id"
-            :href="ph.url"
-            target="_blank"
-            class="history-photo-card"
+            class="proof-photo-item"
             @click="openPhoto($event, ph)"
           >
-            <q-img
-              v-if="photoBlobUrls[ph.id]"
-              :src="photoBlobUrls[ph.id]"
-              :alt="photoLabel(ph)"
-              fit="cover"
-              class="history-photo-img"
-              @error="onPhotoImgError(ph)"
-            >
-              <q-badge color="dark" class="history-photo-zoom-hint">
-                <q-icon name="zoom_in" size="14px" class="q-mr-xs" />Zoom
-              </q-badge>
-            </q-img>
-            <div v-else-if="nonImagePhotoIds.has(ph.id)" class="history-photo-placeholder column flex-center">
-              <q-icon :name="photoFileIcon(ph)" size="32px" />
-              <div class="text-caption q-mt-xs">{{ photoFileExt(ph) || 'Fichier' }}</div>
+            <div class="proof-photo-wrapper">
+              <q-img
+                v-if="photoBlobUrls[ph.id]"
+                :src="photoBlobUrls[ph.id]"
+                :alt="photoLabel(ph)"
+                fit="cover"
+                class="proof-photo-img"
+                @error="onPhotoImgError(ph)"
+              >
+                <div class="proof-hover-overlay">
+                  <q-icon name="zoom_in" size="28px" color="white" />
+                  <span class="overlay-text">Agrandir</span>
+                </div>
+              </q-img>
+              <div v-else-if="nonImagePhotoIds.has(ph.id)" class="proof-file-placeholder column flex-center">
+                <q-icon :name="photoFileIcon(ph)" size="36px" color="primary" />
+                <div class="file-ext-pill q-mt-xs">{{ photoFileExt(ph) || 'FICHIER' }}</div>
+                <div class="text-caption text-grey-7 q-mt-xs">Cliquer pour ouvrir</div>
+              </div>
+              <div v-else class="proof-loading-placeholder column flex-center">
+                <q-spinner-dots size="32px" color="primary" />
+                <div class="text-caption text-grey-6 q-mt-xs">Chargement...</div>
+              </div>
+
+              <!-- Top Type Tag -->
+              <div class="proof-type-tag">
+                {{ photoFileExt(ph) ? `${photoFileExt(ph)}` : 'PHOTO' }}
+              </div>
             </div>
-            <div v-else class="history-photo-placeholder column flex-center">
-              <q-icon name="image" size="32px" />
-              <div class="text-caption q-mt-xs">Chargement...</div>
+
+            <div class="proof-photo-caption">
+              <div class="caption-title" :title="photoLabel(ph)">{{ photoLabel(ph) }}</div>
+              <div class="caption-action">
+                <q-icon name="visibility" size="13px" class="q-mr-xs" />
+                <span>Visualiser</span>
+              </div>
             </div>
-            <div class="history-photo-label">
-              {{ photoLabel(ph) }}
-            </div>
-          </a>
+          </div>
         </div>
-      </q-card-section>
+      </div>
     </q-card>
 
     <div v-if="demande" class="row q-col-gutter-md">
@@ -797,6 +1315,84 @@ function libelleStatut(value) {
   const key = String(value).trim()
   if (!key) return VALEUR_ABSENTE
   return STATUT_LABELS[key] || humanizeStatut(key)
+}
+
+function getStatutBadgeColor(statut) {
+  const s = String(statut || '').toLowerCase()
+  if (s === 'validee') return 'positive'
+  if (s === 'rejetee' || s === 'annulee') return 'negative'
+  if (s.includes('attente')) return 'warning'
+  if (s.includes('cours') || s.includes('technicien')) return 'primary'
+  if (s === 'brouillon') return 'primary'
+  return 'primary'
+}
+
+function getStatutIcon(statut) {
+  const s = String(statut || '').toLowerCase()
+  if (s === 'validee') return 'verified'
+  if (s === 'rejetee') return 'cancel'
+  if (s === 'annulee') return 'block'
+  if (s.includes('attente')) return 'hourglass_top'
+  if (s.includes('cours')) return 'engineering'
+  if (s === 'brouillon') return 'edit_note'
+  return 'info'
+}
+
+function copyText(text, label = 'Information') {
+  if (!text) return
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(String(text)).then(() => {
+      $q.notify({
+        type: 'positive',
+        message: `${label} copié dans le presse-papiers`,
+        timeout: 1800,
+        icon: 'content_copy',
+      })
+    }).catch(() => {
+      fallbackCopy(text, label)
+    })
+  } else {
+    fallbackCopy(text, label)
+  }
+}
+
+function fallbackCopy(text, label) {
+  try {
+    const el = document.createElement('textarea')
+    el.value = String(text)
+    el.style.position = 'fixed'
+    el.style.opacity = '0'
+    document.body.appendChild(el)
+    el.select()
+    document.execCommand('copy')
+    document.body.removeChild(el)
+    $q.notify({
+      type: 'positive',
+      message: `${label} copié dans le presse-papiers`,
+      timeout: 1800,
+      icon: 'content_copy',
+    })
+  } catch {
+    $q.notify({
+      type: 'warning',
+      message: 'Impossible de copier automatiquement',
+    })
+  }
+}
+
+function copyFullDossier() {
+  const d = demande.value
+  if (!d) return
+  const lines = [
+    `DEMANDE N°: ${d.numero_demande || d.id}`,
+    `ODS: ${d.numero_ordre_service || '—'}`,
+    `STATUT: ${libelleStatut(d.statut)}`,
+    `PRESTATIONS: ${prestationsLabel.value}`,
+    `CLIENT: ${d.client?.nom || '—'} (ICE: ${d.client?.ice || '—'}, Tél: ${d.client?.telephone || '—'})`,
+    `VÉHICULE: ${d.vehicule?.immatriculation || '—'} | VIN: ${d.vehicule?.numero_chassis || '—'} | Marque: ${d.vehicule?.marque || '—'}`,
+    `CHRONOTACHYGRAPHE: ${d.chronotachygraphe?.marque || '—'} ${d.chronotachygraphe?.type_modele || ''} (S/N: ${d.chronotachygraphe?.numero_serie || '—'})`,
+  ]
+  copyText(lines.join('\n'), 'Récapitulatif complet du dossier')
 }
 
 const ACTION_CATEGORIES = [
@@ -1549,6 +2145,977 @@ function interventionSections(iv) {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+}
+
+/* ============================================================
+   APERÇU ULTRA-MODERNE DE LA DEMANDE (NOUVEAU DESIGN UI / UX)
+   ============================================================ */
+
+/* --- Master Overview Hero Card --- */
+.demand-overview-card {
+  background: #ffffff;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.06);
+  transition: box-shadow 0.25s ease;
+}
+
+.demand-overview-card:hover {
+  box-shadow: 0 8px 30px -4px rgba(15, 23, 42, 0.1);
+}
+
+.overview-header-wrapper {
+  padding: 24px;
+  background: linear-gradient(180deg, #f8fafc 0%, #ffffff 100%);
+}
+
+.overview-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.overview-title-block {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.overview-icon-wrap {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 16px -4px rgba(59, 130, 246, 0.35);
+  flex-shrink: 0;
+}
+
+.overview-reference-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.overview-title {
+  font-size: 1.45rem;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.02em;
+}
+
+.overview-copy-btn {
+  color: #64748b;
+  opacity: 0.75;
+  transition: opacity 0.2s, transform 0.2s;
+}
+
+.overview-copy-btn:hover {
+  opacity: 1;
+  color: #2563eb;
+  transform: scale(1.1);
+}
+
+.overview-submeta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 0.88rem;
+  color: #475569;
+}
+
+.meta-item {
+  display: inline-flex;
+  align-items: center;
+}
+
+.meta-separator {
+  color: #cbd5e1;
+  font-weight: bold;
+}
+
+.overview-status-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.overview-status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 14px;
+  border-radius: 9999px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.overview-status-pill.status--positive {
+  background: #ecfdf5;
+  color: #065f46;
+  border: 1px solid #a7f3d0;
+}
+
+.overview-status-pill.status--negative {
+  background: #fff1f2;
+  color: #9f1239;
+  border: 1px solid #fecdd3;
+}
+
+.overview-status-pill.status--primary {
+  background: #eff6ff;
+  color: #1e40af;
+  border: 1px solid #bfdbfe;
+}
+
+.overview-status-pill.status--warning {
+  background: #fffbeb;
+  color: #92400e;
+  border: 1px solid #fde68a;
+}
+
+.overview-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.overview-btn-action {
+  font-size: 0.78rem;
+  color: #475569;
+  background: rgba(241, 245, 249, 0.8);
+  border-radius: 6px;
+  padding: 3px 8px;
+  transition: all 0.2s;
+}
+
+.overview-btn-action:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+/* Highlights Grid */
+.overview-highlights-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+}
+
+@media (max-width: 1024px) {
+  .overview-highlights-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .overview-highlights-grid {
+    grid-template-columns: 1fr;
+  }
+  .overview-status-block {
+    align-items: flex-start;
+  }
+}
+
+.highlight-tile {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.highlight-tile:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.06);
+}
+
+.highlight-tile__icon-box {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.tile--client {
+  background: #e0e7ff;
+  color: #4338ca;
+}
+
+.tile--vehicle {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.tile--chrono {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.tile--tech {
+  background: #f3e8ff;
+  color: #6b21a8;
+}
+
+.highlight-tile__content {
+  min-width: 0;
+  flex: 1;
+}
+
+.highlight-label {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #64748b;
+  margin-bottom: 2px;
+}
+
+.highlight-val {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.highlight-sub {
+  font-size: 0.78rem;
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 2px;
+}
+
+.plate-text-pill {
+  display: inline-block;
+  padding: 1px 8px;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  font-family: monospace;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #1e293b;
+}
+
+/* --- 4 Info Pillar Cards --- */
+.info-pillar-card {
+  background: #ffffff;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.info-pillar-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+}
+
+.pillar--dossier::before { background: linear-gradient(90deg, #2563eb, #60a5fa); }
+.pillar--client::before { background: linear-gradient(90deg, #6366f1, #a5b4fc); }
+.pillar--vehicle::before { background: linear-gradient(90deg, #059669, #34d399); }
+.pillar--chrono::before { background: linear-gradient(90deg, #d97706, #fbbf24); }
+
+.info-pillar-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.07);
+}
+
+.info-pillar-header {
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #ffffff;
+}
+
+.pillar-icon-box {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.pillar--dossier .pillar-icon-box { background: #eff6ff; color: #1d4ed8; }
+.pillar--client .pillar-icon-box { background: #eef2ff; color: #4338ca; }
+.pillar--vehicle .pillar-icon-box { background: #ecfdf5; color: #047857; }
+.pillar--chrono .pillar-icon-box { background: #fffbeb; color: #b45309; }
+
+.pillar-title-block {
+  min-width: 0;
+}
+
+.pillar-title {
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.2;
+}
+
+.pillar-subtitle {
+  font-size: 0.72rem;
+  color: #64748b;
+}
+
+.info-pillar-body {
+  padding: 8px 14px;
+  flex: 1;
+}
+
+.info-item-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 0;
+  border-bottom: 1px solid #f1f5f9;
+  font-size: 0.82rem;
+  gap: 8px;
+}
+
+.info-item-row:last-child {
+  border-bottom: none;
+}
+
+.info-item-row.highlight-row {
+  background: #f8fafc;
+  margin: 0 -14px;
+  padding: 8px 14px;
+  border-radius: 6px;
+}
+
+.info-item-label {
+  color: #64748b;
+  font-weight: 500;
+  flex-shrink: 0;
+}
+
+.info-item-val-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 65%;
+  justify-content: flex-end;
+}
+
+.info-item-value {
+  color: #0f172a;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.client-name {
+  color: #1e3a8a;
+  font-size: 0.9rem;
+}
+
+.mini-copy-btn {
+  color: #94a3b8;
+  opacity: 0.7;
+  transition: opacity 0.2s, color 0.2s;
+}
+
+.mini-copy-btn:hover {
+  opacity: 1;
+  color: #2563eb;
+}
+
+.info-link {
+  color: #2563eb;
+  text-decoration: none;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  transition: color 0.2s;
+}
+
+.info-link:hover {
+  color: #1d4ed8;
+  text-decoration: underline;
+}
+
+.font-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.8rem;
+}
+
+.vin-code {
+  letter-spacing: 0.04em;
+  background: #f1f5f9;
+  padding: 1px 6px;
+  border-radius: 4px;
+  color: #0f172a;
+}
+
+/* Moroccan License Plate Badge */
+.moroccan-plate-badge {
+  display: inline-flex;
+  align-items: center;
+  background: #ffffff;
+  border: 1.5px solid #1e293b;
+  border-radius: 6px;
+  padding: 1px 6px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.plate-text {
+  font-family: monospace;
+  font-weight: 800;
+  font-size: 0.78rem;
+  color: #0f172a;
+  letter-spacing: 0.05em;
+}
+
+.plate-flag {
+  margin-left: 6px;
+  padding-left: 5px;
+  border-left: 1px solid #cbd5e1;
+  font-size: 0.64rem;
+  font-weight: 900;
+  color: #dc2626;
+  letter-spacing: 0.02em;
+}
+
+/* Chrono Metrology Matrix */
+.chrono-metrology-matrix {
+  background: #fdf8f6;
+  border: 1px solid #fed7aa;
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin-top: 6px;
+}
+
+.matrix-head {
+  display: flex;
+  align-items: center;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #9a3412;
+  margin-bottom: 6px;
+}
+
+.matrix-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.matrix-cell {
+  background: #ffffff;
+  border: 1px solid #ffedd5;
+  border-radius: 6px;
+  padding: 6px 8px;
+}
+
+.matrix-cell__title {
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #7c2d12;
+  margin-bottom: 4px;
+}
+
+.matrix-cell__vals {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.val-pill {
+  font-family: monospace;
+  font-size: 0.72rem;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+
+.val-pill small {
+  font-size: 0.64rem;
+  font-weight: 700;
+  color: #64748b;
+  margin-right: 2px;
+}
+
+.pill--ins {
+  background: #f1f5f9;
+  color: #334155;
+}
+
+.pill--cor {
+  background: #ecfdf5;
+  color: #065f46;
+  font-weight: 700;
+}
+
+/* --- Workflow Tracker Card --- */
+.workflow-tracker-card {
+  background: #ffffff;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 4px 16px -2px rgba(15, 23, 42, 0.05);
+}
+
+.workflow-tracker-header {
+  padding: 16px 20px;
+  background: linear-gradient(180deg, #f8fafc 0%, #ffffff 100%);
+}
+
+.workflow-header-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: #eff6ff;
+  color: #2563eb;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.workflow-header-title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.workflow-header-subtitle {
+  font-size: 0.8rem;
+  color: #64748b;
+}
+
+.workflow-tracker-body {
+  padding: 24px 20px;
+  overflow-x: auto;
+}
+
+.workflow-steps-track {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 600px;
+}
+
+.workflow-step-node {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  position: relative;
+  z-index: 2;
+  width: 120px;
+}
+
+.node-icon-circle {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f1f5f9;
+  color: #94a3b8;
+  border: 2px solid #e2e8f0;
+  margin-bottom: 8px;
+  transition: all 0.3s ease;
+}
+
+.step--done .node-icon-circle {
+  background: #10b981;
+  color: #ffffff;
+  border-color: #059669;
+  box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.15);
+}
+
+.step--fail .node-icon-circle {
+  background: #ef4444;
+  color: #ffffff;
+  border-color: #dc2626;
+  box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.15);
+}
+
+.step--pending .node-icon-circle {
+  background: #f8fafc;
+  color: #64748b;
+  border-color: #cbd5e1;
+}
+
+.node-info {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.node-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #334155;
+  line-height: 1.25;
+}
+
+.step--done .node-title {
+  color: #065f46;
+}
+
+.step--fail .node-title {
+  color: #991b1b;
+}
+
+.node-date {
+  font-size: 0.72rem;
+  color: #64748b;
+  margin-top: 3px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.workflow-step-connector {
+  flex: 1;
+  height: 3px;
+  background: #e2e8f0;
+  margin: 0 8px;
+  position: relative;
+  top: -18px;
+  transition: background 0.3s ease;
+}
+
+.workflow-step-connector.connector--active {
+  background: linear-gradient(90deg, #10b981, #059669);
+}
+
+/* --- Proof Gallery Card --- */
+.proof-gallery-card {
+  background: #ffffff;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 4px 16px -2px rgba(15, 23, 42, 0.05);
+}
+
+.proof-gallery-header {
+  padding: 16px 20px;
+  background: linear-gradient(180deg, #f8fafc 0%, #ffffff 100%);
+}
+
+.proof-header-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: #ecfdf5;
+  color: #059669;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.proof-header-title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.proof-header-subtitle {
+  font-size: 0.8rem;
+  color: #64748b;
+}
+
+.proof-gallery-body {
+  padding: 20px;
+}
+
+.proof-photos-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 16px;
+}
+
+.proof-photo-item {
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #ffffff;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
+  display: flex;
+  flex-direction: column;
+}
+
+.proof-photo-item:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.1);
+  border-color: #93c5fd;
+}
+
+.proof-photo-wrapper {
+  position: relative;
+  height: 135px;
+  background: #f1f5f9;
+  overflow: hidden;
+}
+
+.proof-photo-img {
+  width: 100%;
+  height: 100%;
+}
+
+.proof-hover-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(15, 23, 42, 0.6);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.proof-photo-item:hover .proof-hover-overlay {
+  opacity: 1;
+}
+
+.overlay-text {
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  margin-top: 4px;
+}
+
+.proof-type-tag {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(15, 23, 42, 0.75);
+  color: #ffffff;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  backdrop-filter: blur(4px);
+  z-index: 2;
+}
+
+.proof-file-placeholder,
+.proof-loading-placeholder {
+  width: 100%;
+  height: 100%;
+  padding: 12px;
+}
+
+.file-ext-pill {
+  background: #e2e8f0;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #334155;
+}
+
+.proof-photo-caption {
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #ffffff;
+  border-top: 1px solid #f1f5f9;
+}
+
+.caption-title {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #1e293b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1;
+}
+
+.caption-action {
+  font-size: 0.72rem;
+  color: #2563eb;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Dark mode overrides pour les nouveaux éléments */
+body.body--dark .demand-overview-card,
+body.body--dark .info-pillar-card,
+body.body--dark .workflow-tracker-card,
+body.body--dark .proof-gallery-card {
+  background: #111827;
+  border-color: rgba(148, 163, 184, 0.2);
+}
+
+body.body--dark .overview-header-wrapper,
+body.body--dark .workflow-tracker-header,
+body.body--dark .proof-gallery-header {
+  background: linear-gradient(180deg, #1e293b 0%, #111827 100%);
+}
+
+body.body--dark .overview-title {
+  color: #f8fafc;
+}
+
+body.body--dark .overview-submeta {
+  color: #94a3b8;
+}
+
+body.body--dark .highlight-tile {
+  background: #1e293b;
+  border-color: rgba(148, 163, 184, 0.2);
+}
+
+body.body--dark .highlight-val {
+  color: #f8fafc;
+}
+
+body.body--dark .highlight-sub {
+  color: #94a3b8;
+}
+
+body.body--dark .plate-text-pill {
+  background: #0f172a;
+  border-color: #334155;
+  color: #e2e8f0;
+}
+
+body.body--dark .info-pillar-header {
+  background: #111827;
+}
+
+body.body--dark .pillar-title {
+  color: #f8fafc;
+}
+
+body.body--dark .info-item-row {
+  border-bottom-color: rgba(148, 163, 184, 0.12);
+}
+
+body.body--dark .info-item-row.highlight-row {
+  background: #1e293b;
+}
+
+body.body--dark .info-item-value {
+  color: #f8fafc;
+}
+
+body.body--dark .client-name {
+  color: #93c5fd;
+}
+
+body.body--dark .vin-code {
+  background: #0f172a;
+  color: #e2e8f0;
+}
+
+body.body--dark .moroccan-plate-badge {
+  background: #1e293b;
+  border-color: #64748b;
+}
+
+body.body--dark .plate-text {
+  color: #f8fafc;
+}
+
+body.body--dark .chrono-metrology-matrix {
+  background: rgba(120, 53, 15, 0.2);
+  border-color: rgba(245, 158, 11, 0.35);
+}
+
+body.body--dark .matrix-cell {
+  background: #1e293b;
+  border-color: rgba(245, 158, 11, 0.25);
+}
+
+body.body--dark .matrix-cell__title {
+  color: #fde68a;
+}
+
+body.body--dark .pill--ins {
+  background: #0f172a;
+  color: #cbd5e1;
+}
+
+body.body--dark .pill--cor {
+  background: rgba(6, 78, 59, 0.5);
+  color: #6ee7b7;
+}
+
+body.body--dark .workflow-header-title,
+body.body--dark .proof-header-title {
+  color: #f8fafc;
+}
+
+body.body--dark .node-icon-circle {
+  background: #1e293b;
+  border-color: #334155;
+  color: #94a3b8;
+}
+
+body.body--dark .node-title {
+  color: #cbd5e1;
+}
+
+body.body--dark .workflow-step-connector {
+  background: #334155;
+}
+
+body.body--dark .proof-photo-item {
+  background: #1e293b;
+  border-color: rgba(148, 163, 184, 0.2);
+}
+
+body.body--dark .proof-photo-caption {
+  background: #1e293b;
+  border-top-color: rgba(148, 163, 184, 0.15);
+}
+
+body.body--dark .caption-title {
+  color: #f8fafc;
+}
+
+body.body--dark .proof-file-placeholder,
+body.body--dark .proof-photo-wrapper {
+  background: #0f172a;
+}
+
+body.body--dark .file-ext-pill {
+  background: #334155;
+  color: #e2e8f0;
 }
 
 .history-grid {
