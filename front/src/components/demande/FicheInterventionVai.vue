@@ -676,8 +676,10 @@ watch(() => [props.demandeId, props.refreshKey], () => load(), { immediate: true
 </script>
 
 <style scoped lang="scss">
-/* EN-VER-03 — Calibri (Corps), A4 20mm, structure MaJ */
+/* EN-VER-03 — design aligné sur le PDF (fiche-intervention-vai.blade.php)
+   Police, tailles et couleurs modifiables ici (palette cohérente avec le logo AMH) */
 .fiai-root {
+  --fiai-font-family: Calibri, 'Calibri (Corps)', 'Segoe UI', Arial, Helvetica, sans-serif;
   --fiai-fs-body: 9.8pt;
   --fiai-fs-small: 9.8pt;
   --fiai-fs-section: 9.8pt;
@@ -686,17 +688,22 @@ watch(() => [props.demandeId, props.refreshKey], () => load(), { immediate: true
   --fiai-fs-smq: 9pt;
   --fiai-fs-meta: 9pt;
   --fiai-fs-check: 9.8pt;
-  --fiai-pad-cell: 2.8px 4px;
+  --fiai-pad-cell: 1.4px 3px;
   --fiai-pad-sheet: 3mm 5mm;
-  --fiai-border: 1px solid #222;
-  --fiai-sec-bg: #d9d9d9;
-  --fiai-sub-bg: #ececec;
-  --fiai-alt-bg: #f7f7f7;
+  --fiai-border: 1px solid #222222;
+  --fiai-sec-bg: #dbeafe;
+  --fiai-sec-text: #1e3a8a;
+  --fiai-sub-bg: #eff6ff;
+  --fiai-sub-text: #1e3a8a;
+  --fiai-alt-bg: #f8fafc;
+  --fiai-label-bg: #f1f5f9;
+  --fiai-label-text: #0f172a;
+  --fiai-val-text: #000000;
 
-  font-family: Calibri, "Segoe UI", Arial, Helvetica, sans-serif;
+  font-family: var(--fiai-font-family);
   font-size: var(--fiai-fs-body);
-  line-height: 1.1;
-  color: #000;
+  line-height: 1.05;
+  color: var(--fiai-val-text);
   width: 100%;
 }
 
@@ -861,6 +868,7 @@ watch(() => [props.demandeId, props.refreshKey], () => load(), { immediate: true
 
 .fiai-section-in-table {
   background: var(--fiai-sec-bg);
+  color: var(--fiai-sec-text);
   font-weight: 700;
   text-align: center;
   text-transform: uppercase;
@@ -870,18 +878,21 @@ watch(() => [props.demandeId, props.refreshKey], () => load(), { immediate: true
 
 .fiai-subhead-row th {
   background: var(--fiai-sub-bg);
+  color: var(--fiai-sub-text);
   font-weight: 700;
   text-align: center;
 }
 
 .fiai-th-cell {
-  background: var(--fiai-sub-bg);
+  background: var(--fiai-label-bg);
+  color: var(--fiai-label-text);
   font-weight: 700;
   text-align: left;
 }
 
 .fiai-th-sub {
   background: var(--fiai-sub-bg);
+  color: var(--fiai-sub-text);
   font-weight: 700;
   text-align: center;
 }

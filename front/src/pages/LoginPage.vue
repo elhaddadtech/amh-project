@@ -228,6 +228,7 @@ import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { CENTRE_ASSET_KEYS, centreAssetUrl } from '../utils/centreAssets'
+import { warmDashboardData } from '../utils/dashboardDataCache'
 import http from '../api/http'
 import pkg from '../../package.json'
 
@@ -419,11 +420,17 @@ const handleLogin = async () => {
 
     showNotification('success', 'Connexion réussie. Redirection...')
     const redirect = String(route.query.redirect || '').trim()
+    const role = String(data?.user?.role || '')
+    if (role !== 'signature_client') {
+      // Préchauffage des données du tableau de bord : à l'arrivée sur la page,
+      // elle s'affiche déjà remplie (sans nouvelle requête).
+      warmDashboardData(role)
+    }
     if (redirect) {
       await router.push(redirect)
       return
     }
-    if (String(data?.user?.role) === 'signature_client') {
+    if (role === 'signature_client') {
       await router.push('/espace-signature')
     } else {
       await router.push('/tableau-de-bord')

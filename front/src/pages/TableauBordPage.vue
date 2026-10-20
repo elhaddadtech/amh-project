@@ -498,6 +498,7 @@ import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import { Chart, registerables } from 'chart.js'
 import { useQuasar } from 'quasar'
 import http from '../api/http'
+import { fetchDashboardData } from '../utils/dashboardDataCache'
 import { useAuthStore } from '../stores/auth'
 import { useDataRefreshListener } from '../composables/useDataRefreshListener'
 import BadgeStatut from '../components/ui/BadgeStatut.vue'
@@ -822,25 +823,25 @@ async function load(opts = {}) {
       if (evolutionFilterMode.value === 'month') {
         params.mois = `${selectedYear.value}-${selectedMonth.value}`
       }
-      promises.push(http.get('/statistiques/dv', { params }).then(({ data }) => { dvData.value = data }))
+      promises.push(fetchDashboardData('/statistiques/dv', params).then((data) => { dvData.value = data }))
     }
     if (authStore.hasRole('admin')) {
-      promises.push(http.get('/statistiques/admin').then(({ data }) => { adminData.value = data }))
+      promises.push(fetchDashboardData('/statistiques/admin').then((data) => { adminData.value = data }))
     }
     if (authStore.hasRole(['installateur', 'verificateur'])) {
-      promises.push(http.get('/statistiques/technicien').then(({ data }) => { techData.value = data }))
+      promises.push(fetchDashboardData('/statistiques/technicien').then((data) => { techData.value = data }))
       promises.push(
-        http.get('/demandes', {
-          params: { scope: 'technicien_traitees', per_page: 1 },
-        }).then((treatedRes) => {
-          techTreatedCount.value = treatedRes?.data?.meta?.total ?? 0
-        }).catch(() => {
-          techTreatedCount.value = 0
-        })
+        fetchDashboardData('/demandes', { scope: 'technicien_traitees', per_page: 1 })
+          .then((data) => {
+            techTreatedCount.value = data?.meta?.total ?? 0
+          })
+          .catch(() => {
+            techTreatedCount.value = 0
+          }),
       )
     }
     if (authStore.hasRole(['rts', 'sous_rts'])) {
-      promises.push(http.get('/statistiques/rts').then(({ data }) => { rtsData.value = data }))
+      promises.push(fetchDashboardData('/statistiques/rts').then((data) => { rtsData.value = data }))
     }
 
     await Promise.all(promises)

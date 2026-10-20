@@ -2434,6 +2434,10 @@ class DemandeController extends Controller {
     if ($kind === 'verification') {
       $parts[] = 'rv-tpl-' . InterventionReportCacheService::RAPPORT_VERIFICATION_TEMPLATE_REV;
     }
+    if ($kind === 'ordre_service') {
+      $tpl = resource_path('views/pdf/ordre-service.blade.php');
+      $parts[] = 'os-tpl-' . (file_exists($tpl) ? filemtime($tpl) : 'v3');
+    }
 
     return implode(':', $parts);
   }

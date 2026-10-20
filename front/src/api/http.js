@@ -6,6 +6,8 @@ const TOKEN_KEY = 'amh_token'
 let loadingBarCount = 0
 let backgroundRequestCount = 0
 let handlingUnauthorized = false
+let inFlightCount = 0
+const idleWaiters = new Set()
 
 function loadingBarStart() {
   loadingBarCount += 1
@@ -19,6 +21,39 @@ function loadingBarStop() {
   if (loadingBarCount === 0) {
     LoadingBar.stop()
   }
+}
+
+/** Signale la fin d'une requête : débloque les attentes d'inactivité réseau. */
+function requestFinished() {
+  inFlightCount = Math.max(0, inFlightCount - 1)
+  if (inFlightCount > 0) return
+  for (const waiter of [...idleWaiters]) {
+    if (waiter.done) continue
+    waiter.done = true
+    clearTimeout(waiter.timer)
+    idleWaiters.delete(waiter)
+    waiter.resolve(true)
+  }
+}
+
+/**
+ * Attend qu'aucune requête HTTP ne soit en cours (données initiales chargées).
+ * Résout `true` si le réseau est calme, `false` si le délai est dépassé.
+ * @param {number} timeoutMs
+ * @returns {Promise<boolean>}
+ */
+export function whenHttpIdle(timeoutMs = 10000) {
+  if (inFlightCount === 0) return Promise.resolve(true)
+  return new Promise((resolve) => {
+    const waiter = { done: false, resolve }
+    waiter.timer = setTimeout(() => {
+      if (waiter.done) return
+      waiter.done = true
+      idleWaiters.delete(waiter)
+      resolve(false)
+    }, timeoutMs)
+    idleWaiters.add(waiter)
+  })
 }
 
 export async function runHttpInBackground(callback) {
@@ -39,6 +74,7 @@ const http = axios.create({
 })
 
 http.interceptors.request.use((config) => {
+  inFlightCount += 1
   if (backgroundRequestCount > 0) {
     config.skipLoadingBar = true
   }
@@ -65,12 +101,14 @@ http.interceptors.response.use(
     if (!response.config.skipLoadingBar) {
       loadingBarStop()
     }
+    requestFinished()
     return response
   },
   (error) => {
     if (error.config && !error.config.skipLoadingBar) {
       loadingBarStop()
     }
+    requestFinished()
     if (error.response?.status === 401) {
       localStorage.removeItem(TOKEN_KEY)
       if (!handlingUnauthorized) {

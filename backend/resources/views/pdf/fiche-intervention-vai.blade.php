@@ -2,6 +2,92 @@
 <html lang="fr">
 <head>
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
+    @php
+        /* =========================================================================
+         * CONFIGURATION DU PDF — ne modifier que les valeurs ci-dessous
+         * Regroupée par zone : page / font / header / section / body / blocks / visa / foot
+         * → police, tailles et couleurs adaptables en un seul endroit
+         *   (les couleurs « section » sont alignées sur le logo AMH)
+         * ========================================================================= */
+        $cfg = [
+            // --- PAGE (format + feuille) ---
+            'page' => [
+                'size' => 'A4 portrait',
+                'sheet_width' => '210mm', // largeur de la feuille
+                'sheet_padding' => '3mm 5mm', // marges internes de la feuille
+            ],
+
+            // --- POLICE GÉNÉRALE (adaptable) ---
+            'font' => [
+                'family' => 'Calibri, "Calibri (Corps)", "Segoe UI", Arial, Helvetica, sans-serif',
+                'size' => '13px', // corps de texte
+                'line' => '1.05', // interligne
+            ],
+
+            // --- ENTÊTE (logo / SMQ / titre / métadonnées) ---
+            'header' => [
+                'title' => '13pt', // titre principal
+                'smq' => '9pt', // bandeau SMQ
+                'meta' => '9pt', // référence / version / page
+                'logo_width' => '58mm', // largeur du logo
+                'logo_max_width' => '94%',
+                'logo_max_height' => '28mm',
+                'cell_padding' => '2mm 4mm', // cellule du logo
+                'title_padding' => '5px 4px 6px', // bandeau du titre
+            ],
+
+            // --- TITRES DE SECTION (couleurs alignées sur le logo) ---
+            'section' => [
+                'bg' => '#dbeafe', // fond des titres de section (bleu très clair)
+                'text' => '#1e3a8a', // texte des titres
+                'sub_bg' => '#eff6ff', // fond des sous-titres
+                'sub_text' => '#1e3a8a',
+                'size' => '13.5px',
+            ],
+
+            // --- CORPS DES TABLEAUX ---
+            'body' => [
+                'size' => '13px', // texte des cellules
+                'cell_padding' => '1.4px 3px', // espacement des cellules (dense : 2 pages)
+                'chrono_row_height' => '6.2mm', // hauteur des lignes du tableau chrono
+                'label_bg' => '#f1f5f9', // fond des libellés
+                'label_text' => '#0f172a',
+                'alt_bg' => '#f8fafc', // lignes alternées
+                'value_bg' => '#ffffff',
+                'value_text' => '#000000',
+                'border' => '#222222',
+            ],
+
+            // --- BLOCS SPÉCIAUX (disque, écarts, vitesse) ---
+            'blocks' => [
+                'disk_bg' => '#bdd7ee',
+                'disk_grey' => '#bfbfbf',
+                'disk_black' => '#000000',
+                'speed_ok' => '#008000',
+            ],
+
+            // --- CASES À COCHER / PETITS TEXTES ---
+            'check' => [
+                'size' => '13px',
+            ],
+
+            // --- VISAS & SIGNATURES ---
+            'visa' => [
+                'box_height' => '16mm', // hauteur du bloc visa (2 pages garanties)
+                'cell_padding' => '4px 8px',
+                'title_family' => '"Trebuchet MS", Arial, Helvetica, sans-serif',
+                'title_size' => '13px',
+                'sig_max_height' => '58px', // hauteur max de la signature (2 pages garanties)
+                'sig_max_width' => '220px',
+            ],
+
+            // --- PIED DE PAGE ---
+            'foot' => [
+                'family' => '"Trebuchet MS", Arial, Helvetica, sans-serif',
+                'size' => '13px',
+            ],
+        ];
+    @endphp
     <style>
         @font-face {
             font-family: "Calibri";
@@ -15,56 +101,63 @@
             font-weight: bold;
             font-style: normal;
         }
-        @page { size: A4 portrait; margin: 0; }
+        @page { size: {{ $cfg['page']['size'] }}; margin: 0; }
         * { box-sizing: border-box; }
         html, body { margin: 0; padding: 0; }
         body {
-            font-family: Calibri, "Segoe UI", DejaVu Sans, Arial, sans-serif;
-            font-size: 8.6pt;
-            line-height: 1.06;
-            color: #000;
+            font-family: {{ $cfg['font']['family'] }};
+            font-size: {{ $cfg['font']['size'] }};
+            line-height: {{ $cfg['font']['line'] }};
+            color: {{ $cfg['body']['value_text'] }};
         }
         .sheet {
-            width: 210mm;
-            padding: 3mm 5mm;
+            width: {{ $cfg['page']['sheet_width'] }};
+            padding: {{ $cfg['page']['sheet_padding'] }};
             box-sizing: border-box;
             overflow: hidden;
         }
         table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 3px; }
         th, td {
-            border: 1px solid #222;
-            padding: 1.4px 3px;
+            border: 1px solid {{ $cfg['body']['border'] }};
+            padding: {{ $cfg['body']['cell_padding'] }};
             vertical-align: middle;
-            font-size: 8.6pt;
+            font-size: {{ $cfg['body']['size'] }};
             word-wrap: break-word;
         }
-        .sec { background: #d9d9d9; font-weight: bold; text-align: center; text-transform: uppercase; }
-        .sub { background: #ececec; font-weight: bold; text-align: center; }
-        .thl { background: #ececec; font-weight: bold; text-align: left; }
-        .alt { background: #f7f7f7; }
+        .sec {
+            background: {{ $cfg['section']['bg'] }};
+            color: {{ $cfg['section']['text'] }};
+            font-weight: bold;
+            text-align: center;
+            text-transform: uppercase;
+            font-size: {{ $cfg['section']['size'] }};
+        }
+        .sub { background: {{ $cfg['section']['sub_bg'] }}; color: {{ $cfg['section']['sub_text'] }}; font-weight: bold; text-align: center; }
+        .thl { background: {{ $cfg['body']['label_bg'] }}; color: {{ $cfg['body']['label_text'] }}; font-weight: bold; text-align: left; }
+        .alt { background: {{ $cfg['body']['alt_bg'] }}; }
         .gap { width: 2%; border-left: 0; border-right: 0; background: #fff; }
-        .mono { font-family: Calibri, "Segoe UI", DejaVu Sans, Arial, sans-serif; font-size: 8.6pt; }
+        .mono { font-family: {{ $cfg['font']['family'] }}; font-size: {{ $cfg['body']['size'] }}; }
         .ul { display: inline-block; min-width: 32px; vertical-align: baseline; }
         .ul-md { min-width: 48px; }
         .ul-lg { min-width: 90px; }
         .ul-xl { min-width: 180px; }
         .ul-fill { min-width: 120px; }
-        .compat-label { white-space: nowrap; font-size: 8pt; }
+        .compat-label { white-space: nowrap; font-size: {{ $cfg['check']['size'] }}; }
         .compat-col-label { width: 84%; }
         .compat-col-check { width: 8%; }
         .chk { text-align: center; width: 8%; }
         .tdc { text-align: center; }
-        .tdl { font-weight: bold; text-align: center; background: #ececec; }
-        .th-row { font-weight: bold; text-align: left; background: #f7f7f7; }
+        .tdl { font-weight: bold; text-align: center; background: {{ $cfg['body']['label_bg'] }}; }
+        .th-row { font-weight: bold; text-align: left; background: {{ $cfg['body']['alt_bg'] }}; }
         .foot {
-            font-family: "Trebuchet MS", DejaVu Sans, Arial, sans-serif;
-            font-size: 8.6pt;
+            font-family: {{ $cfg['foot']['family'] }};
+            font-size: {{ $cfg['foot']['size'] }};
             font-weight: bold;
             font-style: normal;
             text-align: center;
         }
         .sig-wrap { width: 100%; text-align: center; margin-top: 4px; }
-        .sig { max-height: 52px; max-width: 220px; display: inline-block; margin: 0 auto; }
+        .sig { max-height: {{ $cfg['visa']['sig_max_height'] }}; max-width: {{ $cfg['visa']['sig_max_width'] }}; display: inline-block; margin: 0 auto; }
         .ul,
         .tdc {
             text-transform: uppercase;
@@ -82,21 +175,21 @@
             line-height: 0;
             font-size: 0;
         }
-        .hdr-left { width: 34%; vertical-align: middle; text-align: center; padding: 2mm 4mm; }
+        .hdr-left { width: 34%; vertical-align: middle; text-align: center; padding: {{ $cfg['header']['cell_padding'] }}; }
         .hdr-center { width: 46%; padding: 0; vertical-align: top; }
         .hdr-right { width: 20%; padding: 0; vertical-align: top; }
         .logo {
             display: block;
-            width: 58mm;
-            max-width: 94%;
+            width: {{ $cfg['header']['logo_width'] }};
+            max-width: {{ $cfg['header']['logo_max_width'] }};
             height: auto;
-            max-height: 28mm;
+            max-height: {{ $cfg['header']['logo_max_height'] }};
             object-fit: contain;
             margin: 0 auto;
         }
         .hdr-smq,
         .hdr-meta-ref {
-            font-size: 8.4pt;
+            font-size: {{ $cfg['header']['smq'] }};
             font-weight: bold;
             text-transform: uppercase;
             text-align: center;
@@ -106,17 +199,17 @@
             border-bottom: 0.5pt solid #000;
         }
         .hdr-title {
-            font-family: Calibri, "Segoe UI", DejaVu Sans, Arial, sans-serif;
-            font-size: 12.2pt;
+            font-family: {{ $cfg['font']['family'] }};
+            font-size: {{ $cfg['header']['title'] }};
             font-weight: bold;
             text-transform: uppercase;
             text-align: center;
-            padding: 5px 4px 6px;
+            padding: {{ $cfg['header']['title_padding'] }};
             line-height: 1.1;
         }
         .hdr-meta-ver,
         .hdr-meta-page {
-            font-size: 8.4pt;
+            font-size: {{ $cfg['header']['meta'] }};
             font-weight: bold;
             text-align: center;
             padding: 3px 3px;
@@ -125,53 +218,72 @@
             border-bottom: 0.5pt solid #000;
         }
         .chrono-etat-head { text-align: center; }
-        .eq-title { width: 28%; text-align: left; background: #fff; font-weight: bold; vertical-align: middle; }
-        .eq { text-align: center; font-size: 8.6pt; }
+        .eq-title { width: 28%; text-align: left; background: {{ $cfg['body']['value_bg'] }}; font-weight: bold; vertical-align: middle; }
+        .eq { text-align: center; font-size: {{ $cfg['body']['size'] }}; }
         .visa {
-            height: 18mm;
-            padding: 4px 8px;
+            height: {{ $cfg['visa']['box_height'] }};
+            padding: {{ $cfg['visa']['cell_padding'] }};
             page-break-inside: avoid;
         }
         .visa-title {
             text-align: center;
-            font-family: "Trebuchet MS", DejaVu Sans, Arial, sans-serif;
-            font-size: 8.8pt;
+            font-family: {{ $cfg['visa']['title_family'] }};
+            font-size: {{ $cfg['visa']['title_size'] }};
             font-weight: bold;
         }
         .pneu-usure-label { vertical-align: middle; text-align: left; line-height: 1.2; }
-        .pneu-side-label { vertical-align: middle; text-align: center; background: #ececec; font-weight: bold; }
-        .chrono-element { width: 82%; white-space: nowrap; font-size: 7.2pt; }
+        .pneu-side-label { vertical-align: middle; text-align: center; background: {{ $cfg['body']['label_bg'] }}; font-weight: bold; }
+        .chrono-element { width: 82%; white-space: nowrap; font-size: {{ $cfg['check']['size'] }}; }
         .controle-chrono-table th,
-        .controle-chrono-table td { min-height: 6.3mm; height: 6.3mm; }
+        .controle-chrono-table td { min-height: {{ $cfg['body']['chrono_row_height'] }}; height: {{ $cfg['body']['chrono_row_height'] }}; }
         .chrono-check { width: 9%; min-width: 10mm; }
-        .disk-title { background: #bdd7ee; }
+        .disk-title { background: {{ $cfg['blocks']['disk_bg'] }}; }
         .disk-table col.disk-col-ctrl { width: 11%; }
         .disk-table col.disk-col-valeur,
         .disk-table col.disk-col-ecart { width: 12%; }
         .disk-table col.disk-col-mid { width: 10%; }
         .disk-table col.disk-col-last { width: 10%; }
         .disk-table .th-row { white-space: nowrap; }
-        .disk-grey { background: #bfbfbf; }
-        .disk-ecart-black { background: #000; color: #000; }
-        .speed-treated { color: #008000; font-weight: bold; }
+        .disk-grey { background: {{ $cfg['blocks']['disk_grey'] }}; }
+        .disk-ecart-black { background: {{ $cfg['blocks']['disk_black'] }}; color: #000; }
+        .speed-treated { color: {{ $cfg['blocks']['speed_ok'] }}; font-weight: bold; }
         .accred-label {
             white-space: nowrap;
-            font-family: "Trebuchet MS", DejaVu Sans, Arial, sans-serif;
-            font-size: 8.8pt;
+            font-family: {{ $cfg['visa']['title_family'] }};
+            font-size: {{ $cfg['visa']['title_size'] }};
             font-weight: bold;
         }
+        /* Typographie uniforme (identique à l’impression front) */
         body {
-            font-family: Calibri, "Calibri (Corps)", DejaVu Sans, Arial, sans-serif !important;
-            font-size: 13px !important;
+            font-family: {{ $cfg['font']['family'] }} !important;
+            font-size: {{ $cfg['font']['size'] }} !important;
         }
         table, th, td, p, div, span {
-            font-family: Calibri, "Calibri (Corps)", DejaVu Sans, Arial, sans-serif !important;
-            font-size: 13px !important;
+            font-family: {{ $cfg['font']['family'] }} !important;
+            font-size: {{ $cfg['body']['size'] }} !important;
+            line-height: {{ $cfg['font']['line'] }} !important;
+        }
+        .hdr-smq,
+        .hdr-meta-ref,
+        .hdr-meta-ver,
+        .hdr-meta-page {
+            font-size: {{ $cfg['header']['smq'] }} !important;
         }
         .hdr-title,
         h1, h2 {
-            font-size: 13.5px !important;
-            font-weight: bold !important;
+            font-size: {{ $cfg['header']['title'] }} !important;
+            font-weight: 800 !important;
+        }
+        .sec,
+        .sub {
+            font-size: {{ $cfg['section']['size'] }} !important;
+        }
+        .foot {
+            font-size: {{ $cfg['foot']['size'] }} !important;
+        }
+        .visa-title,
+        .accred-label {
+            font-size: {{ $cfg['visa']['title_size'] }} !important;
         }
     </style>
 </head>

@@ -121,6 +121,8 @@ async function fetchDemandePdfBlobCached(http, url, defaultMessage, fetchOptions
   const request = fetchDemandePdfBlob(http, url, defaultMessage, fetchOptions)
     .then((blob) => {
       pdfBlobCache.set(url, { blob, at: Date.now() })
+      // Anticipe le chargement du PDF dans le cadre d’impression (impression instantanée).
+      prewarmPdfPrintFrame(blob)
       return blob
     })
     .finally(() => {
@@ -362,11 +364,36 @@ function isTauriRuntime() {
   return typeof window !== 'undefined' && !!window.__TAURI_INTERNALS__
 }
 
+/**
+ * Liste des imprimantes — mise en cache (un seul appel PowerShell par session).
+ * @returns {Promise<string[]>}
+ */
+let printersCache = null
+let printersCacheAt = 0
+let printersPending = null
+const PRINTERS_TTL_MS = 5 * 60 * 1000
+
 export async function listAvailablePrinters() {
   if (!isTauriRuntime()) return []
-  const { invoke } = await import('@tauri-apps/api/core')
-  const list = await invoke('list_printers')
-  return Array.isArray(list) ? list : []
+  if (printersCache && Date.now() - printersCacheAt < PRINTERS_TTL_MS) return printersCache
+
+  if (!printersPending) {
+    printersPending = (async () => {
+      const { invoke } = await import('@tauri-apps/api/core')
+      const list = await invoke('list_printers')
+      return Array.isArray(list) ? list : []
+    })().finally(() => {
+      printersPending = null
+    })
+  }
+
+  try {
+    printersCache = await printersPending
+    printersCacheAt = Date.now()
+  } catch {
+    return []
+  }
+  return printersCache
 }
 
 /**
@@ -387,6 +414,70 @@ async function tryPrintViaTauri(blob, options = {}) {
 }
 
 /**
+ * Cadre d'impression caché, réutilisé d'une impression à l'autre.
+ * Le PDF y est chargé à l'avance (prewarm) : au moment du clic, le navigateur
+ * n'a plus qu'à ouvrir la boîte d'impression (aperçu instantané).
+ */
+const printFrameState = {
+  frame: null,
+  url: null,
+  blob: null,
+  ready: null,
+  loaded: false,
+}
+
+function ensurePrintFrame() {
+  if (printFrameState.frame && printFrameState.frame.isConnected) return printFrameState.frame
+  const frame = document.createElement('iframe')
+  frame.setAttribute('title', 'Impression document')
+  frame.style.cssText =
+    'position:fixed;top:0;left:0;width:1px;height:1px;border:0;opacity:0.01;pointer-events:none;z-index:-9999'
+  document.body.appendChild(frame)
+  printFrameState.frame = frame
+  return frame
+}
+
+function delay(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+/**
+ * Charge le PDF dans le cadre d'impression (analyse anticipée par le navigateur).
+ * @param {Blob} blob
+ */
+export function prewarmPdfPrintFrame(blob) {
+  if (typeof document === 'undefined') return
+  if (!blob || !(blob instanceof Blob) || blob.size === 0) return
+  if (printFrameState.blob === blob && printFrameState.loaded) return
+
+  const frame = ensurePrintFrame()
+  const url = URL.createObjectURL(blob)
+  const previousUrl = printFrameState.url
+
+  printFrameState.url = url
+  printFrameState.blob = blob
+  printFrameState.loaded = false
+  printFrameState.ready = new Promise((resolve) => {
+    frame.onload = () => {
+      printFrameState.loaded = true
+      resolve(true)
+    }
+    frame.onerror = () => resolve(false)
+  })
+  frame.src = url
+
+  if (previousUrl) {
+    setTimeout(() => {
+      try {
+        URL.revokeObjectURL(previousUrl)
+      } catch {
+        /* ignore */
+      }
+    }, 60000)
+  }
+}
+
+/**
  * Ouvre la boîte d’impression du navigateur sur le PDF (aperçu = PDF uniquement, sans layout de l’app).
  * @param {Blob} blob
  * @param {{ printerName?: string|null }} [options]
@@ -399,44 +490,22 @@ export async function printPdfBlobInHiddenFrame(blob, options = {}) {
     // Fallback navigateur ci-dessous (iframe + window.print()).
   }
 
-  const url = URL.createObjectURL(blob)
-  const iframe = document.createElement('iframe')
-  iframe.setAttribute('title', 'Impression document')
-  iframe.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;border:0;opacity:0.01;pointer-events:none;z-index:-9999'
-  iframe.src = url
-  document.body.appendChild(iframe)
+  if (!blob || !(blob instanceof Blob) || blob.size === 0) return
 
-  const dispose = () => {
-    setTimeout(() => {
-      try {
-        iframe.remove()
-      } catch {
-        /* ignore */
-      }
-      URL.revokeObjectURL(url)
-    }, 60000)
+  // PDF déjà chargé dans le cadre (prewarm) → impression immédiate.
+  const alreadyLoaded = printFrameState.blob === blob && printFrameState.loaded
+  if (!alreadyLoaded) {
+    prewarmPdfPrintFrame(blob)
+    await Promise.race([printFrameState.ready || Promise.resolve(false), delay(2500)])
   }
 
-  let printTriggered = false
-  const triggerPrint = () => {
-    if (printTriggered) return
-    printTriggered = true
-    try {
-      iframe.contentWindow?.focus()
-      iframe.contentWindow?.print()
-    } catch {
-      window.open(url, '_blank', 'noopener')
-    }
-    dispose()
+  const frame = ensurePrintFrame()
+  try {
+    frame.contentWindow?.focus()
+    frame.contentWindow?.print()
+  } catch {
+    window.open(printFrameState.url || URL.createObjectURL(blob), '_blank', 'noopener')
   }
-
-  iframe.onload = () => {
-    setTimeout(triggerPrint, 60)
-  }
-
-  setTimeout(() => {
-    if (!printTriggered) triggerPrint()
-  }, 1200)
 }
 
 /**

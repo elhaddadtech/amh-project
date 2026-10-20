@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AMH Contrôle — Chargement</title>
+    <link rel="icon" type="image/png" href="/logo.png" />
+    <style>
+      /* Splash screen de l'application de bureau (Tauri) — page statique,
+         sans dépendance : elle s'affiche avant le chargement du bundle Vue. */
+      :root {
+        --amh-blue: #1e3a8a;
+        --amh-blue-soft: #eff6ff;
+        --amh-slate: #475569;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+      }
+
+      body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(160deg, #ffffff 0%, var(--amh-blue-soft) 100%);
+        font-family: Calibri, 'Calibri (Corps)', 'Segoe UI', Arial, Helvetica, sans-serif;
+        color: var(--amh-slate);
+        -webkit-user-select: none;
+        user-select: none;
+      }
+
+      .splash {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 18px;
+        padding: 26px 34px 30px;
+        min-width: 340px;
+      }
+
+      .logo {
+        width: 210px;
+        max-width: 100%;
+        height: auto;
+        animation: fade-in 0.45s ease-out both;
+      }
+
+      .title {
+        font-size: 15px;
+        font-weight: 700;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--amh-blue);
+        animation: fade-in 0.45s 0.1s ease-out both;
+      }
+
+      .subtitle {
+        font-size: 11.5px;
+        color: var(--amh-slate);
+        animation: fade-in 0.45s 0.18s ease-out both;
+      }
+
+      .bar {
+        position: relative;
+        width: 240px;
+        height: 4px;
+        margin-top: 6px;
+        border-radius: 999px;
+        background: #dbeafe;
+        overflow: hidden;
+        animation: fade-in 0.45s 0.24s ease-out both;
+      }
+
+      .bar::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        width: 42%;
+        border-radius: inherit;
+        background: linear-gradient(90deg, #1e40af, #3b82f6);
+        animation: slide 1.15s ease-in-out infinite;
+      }
+
+      .hint {
+        font-size: 10.5px;
+        color: #94a3b8;
+        animation: fade-in 0.45s 0.3s ease-out both;
+      }
+
+      @keyframes slide {
+        0% {
+          transform: translateX(-100%);
+        }
+        100% {
+          transform: translateX(240%);
+        }
+      }
+
+      @keyframes fade-in {
+        from {
+          opacity: 0;
+          transform: translateY(6px);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .logo,
+        .title,
+        .subtitle,
+        .bar,
+        .hint {
+          animation: none;
+        }
+        .bar::after {
+          animation: none;
+          width: 100%;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="splash">
+      <img class="logo" src="/logo.png" alt="AMH contrôle" />
+      <div class="title">AMH Contrôle</div>
+      <div class="subtitle">Contrôle technique automobile</div>
+      <div class="bar"></div>
+      <div class="hint">Ouverture de l'application…</div>
+    </div>
+  </body>
+</html>

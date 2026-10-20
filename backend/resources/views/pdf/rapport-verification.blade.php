@@ -4,10 +4,11 @@
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
     <meta charset="UTF-8">
     <style>
-        /* EN-VER-01 — Arial/Helvetica famille ; A4 portrait ; Marges ~2 cm / 1,5 cm pour zone utile hors @page DomPDF */
+        /* EN-VER-01 — design aligné sur l'aperçu front (RapportVerification.vue + style.css)
+           A4 portrait ; marges 5 mm ; Calibri 13 px (≈ 9,75 pt) ; titres 13,5 px */
         @page {
             size: A4 portrait;
-            margin: 3mm;
+            margin: 5mm;
         }
         * { box-sizing: border-box; }
         html, body {
@@ -15,41 +16,56 @@
             padding: 0;
         }
         body {
-            font-family: Helvetica, Arial, DejaVu Sans, sans-serif;
-            font-size: 9.4pt;
-            line-height: 1.08;
+            font-family: Calibri, "Calibri (Corps)", "Segoe UI", Arial, Helvetica, sans-serif;
+            font-size: 13px;
+            line-height: 1.05;
             color: #000;
         }
         table { width: 100%; border-collapse: collapse; table-layout: fixed; }
         th, td { border: 0.5pt solid #000; padding: 1px 3px; vertical-align: middle; }
+        /* Bandeau de section — identique à .rv-section-title */
+        .th-section {
+            background: #4472c4; color: #fff; font-weight: 800; text-align: center;
+            text-transform: uppercase; font-size: 13.5px;
+            padding: 2px 4px;
+            letter-spacing: 0.06em;
+        }
+        /* Sous-titre de section — identique à .rv-section-sub */
+        .th-sub {
+            background: #5a7fd4; color: #fff; font-weight: 800; text-align: center;
+            text-transform: uppercase; font-size: 13.5px;
+            padding: 2px 4px;
+            letter-spacing: 0.06em;
+        }
+        /* Cellule libellé — identique à .rv-th-id / .rv-th-cell */
         .th-head {
-            background: #e7ecf5;
+            background: #e0e0e0;
             font-weight: bold;
             text-align: left;
-            font-size: 9.2pt;
+            font-size: 13px;
             word-wrap: break-word;
             overflow-wrap: break-word;
         }
-        .th-section {
-            background: #4472c4; color: #fff; font-weight: bold; text-align: center;
-            text-transform: uppercase; font-size: 12pt;
-            padding: 2px 4px;
-        }
-        .th-sub { background: #d9e2f3; font-weight: bold; text-align: center; font-size: 10.5pt; padding: 2px 4px; }
-        .mono { font-family: Helvetica, Arial, DejaVu Sans, sans-serif; font-size: 9.2pt; }
+        /* Libellé des lignes de contrôle — identique à .rv-th-ctrl-row */
+        .th-ctrl-row { background: #f5f5f5; }
+        /* Largeurs de colonnes — identiques à .rv-th-id / .rv-td-id / .rv-grid-4 */
+        .tbl-meta th { width: 18%; }
+        .tbl-meta td { width: 32%; }
+        .tbl-grid4 th { width: 16%; }
+        .mono { font-family: Calibri, "Calibri (Corps)", "Courier New", monospace; font-size: 13px; }
         .logo {
             display: block;
             margin: 0 auto;
-            width: 58mm;
-            max-width: 94%;
-            max-height: 28mm;
+            width: auto;
+            max-width: 54mm;
+            max-height: 30mm;
             height: auto;
             object-fit: contain;
         }
         .tiny { font-size: 8pt; font-weight: bold; text-transform: uppercase; }
-        .muted { color: #666; font-style: italic; }
-        .sig-wrap { width: 100%; text-align: center; }
-        .sig { width: 42mm; max-height: 14mm; display: inline-block; margin: 1px auto 1px; }
+        .muted { color: #999; font-style: italic; }
+        .sig-wrap { width: 100%; text-align: center; min-height: 48px; margin-bottom: 2px; }
+        .sig { width: 190px; max-width: 55%; max-height: 44px; display: inline-block; margin: 1px auto 1px; }
         /* Teinte stylo bleu DomPDF — uniquement les vraies signatures (voir class sig-pen-blue). */
         .sig.sig-pen-blue,
         .sig-img.sig-pen-blue {
@@ -65,9 +81,9 @@
         .foot {
             width: 100%;
             border-collapse: collapse;
-            margin-top: 4pt;
+            margin-top: 2px;
             text-align: center;
-            font-size: 6.8pt;
+            font-size: 13px;
             line-height: 1.05;
         }
         .foot td {
@@ -126,35 +142,35 @@
             font-size: 9pt;
             width: 10.5%;
         }
-        .section-title-pdf { font-size: 14pt; font-weight: bold; text-align: center; text-transform: uppercase; }
+        .section-title-pdf { font-size: 14pt; font-weight: 800; text-align: center; text-transform: uppercase; }
         .header-title-smq {
-            font-size: 7.5pt;
+            font-size: 13px;
             font-weight: bold;
             text-transform: uppercase;
             text-align: center;
-            padding: 2pt 3pt;
+            padding: 8px 6px;
             border-bottom: 0.5pt solid #000;
         }
-        .header-title-main { padding: 3pt 3pt 4pt; text-align: center; }
+        .header-title-main { padding: 3px 3px 4px; text-align: center; }
         .header-meta-ref {
-            font-size: 7.5pt;
+            font-size: 13px;
             font-weight: bold;
             text-align: center;
-            padding: 2pt 3pt;
+            padding: 6px 4px;
             border-bottom: 0.5pt solid #000;
         }
         .header-meta-ver {
-            font-size: 7.5pt;
+            font-size: 13px;
             font-weight: bold;
             text-align: center;
-            padding: 2pt 3pt;
+            padding: 6px 4px;
             border-bottom: 0.5pt solid #000;
         }
         .header-meta-page {
-            font-size: 7.5pt;
+            font-size: 13px;
             font-weight: bold;
             text-align: center;
-            padding: 2pt 3pt;
+            padding: 6px 4px;
         }
         .semac-logo {
             display: block;
@@ -174,8 +190,7 @@
             margin-top: 2pt;
         }
         .validation-cell {
-            min-height: 10mm;
-            padding: 2px 6px;
+            padding: 5px 8px;
             text-align: center;
             vertical-align: middle;
         }
@@ -203,13 +218,13 @@
         .th-section,
         .th-sub {
             font-size: 13.5px !important;
-            font-weight: bold !important;
+            font-weight: 800 !important;
         }
         .section-title-pdf,
         .header-title-main,
         h1, h2 {
             font-size: 13.5px !important;
-            font-weight: bold !important;
+            font-weight: 800 !important;
         }
     </style>
 </head>
@@ -407,7 +422,7 @@
 
 <table>
     <tr>
-        <td style="width:34%; vertical-align:middle; padding: 2mm 4mm; text-align:center;">
+        <td style="width:34%; vertical-align:middle; padding: 1px 3px; text-align:center;">
             @if($logoOk)
                 <img src="{{ $logoSrc }}" alt="AMH" class="logo">
             @else
@@ -428,13 +443,13 @@
     </tr>
 </table>
 
-<table style="margin-top:5px;">
-    <tr><th class="th-head">Fiche d'intervention N°</th><td>{{ $ent['numero_intervention'] ?? '—' }}</td><th class="th-head">Date d'émission</th><td>{{ $fmtDate($p['date_emission'] ?? null) }}</td></tr>
+<table class="tbl-meta" style="margin-top:8px; margin-bottom:10px;">
+    <tr><th class="th-head">Fiche d'intervention N°</th><td>{{ $ent['numero_intervention'] ?? '—' }}</td><th class="th-head th-ctrl-row">Date d'émission</th><td>{{ $fmtDate($p['date_emission'] ?? null) }}</td></tr>
     <tr><th class="th-head">Rapport de vérification N°</th><td>{{ $ent['rapport_verification_numero'] ?? '—' }}</td><th class="th-head">Certificat N°</th><td>{{ $ent['certificat_numero'] ?? '—' }}</td></tr>
-    <tr><th class="th-head">Date d'inspection</th><td>{{ $fmtDate($ent['date_inspection'] ?? null) }}</td><th class="th-head">{{ $lieuLabel }}</th><td>{{ $lieuValeur }}</td></tr>
+    <tr><th class="th-head">Date d'inspection</th><td>{{ $fmtDate($ent['date_inspection'] ?? null) }}</td><th class="th-head th-ctrl-row">{{ $lieuLabel }}</th><td>{{ $lieuValeur }}</td></tr>
 </table>
 
-<table style="margin-top:6px;">
+<table class="tbl-grid4" style="margin-top:3px;">
     <tr><th colspan="4" class="th-section">IDENTIFICATION VÉHICULE</th></tr>
     <tr><th class="th-head">Marque</th><td>{{ $veh['marque'] ?? '—' }}</td><th class="th-head">Date de MEC</th><td>{{ $fmtDate($veh['date_mec'] ?? null) }}</td></tr>
     <tr><th class="th-head">Type</th><td>{{ $veh['type'] ?? '—' }}</td><th class="th-head">N° Chassis</th><td>{{ $veh['numero_chassis'] ?? '—' }}</td></tr>
@@ -442,7 +457,7 @@
 </table>
 
 @if($ch)
-<table style="margin-top:6px;">
+<table class="tbl-grid4" style="margin-top:3px;">
     <tr><th colspan="4" class="th-section">IDENTIFICATION CHRONOTACHYGRAPHE</th></tr>
     <tr><th class="th-head">Marque</th><td>{{ $ch['marque'] ?? '—' }}</td><th class="th-head">N° Série</th><td>{{ $ch['numero_serie'] ?? '—' }}</td></tr>
     <tr><th class="th-head">Type</th><td>{{ $ch['type'] ?? '—' }}</td><th class="th-head">Année Fab.</th><td>{{ $ch['annee_fabrication'] ?? '—' }}</td></tr>
@@ -451,12 +466,12 @@
 </table>
 @endif
 
-<table style="margin-top:6px;">
+<table class="tbl-grid4" style="margin-top:3px;">
     <tr><th colspan="4" class="th-section">IDENTIFICATION DES PNEUS</th></tr>
     <tr><th class="th-head">Marque</th><td>{{ $pn['marque'] ?? '—' }}</td><th class="th-head">Dimension</th><td>{{ $pn['dimension'] ?? '—' }}</td></tr>
 </table>
 
-<table style="margin-top:6px;">
+<table style="margin-top:3px;">
     <tr><th colspan="6" class="th-section">CONTROLES &amp; DÉCISIONS</th></tr>
     <tr>
         <th class="controls-th-main" rowspan="2" style="width:32%;">Contrôle</th>
@@ -472,24 +487,24 @@
     </tr>
     @foreach ($rtcSlots as $slot)
     <tr>
-        <th class="th-head">{{ $slot['row_label'] ?? '—' }}</th>
+        <th class="th-head th-ctrl-row">{{ $slot['row_label'] ?? '—' }}</th>
         <td colspan="3">{{ trim((string) ($slot['question_text'] ?? '')) ?: '—' }}</td>
         <td class="mono" style="text-align:center;">{{ $mark($slot['conforme'] ?? null, true) }}</td>
         <td class="mono" style="text-align:center;">{{ $mark($slot['conforme'] ?? null, false) }}</td>
     </tr>
     @endforeach
     <tr>
-        <th class="th-head">Horloge</th>
+        <th class="th-head th-ctrl-row">Horloge</th>
         <td>{{ $fmt(data_get($c, 'horloge.ecart_sec'), ' s') }}</td>
         <td class="{{ $emtClass('vai') }}">{{ data_get($c, 'horloge.emt_vai', '') }}</td>
         <td class="{{ $emtClass('vp') }}">{{ data_get($c, 'horloge.emt_vp', '') }}</td>
         <td class="mono" style="text-align:center;">{{ $mark(data_get($c, 'horloge.conforme'), true) }}</td>
         <td class="mono" style="text-align:center;">{{ $mark(data_get($c, 'horloge.conforme'), false) }}</td>
     </tr>
-    <tr><th class="th-head">KM départ</th><td>{{ $fmt($c['km_depart'] ?? null, ' km') }}</td><td></td><td></td><td></td><td></td></tr>
-    <tr><th class="th-head">KM arrivée</th><td>{{ $fmt($c['km_arrivee'] ?? null, ' km') }}</td><td></td><td></td><td></td><td></td></tr>
+    <tr><th class="th-head th-ctrl-row">KM départ</th><td>{{ $fmt($c['km_depart'] ?? null, ' km') }}</td><td></td><td></td><td></td><td></td></tr>
+    <tr><th class="th-head th-ctrl-row">KM arrivée</th><td>{{ $fmt($c['km_arrivee'] ?? null, ' km') }}</td><td></td><td></td><td></td><td></td></tr>
     <tr>
-        <th class="th-head">Distance parcourue</th>
+        <th class="th-head th-ctrl-row">Distance parcourue</th>
         <td>{{ $fmt(data_get($c, 'distance_parcourue.km'), ' km') }}</td>
         <td></td>
         <td></td>
@@ -497,7 +512,7 @@
         <td class="mono" style="text-align:center;">{{ $mark(data_get($c, 'distance_parcourue.conforme'), false) }}</td>
     </tr>
     <tr>
-        <th class="th-head">Distance (1000m)</th>
+        <th class="th-head th-ctrl-row">Distance (1000m)</th>
         <td>{{ $fmtEcartPctSignedOnly($c['distance_1000m'] ?? null) }}</td>
         <td class="{{ $emtClass('vai') }}">{{ data_get($c, 'distance_1000m.emt_vai', '') }}</td>
         <td class="{{ $emtClass('vp') }}">{{ data_get($c, 'distance_1000m.emt_vp', '') }}</td>
@@ -505,26 +520,26 @@
         <td class="mono" style="text-align:center;">{{ $mark(data_get($c, 'distance_1000m.conforme'), false) }}</td>
     </tr>
     <tr>
-        <th class="th-head">Tests de vitesse</th>
+        <th class="th-head th-ctrl-row">Tests de vitesse</th>
         <td>{{ $fmtEcartKmhSignedOnly($c['tests_vitesse'] ?? null) }}</td>
         <td class="{{ $emtClass('vai') }}">{{ data_get($c, 'tests_vitesse.emt_vai', '') }}</td>
         <td class="{{ $emtClass('vp') }}">{{ data_get($c, 'tests_vitesse.emt_vp', '') }}</td>
         <td class="mono" style="text-align:center;">{{ $mark(data_get($c, 'tests_vitesse.conforme'), true) }}</td>
         <td class="mono" style="text-align:center;">{{ $mark(data_get($c, 'tests_vitesse.conforme'), false) }}</td>
     </tr>
-    <tr><th class="th-head">Test d'activité</th><td colspan="5">Contrôle de l'activité sur le disque d'essai</td></tr>
+    <tr><th class="th-head th-ctrl-row">Test d'activité</th><td colspan="5">Contrôle de l'activité sur le disque d'essai</td></tr>
     @if($emtActive === 'vp')
-    <tr><th class="th-head">Circonférence L (roues)</th><td colspan="5">L={{ $fmt(data_get($c, 'circonference.l_cor')) }} mm</td></tr>
-    <tr><th class="th-head">Coefficient W</th><td colspan="5">W={{ $fmt(data_get($c, 'coefficient_w.w_cor')) }} imp/km</td></tr>
-    <tr><th class="th-head">Constante K</th><td colspan="5">K={{ $fmt(data_get($c, 'constante_k.k_cor')) }} imp/km</td></tr>
+    <tr><th class="th-head th-ctrl-row">Circonférence L (roues)</th><td colspan="5">L={{ $fmt(data_get($c, 'circonference.l_cor')) }} mm</td></tr>
+    <tr><th class="th-head th-ctrl-row">Coefficient W</th><td colspan="5">W={{ $fmt(data_get($c, 'coefficient_w.w_cor')) }} imp/km</td></tr>
+    <tr><th class="th-head th-ctrl-row">Constante K</th><td colspan="5">K={{ $fmt(data_get($c, 'constante_k.k_cor')) }} imp/km</td></tr>
     @else
-    <tr><th class="th-head">Circonférence L (roues)</th><td colspan="5">L ins={{ $fmt(data_get($c, 'circonference.l_ins')) }} mm · L cor={{ $fmt(data_get($c, 'circonference.l_cor')) }} mm</td></tr>
-    <tr><th class="th-head">Coefficient W</th><td colspan="5">W ins={{ $fmt(data_get($c, 'coefficient_w.w_ins')) }} · W cor={{ $fmt(data_get($c, 'coefficient_w.w_cor')) }} imp/km</td></tr>
-    <tr><th class="th-head">Constante K</th><td colspan="5">K ins={{ $fmt(data_get($c, 'constante_k.k_ins')) }} · K cor={{ $fmt(data_get($c, 'constante_k.k_cor')) }} imp/km</td></tr>
+    <tr><th class="th-head th-ctrl-row">Circonférence L (roues)</th><td colspan="5">L ins={{ $fmt(data_get($c, 'circonference.l_ins')) }} mm · L cor={{ $fmt(data_get($c, 'circonference.l_cor')) }} mm</td></tr>
+    <tr><th class="th-head th-ctrl-row">Coefficient W</th><td colspan="5">W ins={{ $fmt(data_get($c, 'coefficient_w.w_ins')) }} · W cor={{ $fmt(data_get($c, 'coefficient_w.w_cor')) }} imp/km</td></tr>
+    <tr><th class="th-head th-ctrl-row">Constante K</th><td colspan="5">K ins={{ $fmt(data_get($c, 'constante_k.k_ins')) }} · K cor={{ $fmt(data_get($c, 'constante_k.k_cor')) }} imp/km</td></tr>
     @endif
 </table>
 
-<table style="margin-top:6px;">
+<table style="margin-top:3px;">
     <tr><th class="th-section">VALIDATION</th></tr>
     <tr><th class="th-sub">VISA RTC</th></tr>
     <tr>

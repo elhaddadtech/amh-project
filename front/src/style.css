@@ -589,13 +589,14 @@ html, body {
   }
 
   html.print-fiche-intervention-vai-only #fiche-intervention-vai-print-root[data-print-active='true'] .fiai-sheet {
-    padding: 0 !important;
+    padding: 3mm 5mm !important;
     border: none !important;
     box-shadow: none !important;
     margin: 0 !important;
     max-width: 100% !important;
-    height: 297mm !important;
-    min-height: 297mm !important;
+    /* 0,5 mm de marge sous la feuille : évite une 3e page due à l'arrondi 297 mm */
+    height: 296.5mm !important;
+    min-height: 296.5mm !important;
     page-break-after: avoid;
     page-break-inside: avoid;
   }
@@ -665,7 +666,7 @@ html, body {
   html.print-fiche-intervention-vai-only #fiche-intervention-vai-print-root[data-print-active='true'] .fiai-border th,
   html.print-fiche-intervention-vai-only #fiche-intervention-vai-print-root[data-print-active='true'] .fiai-border td {
     font-size: 13px !important;
-    padding: 2.8px 4px !important;
+    padding: 1.4px 3px !important;
   }
 
   html.print-fiche-intervention-vai-only #fiche-intervention-vai-print-root[data-print-active='true'] .fiai-controle-chrono-table .fiai-td-element,
@@ -697,8 +698,8 @@ html, body {
   html.print-fiche-intervention-vai-only #fiche-intervention-vai-print-root[data-print-active='true'] .fiai-sig-img {
     display: block !important;
     margin: 0 auto !important;
-    max-height: 86px !important;
-    max-width: 280px !important;
+    max-height: 58px !important;
+    max-width: 220px !important;
   }
 }
 
@@ -976,6 +977,44 @@ html, body {
   html.print-rapport-demande-rejetee-only #rapport-demande-rejetee-print-root[data-print-active='true'] :where(.rdr-title, .rdr-section-title, h1, h2) {
     font-size: 13.5px !important;
     font-weight: 800 !important;
+  }
+
+  /* Ordre de service : tailles alignées sur le PDF (ordre-service.blade.php)
+     pour que l’impression navigateur donne exactement le document officiel. */
+  html.print-ordre-service-only #ordre-service-print-root,
+  html.print-ordre-service-only #ordre-service-print-root .os-pad,
+  html.print-ordre-service-only #ordre-service-print-root .os-td-val,
+  html.print-ordre-service-only #ordre-service-print-root .os-th-label,
+  html.print-ordre-service-only #ordre-service-print-root .os-val-block,
+  html.print-ordre-service-only #ordre-service-print-root .os-visa-title,
+  html.print-ordre-service-only #ordre-service-print-root .os-visa-date-row,
+  html.print-ordre-service-only #ordre-service-print-root .os-line-gap {
+    font-size: 9.25pt !important;
+  }
+
+  html.print-ordre-service-only #ordre-service-print-root .os-th-section {
+    font-size: 14pt !important;
+  }
+
+  html.print-ordre-service-only #ordre-service-print-root .os-header-title-cell {
+    font-size: 16pt !important;
+  }
+
+  html.print-ordre-service-only #ordre-service-print-root .os-header-smq-cell {
+    font-size: 10pt !important;
+  }
+
+  html.print-ordre-service-only #ordre-service-print-root .os-header-meta-cell {
+    font-size: 9.5pt !important;
+  }
+
+  html.print-ordre-service-only #ordre-service-print-root .os-val-ar,
+  html.print-ordre-service-only #ordre-service-print-root .os-val-ar *:not(.os-val-name-line) {
+    font-size: 9.5pt !important;
+  }
+
+  html.print-ordre-service-only #ordre-service-print-root .os-doc-footer {
+    font-size: 6.5pt !important;
   }
 }
 

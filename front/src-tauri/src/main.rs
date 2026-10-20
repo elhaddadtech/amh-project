@@ -8,6 +8,24 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
+use tauri::Manager;
+
+/// Empêche l'ouverture d'une fenêtre console Windows lors du lancement de PowerShell.
+#[cfg(target_os = "windows")]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+/// Commande PowerShell invisible (aucune fenêtre console qui clignote à l'écran).
+fn powershell_command(script: &str) -> Command {
+    let mut cmd = Command::new("powershell");
+    cmd.args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script]);
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    cmd
+}
+
 #[tauri::command]
 fn print_pdf_silent(bytes: Vec<u8>, printer_name: Option<String>) -> Result<(), String> {
     if bytes.is_empty() {
@@ -25,8 +43,7 @@ fn list_printers() -> Result<Vec<String>, String> {
     #[cfg(target_os = "windows")]
     {
         let script = "Get-Printer | Select-Object -ExpandProperty Name";
-        let out = Command::new("powershell")
-            .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script])
+        let out = powershell_command(script)
             .output()
             .map_err(|e| format!("Lecture imprimantes Windows impossible: {e}"))?;
         if !out.status.success() {
@@ -110,8 +127,7 @@ fn print_pdf_windows(path: &PathBuf, printer_name: Option<&str>) -> Result<(), S
         format!("Start-Process -FilePath '{escaped_path}' -Verb Print -WindowStyle Hidden")
     };
 
-    let status = Command::new("powershell")
-        .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", &script])
+    let status = powershell_command(&script)
         .status()
         .map_err(|e| format!("Lancement impression Windows impossible: {e}"))?;
 
@@ -141,11 +157,47 @@ fn print_pdf_posix(path: &PathBuf, printer_name: Option<&str>) -> Result<(), Str
     Ok(())
 }
 
+/// Affiche la fenêtre principale et ferme l'écran de démarrage.
+fn reveal_main_window(app: &tauri::AppHandle) {
+    if let Some(main) = app.get_webview_window("main") {
+        let _ = main.show();
+        let _ = main.set_focus();
+    }
+    if let Some(splash) = app.get_webview_window("splashscreen") {
+        let _ = splash.close();
+    }
+}
+
+/// Appelé par le front quand l'application est prête : bascule splash → application.
+#[tauri::command]
+fn app_ready(app: tauri::AppHandle) {
+    reveal_main_window(&app);
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
-        .invoke_handler(tauri::generate_handler![print_pdf_silent, list_printers])
+        .invoke_handler(tauri::generate_handler![print_pdf_silent, list_printers, app_ready])
+        .setup(|app| {
+            // Filet de sécurité : si le front ne signale pas son prêt (erreur JS, réseau…),
+            // la fenêtre principale est affichée au bout de 20 s et le splash est fermé.
+            let handle = app.handle().clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_secs(20));
+                let still_hidden = handle
+                    .get_webview_window("main")
+                    .and_then(|w| w.is_visible().ok())
+                    .map(|v| !v)
+                    .unwrap_or(false);
+                if still_hidden {
+                    reveal_main_window(&handle);
+                } else if let Some(splash) = handle.get_webview_window("splashscreen") {
+                    let _ = splash.close();
+                }
+            });
+            Ok(())
+        })
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

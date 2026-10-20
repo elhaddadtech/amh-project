@@ -96,7 +96,7 @@ async function onDownloadPdf() {
       notify.info('Enregistrement annulé.')
       return
     }
-    const blob = await fetchOrdreServicePdfBlob(http, props.demandeId)
+    const blob = await fetchOrdreServicePdfBlob(http, props.demandeId, { fresh: true })
     await saver.save(blob)
     notify.success('PDF enregistré')
   } catch (e) {
@@ -110,6 +110,8 @@ async function onPrintPdf() {
   if (pdfDownloadLoading.value || pdfPrintLoading.value || props.demandeId == null || props.demandeId === '') return
   pdfPrintLoading.value = true
   try {
+    // PDF déjà mis en cache (préchauffé à l’ouverture de la modale) → impression immédiate.
+    // Le cache serveur est invalidé automatiquement si la demande a changé (updated_at).
     const blob = await fetchOrdreServicePdfBlob(http, props.demandeId)
     await printPdfBlobInHiddenFrame(blob, { printerName: selectedPrinter.value || null })
   } catch (e) {

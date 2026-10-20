@@ -78,7 +78,7 @@
       <table class="os-border os-block" aria-label="Demande client">
         <tbody>
           <tr>
-            <td colspan="2" class="os-th-section os-th-main">DEMANDE CLIENT</td>
+            <td colspan="2" class="os-th-section">DEMANDE CLIENT</td>
           </tr>
           <tr>
             <td colspan="2" class="os-pad">
@@ -104,7 +104,7 @@
             <td colspan="2" class="os-sep-row" aria-hidden="true"><div class="os-sep-line" /></td>
           </tr>
           <tr>
-            <td colspan="2" class="os-th-section os-th-sub os-th-sub-inline">Étude de faisabilité de la demande / OBSERVATIONS</td>
+            <td colspan="2" class="os-th-section">Étude de faisabilité de la demande / OBSERVATIONS</td>
           </tr>
           <tr>
             <td class="os-pad os-fais-width valign-top">
@@ -123,7 +123,7 @@
             <td colspan="2" class="os-sep-row" aria-hidden="true"><div class="os-sep-line" /></td>
           </tr>
           <tr>
-            <td colspan="2" class="os-th-section os-th-sub">Conditions contractuelles</td>
+            <td colspan="2" class="os-th-section">Conditions contractuelles</td>
           </tr>
           <tr>
             <td colspan="2" class="os-pad os-conditions">
@@ -155,7 +155,7 @@
             <td colspan="2" class="os-sep-row" aria-hidden="true"><div class="os-sep-line" /></td>
           </tr>
           <tr>
-            <td colspan="2" class="os-th-section os-th-sub">Présence de conflit d’intérêt ADV</td>
+            <td colspan="2" class="os-th-section">Présence de conflit d’intérêt ADV</td>
           </tr>
           <tr>
             <td colspan="2" class="os-pad">
@@ -504,7 +504,7 @@ async function onDownloadPdf() {
       notify.info('Enregistrement annulé.')
       return
     }
-    const blob = await fetchOrdreServicePdfBlob(http, props.demandeId)
+    const blob = await fetchOrdreServicePdfBlob(http, props.demandeId, { fresh: true })
     await saver.save(blob)
     notify.success('PDF enregistré')
   } catch (e) {
@@ -518,6 +518,8 @@ async function onPrintPdf() {
   if (pdfDownloadLoading.value || pdfPrintLoading.value || !payload.value) return
   pdfPrintLoading.value = true
   try {
+    // PDF déjà mis en cache (préchauffé au chargement) → impression immédiate.
+    // Le cache serveur est invalidé automatiquement si la demande a changé (updated_at).
     const blob = await fetchOrdreServicePdfBlob(http, props.demandeId)
     await printPdfBlobInHiddenFrame(blob)
   } catch (e) {
@@ -552,18 +554,42 @@ watch(
 
 <style scoped lang="scss">
 .ordre-service-root {
-  font-family: Arial, Helvetica, sans-serif;
-  font-size: 9.75pt;
-  line-height: 1.38;
-  color: #000;
+  /* =========================================================================
+   * VARIABLES DE PERSONNALISATION RAPIDE (Format A4, Polices, Couleurs)
+   * Valeurs identiques à celles du PDF (backend/resources/views/pdf/ordre-service.blade.php)
+   * ========================================================================= */
+  --os-font-family: Calibri, 'Calibri (Corps)', Arial, Helvetica, sans-serif;
+  --os-font-size-base: 9.25pt;
+  --os-font-size-title: 16pt;
+  --os-font-size-smq: 10pt;
+  --os-font-size-meta: 9.5pt;
+  --os-font-size-os_id: 11.5pt;
+  --os-font-size-section: 14pt;
+  --os-font-size-label: 9.25pt;
+  --os-font-size-value: 9.25pt;
+  --os-font-size-arabic: 9.5pt;
+  --os-font-size-legal: 6.5pt;
+  --os-color-section-bg: #dbeafe;
+  --os-color-section-text: #1e3a8a;
+  --os-color-header-bg: #eff6ff;
+  --os-color-meta-text: #334155;
+  --os-color-label-bg: #f8fafc;
+  --os-color-label-text: #1e293b;
+  --os-color-val-text: #060606;
+  --os-color-border: #94a3b8;
+
+  font-family: var(--os-font-family);
+  font-size: var(--os-font-size-base);
+  line-height: 1.16;
+  color: var(--os-color-val-text);
 }
 
-/* A4 portrait — marges comme modèle : 2 cm haut/bas, 1,5 cm gauche/droite */
+/* A4 portrait — marges identiques au PDF (5mm / 4.5mm / 3.5mm / 4.5mm) */
 .ordre-service-sheet {
   width: 100%;
   max-width: 210mm;
   margin: 0 auto;
-  padding: 20mm 15mm;
+  padding: 5mm 4.5mm 3.5mm 4.5mm;
   box-sizing: border-box;
   background: #fff;
   border: 1px solid #bdbdbd;
@@ -577,7 +603,7 @@ watch(
 
 .os-border th,
 .os-border td {
-  border: 1px solid #000;
+  border: 1px solid var(--os-color-border, #94a3b8);
   vertical-align: top;
 }
 
@@ -599,28 +625,29 @@ watch(
 
 /* ----- En-tête ----- */
 .os-header-grid td {
-  padding: 5px 8px;
+  padding: 2px 4px;
 }
 
 .os-header-logo {
   vertical-align: middle !important;
   text-align: center;
-  padding: 2mm 3mm !important;
+  padding: 1mm 2mm !important;
+  background: #ffffff;
 }
 
 .os-header-logo-wrap {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 24mm;
+  min-height: 14mm;
 }
 
 .os-header-logo-img {
   display: block;
-  width: 38mm;
-  max-width: 94%;
+  width: 34mm;
+  max-width: 95%;
   height: auto;
-  max-height: 24mm;
+  max-height: 12.5mm;
   object-fit: contain;
   margin: 0 auto;
 }
@@ -629,47 +656,62 @@ watch(
 .os-header-smq-cell {
   text-align: center;
   vertical-align: middle !important;
-  font-size: 9pt;
-  font-weight: 400;
+  font-size: var(--os-font-size-smq, 10pt);
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.02em;
-  line-height: 1.25;
+  line-height: 1.12;
+  background: var(--os-color-header-bg, #eff6ff);
+  color: var(--os-color-section-text, #1e3a8a);
 }
 
 /* Lignes 2–3 milieu : titre, gras, centré verticalement dans la cellule fusionnée. */
 .os-header-title-cell {
   text-align: center;
   vertical-align: middle !important;
-  font-size: 12pt;
-  font-weight: 700;
+  font-size: var(--os-font-size-title, 16pt);
+  font-weight: 800;
   text-transform: uppercase;
-  line-height: 1.2;
+  line-height: 1.12;
+  background: var(--os-color-header-bg, #eff6ff);
+  color: var(--os-color-section-text, #1e3a8a);
 }
 
 /* Colonne droite : une cellule par ligne (bordures horizontales visibles). */
 .os-header-meta-cell {
   text-align: center;
   vertical-align: middle !important;
-  font-size: 9.75pt;
-  line-height: 1.3;
+  font-size: var(--os-font-size-meta, 9.5pt);
+  line-height: 1.15;
   font-weight: 400;
+  background: var(--os-color-header-bg, #eff6ff);
+  color: var(--os-color-meta-text, #334155);
 }
 
 .os-header-meta-cell strong {
   font-weight: 700;
+  color: var(--os-color-val-text, #060606);
 }
 
 /* ----- N° + date ----- */
 .os-id-lines {
-  margin: 8px 0 10px;
-  font-size: 9.75pt;
+  margin: 0.5px 0;
+  padding: 0.5px 6px;
+  background: var(--os-color-header-bg, #eff6ff);
+  border: 1px solid #cbd5e1;
+  border-left: 3.5px solid #1e40af;
+  font-size: var(--os-font-size-os_id, 11.5pt);
 }
 
 .os-id-line {
   display: flex;
   align-items: baseline;
   gap: 6px;
-  margin-bottom: 4px;
+  margin-bottom: 2px;
+}
+
+.os-id-line strong {
+  color: var(--os-color-section-text, #1e3a8a);
 }
 
 .os-fill {
@@ -725,52 +767,48 @@ watch(
   height: 100%;
 }
 
-.os-inner-full .os-th-section {
-  text-align: center;
-}
 
+
+/* Titre de section — règle UNIQUE pour tous les titres (une seule modification
+   s'applique à tous : INFORMATION CLIENT, DEMANDE CLIENT, Étude de faisabilité,
+   Conditions contractuelles, Conflit d'intérêt, CHRONOTACHYGRAPHE, Validation) */
 .os-th-section {
-  background: #e0e0e0;
+  background: var(--os-color-section-bg, #dbeafe);
+  color: var(--os-color-section-text, #1e3a8a);
   font-weight: 700;
-  font-size: 9.5pt;
+  font-size: var(--os-font-size-section, 14pt);
   text-transform: uppercase;
-  padding: 5px 6px;
-  text-align: left;
-}
-
-.os-cv-outer thead .os-th-section {
+  padding: 0 2px;
   text-align: center;
-}
-
-.os-th-main {
-  text-align: center !important;
-}
-
-.os-th-sub {
-  font-size: 9pt;
+  vertical-align: middle;
+  line-height: 1.05;
+  letter-spacing: 0.02em;
 }
 
 .os-th-label {
   width: 42%;
-  background: #f0f0f0;
+  background: var(--os-color-label-bg, #f8fafc);
+  color: var(--os-color-label-text, #1e293b);
   font-weight: 700;
-  font-size: 9.5pt;
-  padding: 4px 6px;
+  font-size: var(--os-font-size-label, 9.25pt);
+  padding: 1px 4px;
   text-align: left;
 }
 
 .os-td-val {
-  font-size: 9.75pt;
-  padding: 4px 6px;
+  background: #ffffff;
+  color: var(--os-color-val-text, #060606);
+  font-size: var(--os-font-size-value, 9.25pt);
+  padding: 1px 4px;
 }
 
 .os-block {
-  margin-top: 3px;
+  margin-top: 0;
 }
 
 .os-pad {
-  padding: 6px 8px;
-  font-size: 9.75pt;
+  padding: 1px 4px;
+  font-size: var(--os-font-size-value, 9.25pt);
 }
 
 .valign-top {
@@ -778,24 +816,24 @@ watch(
 }
 
 .os-line-gap {
-  margin-bottom: 5px;
+  margin-bottom: 2px;
 }
 
 .os-queue-detail {
   padding-left: 2px;
-  font-size: 9.5pt;
-  color: #222;
+  font-size: var(--os-font-size-value, 9.25pt);
+  color: var(--os-color-val-text, #060606);
 }
 
 .os-dotted-block {
-  margin-top: 4px;
-  min-height: 1.2em;
+  margin-top: 2px;
+  min-height: 1.1em;
   border-bottom: 1px dotted #333;
-  font-size: 9.75pt;
+  font-size: var(--os-font-size-value, 9.25pt);
 }
 
 .os-dotted-empty {
-  margin-top: 6px;
+  margin-top: 2px;
 }
 
 /* Séparateurs horizontaux dans DEMANDE CLIENT */
@@ -808,16 +846,10 @@ watch(
 
 .os-sep-line {
   display: block;
-  margin: 8px 10px;
+  margin: 2px 5px;
   border: 0;
-  border-top: 1px solid #666;
+  border-top: 1px solid var(--os-color-border, #94a3b8);
   height: 0;
-}
-
-.os-th-sub-inline {
-  text-align: center;
-  font-size: 9pt;
-  line-height: 1.35;
 }
 
 .os-fais-width {
@@ -826,28 +858,32 @@ watch(
 
 .os-obs-cell {
   width: 42%;
-  border-left: 1px solid #000;
+  border-left: 1px solid var(--os-color-border, #94a3b8);
 }
 
 .os-obs-title {
   font-weight: 700;
-  font-size: 9.5pt;
-  margin-bottom: 4px;
+  font-size: 9pt;
+  margin-bottom: 1px;
   text-align: center;
+  color: #1e3a8a;
 }
 
 .os-obs-area {
-  min-height: 72px;
-  font-size: 9.75pt;
+  min-height: 10px;
+  max-height: 36px;
+  overflow: hidden;
+  font-size: 9pt;
+  line-height: 1.18;
   white-space: pre-wrap;
-  border: 1px dashed #999;
-  padding: 6px;
-  background: #fafafa;
+  border: 1px dashed var(--os-color-border, #94a3b8);
+  padding: 2px 4px;
+  background: var(--os-color-label-bg, #f8fafc);
 }
 
 .os-conditions {
-  padding-top: 4px;
-  padding-bottom: 4px;
+  padding-top: 0;
+  padding-bottom: 0;
 }
 
 .os-ul {
@@ -856,13 +892,15 @@ watch(
 }
 
 .os-ul li {
-  margin-bottom: 4px;
+  margin-bottom: 0.5px;
+  line-height: 1.2;
 }
 
 .os-footnote {
-  font-size: 8.5pt;
+  font-size: 7.6pt;
   font-style: italic;
-  margin-top: 4px;
+  margin-top: 1px;
+  color: #64748b;
 }
 
 .os-mono {
@@ -877,48 +915,50 @@ watch(
 
 .os-chrono-th {
   width: 14%;
-  background: #f0f0f0;
+  background: var(--os-color-label-bg, #f8fafc);
   font-weight: 700;
-  font-size: 9.5pt;
-  padding: 5px 6px;
+  font-size: var(--os-font-size-label, 9.25pt);
+  padding: 1px 4px;
   text-align: left;
   vertical-align: middle;
 }
 
 .os-chrono-note {
-  font-size: 9pt;
-  line-height: 1.4;
-  background: #f5f9fc;
+  font-size: var(--os-font-size-value, 9.25pt);
+  line-height: 1.16;
+  background: #ffffff;
 }
 
 .os-diamond {
   color: #1565c0;
   margin-right: 4px;
-  font-size: 9.75pt;
+  font-size: var(--os-font-size-value, 9.25pt);
 }
 
 /* ----- Validation (bloc unique FR + AR) ----- */
 .os-validation-cell {
   vertical-align: top;
-  padding-top: 10px !important;
-  padding-bottom: 10px !important;
+  padding-top: 2.5px !important;
+  padding-bottom: 2.5px !important;
 }
 
 .os-val-block {
-  font-size: 9.75pt;
-  line-height: 1.5;
+  font-size: var(--os-font-size-value, 9.25pt);
+  line-height: 1.14;
   color: #000;
 }
 
 .os-val-ar {
   font-family: 'Segoe UI', 'Traditional Arabic', 'Noto Sans Arabic', 'Arial Unicode MS', serif;
+  font-size: var(--os-font-size-arabic, 9.5pt);
+  line-height: 1.18;
   direction: rtl;
   unicode-bidi: isolate;
   text-align: right;
 }
 
 .os-val-p {
-  margin: 0 0 10px;
+  margin: 0 0 1px;
 }
 
 .os-val-name-line {
@@ -936,9 +976,9 @@ watch(
 .os-val-checks-ar {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px 20px;
+  gap: 4px 8px;
   justify-content: flex-end;
-  margin-bottom: 10px;
+  margin-bottom: 2px;
 }
 
 .os-val-check-item {
@@ -955,8 +995,8 @@ watch(
 }
 
 .os-val-divider {
-  border-top: 1px solid #000;
-  margin: 12px 0 14px;
+  border-top: 1px solid #cbd5e1;
+  margin: 2px 0;
 }
 
 .os-val-fr-checks {
@@ -964,8 +1004,8 @@ watch(
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 10px 24px;
-  margin: 10px 0 12px;
+  gap: 2px 4px;
+  margin: 2px 0 3px;
 }
 
 .os-val-comment-fr {
@@ -978,8 +1018,8 @@ watch(
 
 .os-dots-block {
   display: block;
-  min-height: 1.35em;
-  margin-top: 4px;
+  min-height: 1.1em;
+  margin-top: 2px;
   border-bottom: 1px dotted #333;
   word-break: break-word;
   padding: 2px 4px 1px;
@@ -993,7 +1033,7 @@ watch(
 }
 
 .os-val-comment-fr .os-dots-block {
-  margin-top: 6px;
+  margin-top: 2px;
 }
 
 .os-half-sign {
@@ -1002,13 +1042,14 @@ watch(
 
 .os-visa-title {
   font-weight: 700;
-  font-size: 9.75pt;
-  margin-bottom: 4px;
+  font-size: 9.25pt;
+  margin-bottom: 1px;
+  color: #1e293b;
 }
 
 .os-visa-date {
-  font-size: 9.75pt;
-  margin-bottom: 6px;
+  font-size: 9.25pt;
+  margin-bottom: 2px;
 }
 
 .os-print-tail {
@@ -1030,53 +1071,57 @@ watch(
   display: flex;
   align-items: baseline;
   gap: 6px;
-  font-size: 9.75pt;
-  margin-bottom: 8px;
+  font-size: 9.25pt;
+  margin-bottom: 1.5px;
 }
 
 .os-date-fill {
   flex: 1;
   min-height: 1.25em;
-  border-bottom: 1px dotted #333;
+  border-bottom: 1px dotted #475569;
   font-weight: 500;
 }
 
 .os-sig-slot {
-  min-height: 88px;
-  border: 1px dashed #666;
+  height: 76px;
+  min-height: 76px;
+  border: 1px dashed #64748b;
+  background: #ffffff;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 6px;
+  padding: 2px 4px;
   text-align: center;
 }
 
 .os-sig-img {
   display: block;
   margin: 0 auto;
-  width: 78%;
-  height: 82px;
-  max-width: 96%;
+  width: auto;
+  height: 68px;
+  max-height: 68px;
+  max-width: 92%;
   object-fit: contain;
 }
 
 .os-sig-placeholder {
-  color: #888;
+  color: #94a3b8;
   font-size: 9pt;
+  font-style: italic;
 }
 
 .os-doc-footer {
-  margin-top: 8px;
-  padding: 8px 6px 4px;
-  font-size: 8.5pt;
+  margin-top: 1.5px;
+  padding: 0;
+  font-size: var(--os-font-size-legal, 6.5pt);
   font-style: italic;
   text-align: center;
-  line-height: 1.45;
-  color: #444;
+  line-height: 1;
+  color: #64748b;
 }
 
 .os-doc-footer-p {
-  margin: 0 0 6px;
+  margin: 0 0 1px;
 }
 
 .os-doc-footer-p--last {
@@ -1084,10 +1129,10 @@ watch(
 }
 
 @media print {
-  /* Une seule page A4 — marges réduites + corps ~7.6 pt (compacité forcée comme le PDF DomPDF). */
+  /* Une seule page A4 — typographie professionnelle, claire et lisible pour remise au client */
   @page {
     size: A4 portrait;
-    margin: 5mm;
+    margin: 5mm 4.5mm 3.5mm 4.5mm;
   }
 
   .no-print {
@@ -1095,10 +1140,11 @@ watch(
   }
 
   .ordre-service-root {
-    font-size: 13px !important;
-    line-height: 1.06 !important;
+    font-family: Calibri, 'Calibri (Corps)', Arial, Helvetica, sans-serif !important;
+    font-size: 9.25pt !important;
+    line-height: 1.16 !important;
     background: #fff !important;
-    color: #000 !important;
+    color: #060606 !important;
     overflow: visible !important;
     height: auto !important;
     max-height: none !important;
@@ -1117,75 +1163,96 @@ watch(
   }
 
   .os-header-grid td {
-    padding: 1px 3px !important;
+    padding: 2px 4px !important;
   }
 
   .os-header-title-cell {
-    font-size: 13.5px !important;
+    font-size: 16pt !important;
     font-weight: 800 !important;
     text-transform: uppercase !important;
-    line-height: 1.06 !important;
+    line-height: 1.12 !important;
+    color: #1e3a8a !important;
+    background: #eff6ff !important;
   }
 
   .os-header-smq-cell {
-    font-size: 13px !important;
+    font-size: 10pt !important;
     font-weight: 700 !important;
-    line-height: 1.06 !important;
+    line-height: 1.12 !important;
+    color: #1e3a8a !important;
+    background: #eff6ff !important;
   }
 
   .os-header-meta-cell {
-    font-size: 13px !important;
-    line-height: 1.06 !important;
+    font-size: 9.5pt !important;
+    line-height: 1.15 !important;
+    color: #334155 !important;
+    background: #eff6ff !important;
   }
 
   .os-header-logo-img {
-    width: 38mm !important;
-    max-width: 94% !important;
-    max-height: 24mm !important;
+    width: 34mm !important;
+    max-width: 95% !important;
+    max-height: 12.5mm !important;
   }
 
   .os-header-logo-wrap {
-    min-height: 22mm !important;
+    min-height: 14mm !important;
   }
 
   .os-id-lines {
-    margin: 2px 0 4px !important;
-    font-size: 13px !important;
+    margin: 0.5px 0 !important;
+    padding: 0.5px 6px !important;
+    font-size: 11.5pt !important;
+    line-height: 1.14 !important;
+    background: #eff6ff !important;
+    border: 1px solid #cbd5e1 !important;
+    border-left: 3.5px solid #1e40af !important;
+    border-radius: 0 !important;
   }
 
   .os-id-line {
-    margin-bottom: 2px !important;
+    margin-bottom: 1px !important;
   }
 
   .os-pad {
-    padding: 1px 3px !important;
-    font-size: 13px !important;
-    line-height: 1.06 !important;
+    padding: 1px 4px !important;
+    font-size: 9.25pt !important;
+    line-height: 1.16 !important;
   }
 
-  .os-th-section,
   .os-th-label,
   .os-td-val {
-    padding: 1px 3px !important;
-    font-size: 13px !important;
-    line-height: 1.06 !important;
+    padding: 1px 4px !important;
+    font-size: 9.25pt !important;
+    line-height: 1.16 !important;
   }
 
   .os-th-section {
-    padding: 1px 3px !important;
+    font-size: 14pt !important;
+    padding: 0 2px !important;
+    text-align: center !important;
+    vertical-align: middle !important;
+    line-height: 1.05 !important;
+    background: #dbeafe !important;
+    color: #1e3a8a !important;
   }
 
   .os-th-label {
-    padding: 1px 3px !important;
+    font-size: 9.25pt !important;
+    background: #f8fafc !important;
+    color: #1e293b !important;
   }
 
   .os-td-val {
-    padding: 1px 3px !important;
+    font-size: 9.25pt !important;
+    background: #ffffff !important;
+    color: #060606 !important;
   }
 
   .os-ul li {
-    margin-bottom: 1px !important;
-    line-height: 1.22 !important;
+    margin-bottom: 0.5px !important;
+    line-height: 1.2 !important;
   }
 
   .os-line-gap {
@@ -1193,44 +1260,48 @@ watch(
   }
 
   .os-sep-line {
-    margin: 3px 6px !important;
+    margin: 2px 5px !important;
+    border-top-color: #94a3b8 !important;
   }
 
   .os-obs-area {
-    min-height: 26px !important;
-    padding: 1px 3px !important;
-    font-size: 13px !important;
-    line-height: 1.06 !important;
-    background: #fff !important;
-    border-color: #ccc !important;
+    min-height: 10px !important;
+    max-height: 36px !important;
+    padding: 2px 4px !important;
+    font-size: 9pt !important;
+    line-height: 1.18 !important;
+    background: #f8fafc !important;
+    border-color: #94a3b8 !important;
   }
 
   .os-obs-title {
-    font-size: 13.5px !important;
+    font-size: 9pt !important;
     font-weight: 800 !important;
-    margin-bottom: 2px !important;
+    margin-bottom: 1px !important;
+    color: #1e3a8a !important;
   }
 
   .os-chrono-note {
-    padding: 1px 3px !important;
-    font-size: 13px !important;
-    line-height: 1.06 !important;
+    padding: 2px 4px !important;
+    font-size: 9pt !important;
+    line-height: 1.18 !important;
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
 
   .os-chrono-th {
-    padding: 1px 3px !important;
-    font-size: 13px !important;
+    padding: 1px 4px !important;
+    font-size: 9.25pt !important;
+    background: #f8fafc !important;
   }
 
   .os-validation-cell {
-    padding: 2px 4px !important;
+    padding: 2.5px 5px !important;
   }
 
   .os-val-block {
-    font-size: 13px !important;
-    line-height: 1.06 !important;
+    font-size: 9.25pt !important;
+    line-height: 1.14 !important;
   }
 
   .os-val-ar,
@@ -1238,9 +1309,11 @@ watch(
   .os-val-checks-ar,
   .os-val-note-ar {
     font-family: 'Segoe UI', 'Traditional Arabic', 'Noto Sans Arabic', 'Arial Unicode MS', Tahoma, serif !important;
+    font-size: 9.5pt !important;
     direction: rtl !important;
     unicode-bidi: isolate !important;
     text-align: right !important;
+    line-height: 1.18 !important;
   }
 
   .os-val-name-line {
@@ -1273,36 +1346,41 @@ watch(
   }
 
   .os-sig-slot {
-    min-height: 54px !important;
-    padding: 2px !important;
+    height: 76px !important;
+    min-height: 76px !important;
+    padding: 2px 4px !important;
     text-align: center !important;
+    border-color: #64748b !important;
+    background: #ffffff !important;
   }
 
   .os-sig-img {
     display: block !important;
     margin: 0 auto !important;
-    width: 78% !important;
-    height: 52px !important;
-    max-width: 96% !important;
+    width: auto !important;
+    max-height: 68px !important;
+    height: 68px !important;
+    max-width: 92% !important;
   }
 
   .os-visa-title {
-    font-size: 13.5px !important;
+    font-size: 9.25pt !important;
     font-weight: 800 !important;
-    margin-bottom: 2px !important;
+    margin-bottom: 1px !important;
+    color: #1e293b !important;
   }
 
   .os-visa-date-row {
-    font-size: 13px !important;
-    margin-bottom: 3px !important;
+    font-size: 9.25pt !important;
+    margin-bottom: 1.5px !important;
   }
 
   .os-doc-footer {
-    margin-top: 2px !important;
-    padding: 1px 3px 0 !important;
-    font-size: 13px !important;
-    line-height: 1.06 !important;
-    color: #333 !important;
+    margin-top: 1.5px !important;
+    padding: 0 !important;
+    font-size: 6.5pt !important;
+    line-height: 1 !important;
+    color: #64748b !important;
     page-break-inside: avoid;
     break-inside: avoid;
     -webkit-print-color-adjust: exact;
@@ -1310,7 +1388,7 @@ watch(
   }
 
   .os-doc-footer-p {
-    margin-bottom: 2px !important;
+    margin-bottom: 1px !important;
   }
 
   .os-visa-table {
@@ -1318,18 +1396,57 @@ watch(
     break-inside: avoid;
   }
 
-  .os-print-tail {
-    overflow: visible !important;
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    color-adjust: exact !important;
   }
 
-  .os-th-section,
+  .os-th-section {
+    background: #dbeafe !important;
+    color: #1e3a8a !important;
+    text-align: center !important;
+    vertical-align: middle !important;
+    padding: 0 2px !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
   .os-th-label {
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
+    background: #f8fafc !important;
+    color: #1e293b !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .os-td-val {
+    background: #ffffff !important;
+    color: #060606 !important;
+  }
+
+  .os-header-smq-cell {
+    background: #eff6ff !important;
+    color: #1e3a8a !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .os-header-title-cell {
+    background: #eff6ff !important;
+    color: #1e3a8a !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .os-id-lines {
+    background: #eff6ff !important;
+    border-left: 3.5px solid #1e40af !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
   .os-date-fill {
-    border-bottom-color: #000 !important;
+    border-bottom-color: #475569 !important;
     min-height: 1em !important;
   }
 

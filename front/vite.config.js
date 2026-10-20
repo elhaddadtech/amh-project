@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite'
+import { fileURLToPath, URL } from 'node:url'
 import vue from '@vitejs/plugin-vue'
 import { quasar, transformAssetUrls } from '@quasar/vite-plugin'
 
@@ -26,6 +27,11 @@ export default defineConfig({
     reportCompressedSize: false,
     sourcemap: !!process.env.TAURI_DEBUG,
     rollupOptions: {
+      // Deux entrées : l'application et l'écran de démarrage (splash) de l'app de bureau.
+      input: {
+        main: fileURLToPath(new URL('./index.html', import.meta.url)),
+        splashscreen: fileURLToPath(new URL('./splashscreen.html', import.meta.url)),
+      },
       output: {
         manualChunks(id) {
           const m = id.replace(/\\/g, '/')

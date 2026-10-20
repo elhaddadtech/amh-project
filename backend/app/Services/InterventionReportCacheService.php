@@ -21,10 +21,10 @@ class InterventionReportCacheService
     public const FICHE_INTERVENTION_VP_TEMPLATE_REV = 27;
 
     /** Incrémenter après changement du template / payload PDF fiche intervention VAI. */
-    public const FICHE_INTERVENTION_VAI_TEMPLATE_REV = 12;
+    public const FICHE_INTERVENTION_VAI_TEMPLATE_REV = 13;
 
     /** Incrémenter après changement du template / payload PDF rapport vérification. */
-    public const RAPPORT_VERIFICATION_TEMPLATE_REV = 35;
+    public const RAPPORT_VERIFICATION_TEMPLATE_REV = 36;
 
     public function __construct(
         private readonly DemandeReportPayloadInvoker $payloadInvoker,

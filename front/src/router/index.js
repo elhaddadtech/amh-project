@@ -174,6 +174,48 @@ const routes = [
   },
 ]
 
+/**
+ * Pages applicatives chargées en priorité pendant l'écran de démarrage
+ * (navigation instantanée pour l'utilisateur).
+ */
+const PRELOAD_PRIORITY_PATHS = [
+  'tableau-de-bord',
+  'demandes',
+  'demandes-traitees',
+  'clients',
+  'vehicules',
+  'tachygraphes',
+  'messages',
+  'espace-signature',
+  'profil',
+]
+
+/** Collecte les fonctions de chargement (import dynamique) des routes. */
+function collectRouteLoaders(list, acc = []) {
+  for (const route of list || []) {
+    if (typeof route.component === 'function') {
+      acc.push({ path: route.path, loader: route.component })
+    }
+    if (route.children) {
+      collectRouteLoaders(route.children, acc)
+    }
+  }
+  return acc
+}
+
+/**
+ * Pré-charge les composants de page (téléchargement des chunks) sans bloquer.
+ * @param {{ priorityOnly?: boolean }} [options]
+ * @returns {Promise<void>}
+ */
+export function preloadRouteComponents({ priorityOnly = false } = {}) {
+  const loaders = collectRouteLoaders(routes)
+  const targets = priorityOnly
+    ? loaders.filter((l) => PRELOAD_PRIORITY_PATHS.some((p) => l.path.includes(p)))
+    : loaders
+  return Promise.allSettled(targets.map((l) => l.loader())).then(() => undefined)
+}
+
 const router = createRouter({
   history: createWebHistory(),
   routes,
