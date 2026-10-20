@@ -62,6 +62,7 @@ import {
   createPdfFileSaver,
   fetchCertificatInstallationProvisoirePdfBlob,
   listAvailablePrinters,
+  prefetchCertificatInstallationProvisoirePdfBlob,
   printPdfBlobInHiddenFrame,
 } from '../../utils/ordreServicePdfActions'
 
@@ -145,8 +146,13 @@ async function loadPrinters() {
 
 watch(
   () => [props.modelValue, props.demandeId],
-  ([open]) => {
-    if (open) loadPrinters()
+  ([open, id]) => {
+    if (open) {
+      loadPrinters()
+      if (id !== null && id !== undefined && id !== '') {
+        prefetchCertificatInstallationProvisoirePdfBlob(http, id)
+      }
+    }
     enforceImageRequirementBeforeOpen()
   },
   { immediate: true },

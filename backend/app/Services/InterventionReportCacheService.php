@@ -256,6 +256,63 @@ class InterventionReportCacheService
     }
 
     /**
+     * @param  array<string, mixed>  $jsonPayload
+     */
+    public function storeFicheInstallationPdf(
+        Demande $demande,
+        Intervention $intervention,
+        array $jsonPayload,
+        string $pdfBinary,
+    ): void {
+        $this->persistReportEntry(
+            $demande,
+            $intervention,
+            self::KEY_FICHE_INSTALLATION,
+            $jsonPayload,
+            $pdfBinary,
+            'fiche-installation.pdf',
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $jsonPayload
+     */
+    public function storeFicheInterventionVpPdf(
+        Demande $demande,
+        Intervention $intervention,
+        array $jsonPayload,
+        string $pdfBinary,
+    ): void {
+        $this->persistReportEntry(
+            $demande,
+            $intervention,
+            self::KEY_FICHE_INTERVENTION_VP,
+            $jsonPayload,
+            $pdfBinary,
+            'fiche-intervention-vp.pdf',
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $jsonPayload
+     */
+    public function storeFicheInterventionVaiPdf(
+        Demande $demande,
+        Intervention $intervention,
+        array $jsonPayload,
+        string $pdfBinary,
+    ): void {
+        $this->persistReportEntry(
+            $demande,
+            $intervention,
+            self::KEY_FICHE_INTERVENTION_VAI,
+            $jsonPayload,
+            $pdfBinary,
+            'fiche-intervention-vai.pdf',
+        );
+    }
+
+    /**
      * @return string|null Binaire PDF
      */
     public function getValidCachedPdfBinary(Demande $demande, Intervention $intervention, string $reportKey): ?string

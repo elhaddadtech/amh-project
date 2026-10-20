@@ -83,7 +83,7 @@ async function loadHtml() {
   loadError.value = ''
   html.value = ''
   try {
-    html.value = await fetchPlaquetteInstallationHtml(http, props.demandeId, { embed: true, fresh: true })
+    html.value = await fetchPlaquetteInstallationHtml(http, props.demandeId, { embed: true, fresh: false })
   } catch (e) {
     const msg =
       e?.response?.data?.message ||

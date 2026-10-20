@@ -61,6 +61,7 @@ import {
   createPdfFileSaver,
   fetchFicheInterventionVpPdfBlob,
   listAvailablePrinters,
+  prefetchFicheInterventionVpPdfBlob,
   printPdfBlobInHiddenFrame,
 } from '../../utils/ordreServicePdfActions'
 
@@ -92,7 +93,7 @@ async function onDownloadPdf() {
       notify.info('Enregistrement annulé.')
       return
     }
-    const blob = await fetchFicheInterventionVpPdfBlob(http, props.demandeId, { fresh: true })
+    const blob = await fetchFicheInterventionVpPdfBlob(http, props.demandeId)
     await saver.save(blob)
     notify.success('PDF enregistré')
   } catch (e) {
@@ -106,7 +107,7 @@ async function onPrint() {
   if (pdfPrintLoading.value || pdfDownloadLoading.value || props.demandeId == null || props.demandeId === '') return
   pdfPrintLoading.value = true
   try {
-    const blob = await fetchFicheInterventionVpPdfBlob(http, props.demandeId, { fresh: true })
+    const blob = await fetchFicheInterventionVpPdfBlob(http, props.demandeId)
     await printPdfBlobInHiddenFrame(blob, { printerName: selectedPrinter.value || null })
   } catch (e) {
     notify.error(e?.message || e?.response?.data?.message || 'Impossible d’imprimer le PDF')
@@ -116,8 +117,8 @@ async function onPrint() {
 }
 
 watch(
-  () => props.modelValue,
-  async (open) => {
+  () => [props.modelValue, props.demandeId],
+  async ([open, id]) => {
     if (!open) return
     printersLoading.value = true
     try {
@@ -127,7 +128,11 @@ watch(
     } finally {
       printersLoading.value = false
     }
+    if (id !== null && id !== undefined && id !== '') {
+      prefetchFicheInterventionVpPdfBlob(http, id)
+    }
   },
+  { immediate: true },
 )
 </script>
 

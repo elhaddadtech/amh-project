@@ -95,7 +95,7 @@ async function onDownloadPdf() {
       notify.info('Enregistrement annulé.')
       return
     }
-    const blob = await fetchRapportVerificationPdfBlob(http, props.demandeId, { fresh: true })
+    const blob = await fetchRapportVerificationPdfBlob(http, props.demandeId)
     await saver.save(blob)
     notify.success('PDF enregistré')
   } catch (e) {
@@ -109,7 +109,7 @@ async function onPrint() {
   if (pdfPrintLoading.value || pdfDownloadLoading.value || props.demandeId == null || props.demandeId === '') return
   pdfPrintLoading.value = true
   try {
-    const blob = await fetchRapportVerificationPdfBlob(http, props.demandeId, { fresh: true })
+    const blob = await fetchRapportVerificationPdfBlob(http, props.demandeId)
     await printPdfBlobInHiddenFrame(blob, { printerName: selectedPrinter.value || null })
   } catch (e) {
     notify.error(e?.message || e?.response?.data?.message || 'Impossible d’imprimer le rapport')

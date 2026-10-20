@@ -57,7 +57,13 @@ import FicheInstallation from './FicheInstallation.vue'
 import ReportPdfActionsBar from './ReportPdfActionsBar.vue'
 import http from '../../api/http'
 import { useNotificationStore } from '../../stores/notification'
-import { createPdfFileSaver, fetchFicheInstallationPdfBlob, listAvailablePrinters, printPdfBlobInHiddenFrame } from '../../utils/ordreServicePdfActions'
+import {
+  createPdfFileSaver,
+  fetchFicheInstallationPdfBlob,
+  listAvailablePrinters,
+  prefetchFicheInstallationPdfBlob,
+  printPdfBlobInHiddenFrame,
+} from '../../utils/ordreServicePdfActions'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -87,7 +93,7 @@ async function onDownloadPdf() {
       notify.info('Enregistrement annulé.')
       return
     }
-    const blob = await fetchFicheInstallationPdfBlob(http, props.demandeId, { fresh: true })
+    const blob = await fetchFicheInstallationPdfBlob(http, props.demandeId)
     await saver.save(blob)
     notify.success('PDF enregistré')
   } catch (e) {
@@ -101,7 +107,7 @@ async function onPrint() {
   if (pdfPrintLoading.value || pdfDownloadLoading.value || props.demandeId == null || props.demandeId === '') return
   pdfPrintLoading.value = true
   try {
-    const blob = await fetchFicheInstallationPdfBlob(http, props.demandeId, { fresh: true })
+    const blob = await fetchFicheInstallationPdfBlob(http, props.demandeId)
     await printPdfBlobInHiddenFrame(blob, { printerName: selectedPrinter.value || null })
   } catch (e) {
     notify.error(e?.message || e?.response?.data?.message || 'Impossible d’imprimer la fiche')
@@ -123,9 +129,14 @@ async function loadPrinters() {
 }
 
 watch(
-  () => props.modelValue,
-  (open) => {
-    if (open) loadPrinters()
+  () => [props.modelValue, props.demandeId],
+  ([open, id]) => {
+    if (open) {
+      loadPrinters()
+      if (id !== null && id !== undefined && id !== '') {
+        prefetchFicheInstallationPdfBlob(http, id)
+      }
+    }
   },
   { immediate: true },
 )

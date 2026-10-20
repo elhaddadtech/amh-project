@@ -23,7 +23,7 @@
       :disable="printDisabled"
       @click="$emit('print')"
     >
-      <q-tooltip v-if="printTooltip">{{ printTooltip }}</q-tooltip>
+      <q-tooltip>{{ printTooltip || 'Impression rapide (instantanée)' }}</q-tooltip>
     </q-btn>
   </div>
 </template>

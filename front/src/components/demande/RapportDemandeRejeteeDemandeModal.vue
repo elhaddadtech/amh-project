@@ -66,6 +66,7 @@ import {
   createPdfFileSaver,
   fetchRapportDemandeRejeteePdfBlob,
   listAvailablePrinters,
+  prefetchRapportDemandeRejeteePdfBlob,
   printPdfBlobInHiddenFrame,
 } from '../../utils/ordreServicePdfActions'
 
@@ -140,7 +141,7 @@ async function onPrint() {
   if (pdfPrintLoading.value || pdfDownloadLoading.value || props.demandeId == null || props.demandeId === '') return
   pdfPrintLoading.value = true
   try {
-    const blob = await fetchRapportDemandeRejeteePdfBlob(http, props.demandeId, { fresh: true })
+    const blob = await fetchRapportDemandeRejeteePdfBlob(http, props.demandeId)
     await printPdfBlobInHiddenFrame(blob, { printerName: selectedPrinter.value || null })
   } catch (e) {
     if (!reportReady.value) {
@@ -166,7 +167,7 @@ async function onDownloadPdf() {
       notify.info('Enregistrement annulé.')
       return
     }
-    const blob = await fetchRapportDemandeRejeteePdfBlob(http, props.demandeId, { fresh: true })
+    const blob = await fetchRapportDemandeRejeteePdfBlob(http, props.demandeId)
     await saver.save(blob)
     notify.success('PDF enregistré.')
   } catch (e) {
@@ -203,6 +204,7 @@ watch(
   ([open, id]) => {
     if (open && id !== null && id !== undefined && id !== '') {
       loadPrinters()
+      prefetchRapportDemandeRejeteePdfBlob(http, id)
     }
   },
   { immediate: true },

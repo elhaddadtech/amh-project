@@ -61,6 +61,7 @@ import {
   createPdfFileSaver,
   fetchOrdreServicePdfBlob,
   listAvailablePrinters,
+  prefetchOrdreServicePdfBlob,
   printPdfBlobInHiddenFrame,
 } from '../../utils/ordreServicePdfActions'
 
@@ -131,9 +132,14 @@ async function loadPrinters() {
 }
 
 watch(
-  () => props.modelValue,
-  (open) => {
-    if (open) loadPrinters()
+  () => [props.modelValue, props.demandeId],
+  ([open, id]) => {
+    if (open) {
+      loadPrinters()
+      if (id !== null && id !== undefined && id !== '') {
+        prefetchOrdreServicePdfBlob(http, id)
+      }
+    }
   },
   { immediate: true },
 )

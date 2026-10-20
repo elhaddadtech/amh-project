@@ -138,8 +138,15 @@ async function fetchDemandePdfBlobCached(http, url, defaultMessage, fetchOptions
  * @param {{ fresh?: boolean }} [options]
  * @returns {Promise<Blob>}
  */
+/**
+ * Ordre de service — PDF mis en cache mémoire (réponse instantanée).
+ * @param {import('axios').AxiosInstance} http
+ * @param {string|number} demandeId
+ * @param {{ fresh?: boolean }} [options]
+ * @returns {Promise<Blob>}
+ */
 export function fetchOrdreServicePdfBlob(http, demandeId, options = {}) {
-  const { fresh = true } = options
+  const { fresh = false } = options
   const base = `/demandes/${demandeId}/ordre-service/pdf`
   const msg = 'Impossible de générer le PDF'
   if (fresh) {
@@ -156,7 +163,7 @@ export function fetchOrdreServicePdfBlob(http, demandeId, options = {}) {
  * @returns {Promise<Blob>}
  */
 export function fetchFicheInstallationPdfBlob(http, demandeId, options = {}) {
-  const { fresh = true } = options
+  const { fresh = false } = options
   const base = `/demandes/${demandeId}/fiche-installation/pdf`
   const msg = 'Impossible de générer le PDF de la fiche d’installation'
   if (fresh) {
@@ -173,7 +180,7 @@ export function fetchFicheInstallationPdfBlob(http, demandeId, options = {}) {
  * @returns {Promise<Blob>}
  */
 export function fetchFicheInterventionVpPdfBlob(http, demandeId, options = {}) {
-  const { fresh = true } = options
+  const { fresh = false } = options
   const base = `/demandes/${demandeId}/fiche-intervention-vp/pdf`
   const msg = 'Impossible de générer le PDF de la fiche d’intervention VP'
   if (fresh) {
@@ -190,7 +197,7 @@ export function fetchFicheInterventionVpPdfBlob(http, demandeId, options = {}) {
  * @returns {Promise<Blob>}
  */
 export function fetchFicheInterventionVaiPdfBlob(http, demandeId, options = {}) {
-  const { fresh = true } = options
+  const { fresh = false } = options
   const base = `/demandes/${demandeId}/fiche-intervention-vai/pdf`
   const msg = 'Impossible de générer le PDF de la fiche d’intervention VAI'
   if (fresh) {
@@ -227,24 +234,25 @@ export function fetchRapportVerificationPdfBlob(http, demandeId, { fresh = false
  * @param {string|number} demandeId
  * @returns {Promise<Blob>}
  */
-export function fetchCertificatInstallationProvisoirePdfBlob(http, demandeId) {
-  return fetchDemandePdfBlobCached(
-    http,
-    `/demandes/${demandeId}/certificat-installation-provisoire/pdf`,
-    'Impossible de générer le PDF du certificat provisoire d’installation',
-  )
+export function fetchCertificatInstallationProvisoirePdfBlob(http, demandeId, options = {}) {
+  const { fresh = false } = options
+  const base = `/demandes/${demandeId}/certificat-installation-provisoire/pdf`
+  const msg = 'Impossible de générer le PDF du certificat provisoire d’installation'
+  if (fresh) {
+    invalidateDemandePdfBlobCacheByDemandeId(demandeId)
+    return fetchDemandePdfBlob(http, `${base}?_=${Date.now()}`, msg)
+  }
+  return fetchDemandePdfBlobCached(http, base, msg)
 }
 
 /**
- * PDF certificat d’installation — toujours régénéré côté serveur (évite cache navigateur
- * d’un ancien modèle après mise à jour du gabarit Blade).
  * @param {import('axios').AxiosInstance} http
  * @param {string|number} demandeId
- * @param {{ fresh?: boolean }} [options] fresh=false → réutilise le cache mémoire 10 min (défaut: true)
+ * @param {{ fresh?: boolean }} [options]
  * @returns {Promise<Blob>}
  */
 export function fetchCertificatInstallationPdfBlob(http, demandeId, options = {}) {
-  const { fresh = true } = options
+  const { fresh = false } = options
   const base = `/demandes/${demandeId}/certificat-installation/pdf`
   const msg = 'Impossible de générer le PDF du certificat d’installation'
   if (fresh) {
@@ -257,10 +265,11 @@ export function fetchCertificatInstallationPdfBlob(http, demandeId, options = {}
 /**
  * @param {import('axios').AxiosInstance} http
  * @param {string|number} demandeId
+ * @param {{ fresh?: boolean }} [options]
  * @returns {Promise<Blob>}
  */
 export function fetchCertificatVerificationPeriodiquePdfBlob(http, demandeId, options = {}) {
-  const { fresh = true } = options
+  const { fresh = false } = options
   const base = `/demandes/${demandeId}/certificat-verification-periodique/pdf`
   const msg = 'Impossible de générer le PDF du certificat de vérification périodique'
   if (fresh) {
@@ -277,7 +286,7 @@ export function fetchCertificatVerificationPeriodiquePdfBlob(http, demandeId, op
  * @returns {Promise<Blob>}
  */
 export function fetchRapportDemandeRejeteePdfBlob(http, demandeId, options = {}) {
-  const { fresh = true } = options
+  const { fresh = false } = options
   const base = `/demandes/${demandeId}/rapport-demande-rejetee/pdf`
   const msg = 'Impossible de générer le PDF du rapport de demande rejetée'
   if (fresh) {
@@ -285,6 +294,41 @@ export function fetchRapportDemandeRejeteePdfBlob(http, demandeId, options = {})
     return fetchDemandePdfBlob(http, `${base}?_=${Date.now()}`, msg, { timeout: 180000 })
   }
   return fetchDemandePdfBlobCached(http, base, msg, { timeout: 180000 })
+}
+
+export function prefetchOrdreServicePdfBlob(http, demandeId) {
+  if (demandeId === null || demandeId === undefined || demandeId === '') return Promise.resolve(null)
+  return fetchOrdreServicePdfBlob(http, demandeId, { fresh: false }).catch(() => null)
+}
+
+export function prefetchCertificatInstallationPdfBlob(http, demandeId) {
+  if (demandeId === null || demandeId === undefined || demandeId === '') return Promise.resolve(null)
+  return fetchCertificatInstallationPdfBlob(http, demandeId, { fresh: false }).catch(() => null)
+}
+
+export function prefetchCertificatVerificationPeriodiquePdfBlob(http, demandeId) {
+  if (demandeId === null || demandeId === undefined || demandeId === '') return Promise.resolve(null)
+  return fetchCertificatVerificationPeriodiquePdfBlob(http, demandeId, { fresh: false }).catch(() => null)
+}
+
+export function prefetchCertificatInstallationProvisoirePdfBlob(http, demandeId) {
+  if (demandeId === null || demandeId === undefined || demandeId === '') return Promise.resolve(null)
+  return fetchCertificatInstallationProvisoirePdfBlob(http, demandeId, { fresh: false }).catch(() => null)
+}
+
+export function prefetchFicheInstallationPdfBlob(http, demandeId) {
+  if (demandeId === null || demandeId === undefined || demandeId === '') return Promise.resolve(null)
+  return fetchFicheInstallationPdfBlob(http, demandeId, { fresh: false }).catch(() => null)
+}
+
+export function prefetchFicheInterventionVpPdfBlob(http, demandeId) {
+  if (demandeId === null || demandeId === undefined || demandeId === '') return Promise.resolve(null)
+  return fetchFicheInterventionVpPdfBlob(http, demandeId, { fresh: false }).catch(() => null)
+}
+
+export function prefetchFicheInterventionVaiPdfBlob(http, demandeId) {
+  if (demandeId === null || demandeId === undefined || demandeId === '') return Promise.resolve(null)
+  return fetchFicheInterventionVaiPdfBlob(http, demandeId, { fresh: false }).catch(() => null)
 }
 
 export function prefetchRapportVerificationPdfBlob(http, demandeId) {
@@ -333,7 +377,8 @@ async function tryPrintViaTauri(blob, options = {}) {
   if (!isTauriRuntime()) return false
 
   const { invoke } = await import('@tauri-apps/api/core')
-  const bytes = Array.from(new Uint8Array(await blob.arrayBuffer()))
+  const arrayBuffer = await blob.arrayBuffer()
+  const bytes = new Uint8Array(arrayBuffer)
   await invoke('print_pdf_silent', {
     bytes,
     printerName: options.printerName ?? null,
@@ -356,19 +401,26 @@ export async function printPdfBlobInHiddenFrame(blob, options = {}) {
 
   const url = URL.createObjectURL(blob)
   const iframe = document.createElement('iframe')
-  iframe.setAttribute('title', 'Impression ordre de service')
-  iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden'
+  iframe.setAttribute('title', 'Impression document')
+  iframe.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;border:0;opacity:0.01;pointer-events:none;z-index:-9999'
   iframe.src = url
   document.body.appendChild(iframe)
 
   const dispose = () => {
     setTimeout(() => {
-      iframe.remove()
+      try {
+        iframe.remove()
+      } catch {
+        /* ignore */
+      }
       URL.revokeObjectURL(url)
-    }, 120000)
+    }, 60000)
   }
 
-  iframe.onload = () => {
+  let printTriggered = false
+  const triggerPrint = () => {
+    if (printTriggered) return
+    printTriggered = true
     try {
       iframe.contentWindow?.focus()
       iframe.contentWindow?.print()
@@ -377,6 +429,14 @@ export async function printPdfBlobInHiddenFrame(blob, options = {}) {
     }
     dispose()
   }
+
+  iframe.onload = () => {
+    setTimeout(triggerPrint, 60)
+  }
+
+  setTimeout(() => {
+    if (!printTriggered) triggerPrint()
+  }, 1200)
 }
 
 /**

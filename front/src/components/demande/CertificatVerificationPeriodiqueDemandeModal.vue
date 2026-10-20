@@ -61,6 +61,7 @@ import {
   createPdfFileSaver,
   fetchCertificatVerificationPeriodiquePdfBlob,
   listAvailablePrinters,
+  prefetchCertificatVerificationPeriodiquePdfBlob,
   printPdfBlobInHiddenFrame,
 } from '../../utils/ordreServicePdfActions'
 
@@ -143,6 +144,7 @@ watch(
   ([open, id]) => {
     if (open && id !== null && id !== undefined && id !== '') {
       loadPrinters()
+      prefetchCertificatVerificationPeriodiquePdfBlob(http, id)
     }
   },
   { immediate: true },

@@ -1256,6 +1256,19 @@ class DemandeController extends Controller {
   public function ordreServicePdf(Request $request, Demande $demande) {
     $this->authorize('viewOrdreService', $demande);
 
+    $rawNum   = (string) ($demande->numero_ordre_service ?? $demande->id);
+    $filename = 'ordre-service-' . preg_replace('/[^a-zA-Z0-9_.-]+/', '-', $rawNum) . '.pdf';
+
+    $forceFreshPdf = $request->has('_') || $request->boolean('fresh');
+    $cacheKey      = $this->rapportPdfCacheKey('ordre_service', $demande);
+
+    if (!$forceFreshPdf) {
+      $cached = $this->getCachedPdfBinary($cacheKey);
+      if ($cached !== null && is_string($cached) && $cached !== '') {
+        return $this->pdfDownloadResponse($cached, $filename);
+      }
+    }
+
     $payload = $this->loadOrdreServicePayload($demande, $request);
     if (isset($payload['signatures']) && is_array($payload['signatures'])) {
       $payload['signatures']['responsable_adv'] = $this->toPdfSignatureSrc($payload['signatures']['responsable_adv'] ?? null);
@@ -1277,16 +1290,23 @@ class DemandeController extends Controller {
     ];
 
     $chroot = realpath(base_path()) ?: base_path();
-    $pdf    = Pdf::loadView('pdf.ordre-service', ['o' => $payload, 'arPdf' => $arPdf])
-      ->setPaper('a4', 'portrait')
-      ->setOption('isRemoteEnabled', true)
-      ->setOption('defaultFont', 'DejaVu Sans')
-      ->setOption('chroot', $chroot);
+    $pdfBinary = $this->runHeavyPdf(function () use ($payload, $arPdf, $chroot) {
+      return Pdf::loadView('pdf.ordre-service', ['o' => $payload, 'arPdf' => $arPdf])
+        ->setPaper('a4', 'portrait')
+        ->setOption('isRemoteEnabled', true)
+        ->setOption('defaultFont', 'DejaVu Sans')
+        ->setOption('chroot', $chroot)
+        ->output();
+    });
 
-    $rawNum   = (string) ($payload['ordre_service'] ?? $demande->id);
-    $filename = 'ordre-service-' . preg_replace('/[^a-zA-Z0-9_.-]+/', '-', $rawNum) . '.pdf';
+    if ($pdfBinary !== null && $pdfBinary !== '') {
+      $this->putCachedPdfBinary($cacheKey, $pdfBinary);
+    }
 
-    return $pdf->download($filename);
+    $actualRawNum = (string) ($payload['ordre_service'] ?? $rawNum);
+    $filename     = 'ordre-service-' . preg_replace('/[^a-zA-Z0-9_.-]+/', '-', $actualRawNum) . '.pdf';
+
+    return $this->pdfDownloadResponse($pdfBinary, $filename);
   }
 
   /**
@@ -1303,6 +1323,9 @@ class DemandeController extends Controller {
       abort(403, 'La fiche d’installation n’est disponible qu’après validation finale de la demande par le RTC.');
     }
 
+    $rawNum   = (string) ($demande->numero_ordre_service ?? $demande->id);
+    $filename = 'fiche-installation-' . preg_replace('/[^a-zA-Z0-9_.-]+/', '-', $rawNum) . '.pdf';
+
     $forceFreshPdf = $request->has('_') || $request->boolean('fresh');
     $iv            = $this->pickInstallationIntervention($demande);
     if (!$forceFreshPdf && $iv !== null) {
@@ -1312,10 +1335,15 @@ class DemandeController extends Controller {
         InterventionReportCacheService::KEY_FICHE_INSTALLATION,
       );
       if ($cachedPdf !== null) {
-        $rawNum   = (string) ($demande->numero_ordre_service ?? $demande->id);
-        $filename = 'fiche-installation-' . preg_replace('/[^a-zA-Z0-9_.-]+/', '-', $rawNum) . '.pdf';
-
         return $this->pdfDownloadResponse($cachedPdf, $filename);
+      }
+    }
+
+    $cacheKey = $this->rapportPdfCacheKey('fiche_install', $demande);
+    if (!$forceFreshPdf) {
+      $cached = $this->getCachedPdfBinary($cacheKey);
+      if ($cached !== null && is_string($cached) && $cached !== '') {
+        return $this->pdfDownloadResponse($cached, $filename);
       }
     }
 
@@ -1338,6 +1366,17 @@ class DemandeController extends Controller {
       return response()->json([
         'message' => 'Génération du PDF impossible pour le moment (timeout ou ressources). Réessayez dans quelques instants ou régénérez le cache des rapports.',
       ], 503);
+    }
+
+    if ($binary !== null && $binary !== '') {
+      $this->putCachedPdfBinary($cacheKey, $binary);
+      if ($iv !== null) {
+        try {
+          app(InterventionReportCacheService::class)->storeFicheInstallationPdf($demande, $iv, $payload, $binary);
+        } catch (\Throwable $e) {
+          Log::warning('storeFicheInstallationPdf failed', ['demande_id' => $demande->id, 'message' => $e->getMessage()]);
+        }
+      }
     }
 
     return $this->pdfDownloadResponse($binary, $filename);
@@ -1401,6 +1440,9 @@ class DemandeController extends Controller {
     $this->authorize('viewOrdreService', $demande);
     $this->assertFicheInterventionDocumentAccessible($demande, 'vp');
 
+    $rawNum   = (string) ($demande->numero_ordre_service ?? $demande->id);
+    $filename = 'fiche-intervention-vp-' . preg_replace('/[^a-zA-Z0-9_.-]+/', '-', $rawNum) . '.pdf';
+
     $forceFreshPdf = $request->has('_') || $request->boolean('fresh');
     $iv            = $this->pickRapportIntervention($demande);
     if (!$forceFreshPdf && $iv !== null) {
@@ -1410,10 +1452,15 @@ class DemandeController extends Controller {
         InterventionReportCacheService::KEY_FICHE_INTERVENTION_VP,
       );
       if ($cachedPdf !== null) {
-        $rawNum   = (string) ($demande->numero_ordre_service ?? $demande->id);
-        $filename = 'fiche-intervention-vp-' . preg_replace('/[^a-zA-Z0-9_.-]+/', '-', $rawNum) . '.pdf';
-
         return $this->pdfDownloadResponse($cachedPdf, $filename);
+      }
+    }
+
+    $cacheKey = $this->rapportPdfCacheKey('fiche_vp', $demande);
+    if (!$forceFreshPdf) {
+      $cached = $this->getCachedPdfBinary($cacheKey);
+      if ($cached !== null && is_string($cached) && $cached !== '') {
+        return $this->pdfDownloadResponse($cached, $filename);
       }
     }
 
@@ -1436,6 +1483,17 @@ class DemandeController extends Controller {
       return response()->json([
         'message' => 'Génération du PDF impossible pour le moment (timeout ou ressources). Réessayez dans quelques instants ou régénérez le cache des rapports.',
       ], 503);
+    }
+
+    if ($binary !== null && $binary !== '') {
+      $this->putCachedPdfBinary($cacheKey, $binary);
+      if ($iv !== null) {
+        try {
+          app(InterventionReportCacheService::class)->storeFicheInterventionVpPdf($demande, $iv, $payload, $binary);
+        } catch (\Throwable $e) {
+          Log::warning('storeFicheInterventionVpPdf failed', ['demande_id' => $demande->id, 'message' => $e->getMessage()]);
+        }
+      }
     }
 
     return $this->pdfDownloadResponse($binary, $filename);
@@ -1480,6 +1538,9 @@ class DemandeController extends Controller {
     $this->authorize('viewOrdreService', $demande);
     $this->assertFicheInterventionDocumentAccessible($demande, 'vai');
 
+    $rawNum   = (string) ($demande->numero_ordre_service ?? $demande->id);
+    $filename = 'fiche-intervention-vai-' . preg_replace('/[^a-zA-Z0-9_.-]+/', '-', $rawNum) . '.pdf';
+
     $forceFreshPdf = $request->has('_') || $request->boolean('fresh');
     $iv            = $this->pickRapportIntervention($demande);
     if (!$forceFreshPdf && $iv !== null) {
@@ -1489,10 +1550,15 @@ class DemandeController extends Controller {
         InterventionReportCacheService::KEY_FICHE_INTERVENTION_VAI,
       );
       if ($cachedPdf !== null) {
-        $rawNum   = (string) ($demande->numero_ordre_service ?? $demande->id);
-        $filename = 'fiche-intervention-vai-' . preg_replace('/[^a-zA-Z0-9_.-]+/', '-', $rawNum) . '.pdf';
-
         return $this->pdfDownloadResponse($cachedPdf, $filename);
+      }
+    }
+
+    $cacheKey = $this->rapportPdfCacheKey('fiche_vai', $demande);
+    if (!$forceFreshPdf) {
+      $cached = $this->getCachedPdfBinary($cacheKey);
+      if ($cached !== null && is_string($cached) && $cached !== '') {
+        return $this->pdfDownloadResponse($cached, $filename);
       }
     }
 
@@ -1515,6 +1581,17 @@ class DemandeController extends Controller {
       return response()->json([
         'message' => 'Génération du PDF impossible pour le moment (timeout ou ressources). Réessayez dans quelques instants ou régénérez le cache des rapports.',
       ], 503);
+    }
+
+    if ($binary !== null && $binary !== '') {
+      $this->putCachedPdfBinary($cacheKey, $binary);
+      if ($iv !== null) {
+        try {
+          app(InterventionReportCacheService::class)->storeFicheInterventionVaiPdf($demande, $iv, $payload, $binary);
+        } catch (\Throwable $e) {
+          Log::warning('storeFicheInterventionVaiPdf failed', ['demande_id' => $demande->id, 'message' => $e->getMessage()]);
+        }
+      }
     }
 
     return $this->pdfDownloadResponse($binary, $filename);
@@ -1558,19 +1635,40 @@ class DemandeController extends Controller {
 
     $demande->ensureNumeroCertificatInstallationSeule();
     $demande->refresh();
+
+    $rawNum   = (string) ($demande->numero_certificat ?? $demande->id);
+    $filename = 'certificat-installation-provisoire-' . preg_replace('/[^a-zA-Z0-9_.-]+/', '-', $rawNum) . '.pdf';
+
+    $forceFreshPdf = $request->has('_') || $request->boolean('fresh');
+    $cacheKey      = $this->rapportPdfCacheKey('cert_install_provisoire', $demande);
+
+    if (!$forceFreshPdf) {
+      $cached = $this->getCachedPdfBinary($cacheKey);
+      if ($cached !== null && is_string($cached) && $cached !== '') {
+        return $this->pdfDownloadResponse($cached, $filename);
+      }
+    }
+
     $payload = $this->loadCertificatInstallationProvisoirePayloadForDisplay($demande, $request);
 
     $chroot = realpath(base_path()) ?: base_path();
-    $pdf    = Pdf::loadView('pdf.certificat-installation-provisoire', ['c' => $payload])
-      ->setPaper('a4', 'portrait')
-      ->setOption('isRemoteEnabled', true)
-      ->setOption('defaultFont', 'DejaVu Sans')
-      ->setOption('chroot', $chroot);
+    $pdfBinary = $this->runHeavyPdf(function () use ($payload, $chroot) {
+      return Pdf::loadView('pdf.certificat-installation-provisoire', ['c' => $payload])
+        ->setPaper('a4', 'portrait')
+        ->setOption('isRemoteEnabled', true)
+        ->setOption('defaultFont', 'DejaVu Sans')
+        ->setOption('chroot', $chroot)
+        ->output();
+    });
 
-    $rawNum   = (string) ($payload['entete']['numero_certificat'] ?? $demande->id);
-    $filename = 'certificat-installation-provisoire-' . preg_replace('/[^a-zA-Z0-9_.-]+/', '-', $rawNum) . '.pdf';
+    if ($pdfBinary !== null && $pdfBinary !== '') {
+      $this->putCachedPdfBinary($cacheKey, $pdfBinary);
+    }
 
-    return $pdf->download($filename);
+    $actualRawNum = (string) ($payload['entete']['numero_certificat'] ?? $rawNum);
+    $filename     = 'certificat-installation-provisoire-' . preg_replace('/[^a-zA-Z0-9_.-]+/', '-', $actualRawNum) . '.pdf';
+
+    return $this->pdfDownloadResponse($pdfBinary, $filename);
   }
 
   /**
@@ -1601,6 +1699,20 @@ class DemandeController extends Controller {
 
     $demande->ensureNumeroCertificatForEmission();
     $demande->refresh();
+
+    $rawNum   = (string) ($demande->numero_certificat ?? $demande->id);
+    $filename = 'certificat-installation-' . preg_replace('/[^a-zA-Z0-9_.-]+/', '-', $rawNum) . '.pdf';
+
+    $forceFreshPdf = $request->has('_') || $request->boolean('fresh');
+    $cacheKey      = $this->rapportPdfCacheKey('cert_install', $demande);
+
+    if (!$forceFreshPdf) {
+      $cached = $this->getCachedPdfBinary($cacheKey);
+      if ($cached !== null && is_string($cached) && $cached !== '') {
+        return $this->pdfDownloadResponse($cached, $filename);
+      }
+    }
+
     $payload = $this->loadCertificatInstallationPayload($demande, $request);
     if (isset($payload['signatures']) && is_array($payload['signatures'])) {
       $payload['signatures']['installateur'] = $this->toDompdfSignatureImageSrc($payload['signatures']['installateur'] ?? null);
@@ -1608,23 +1720,30 @@ class DemandeController extends Controller {
     }
 
     $chroot = realpath(base_path()) ?: base_path();
-    $pdf    = Pdf::loadView('pdf.certificat-installation', ['cert' => $payload])
-      ->setPaper([0, 0, 612, 792], 'portrait')
-      ->setOption('isRemoteEnabled', true)
-      ->setOption('defaultFont', 'Arial')
-      ->setOption('dpi', 72)
-      ->setOption('enable-smart-shrinking', false)
-      ->setOption('isHtml5ParserEnabled', true)
-      ->setOption('margin-top', 0)
-      ->setOption('margin-right', 0)
-      ->setOption('margin-bottom', 0)
-      ->setOption('margin-left', 0)
-      ->setOption('chroot', $chroot);
+    $pdfBinary = $this->runHeavyPdf(function () use ($payload, $chroot) {
+      return Pdf::loadView('pdf.certificat-installation', ['cert' => $payload])
+        ->setPaper([0, 0, 612, 792], 'portrait')
+        ->setOption('isRemoteEnabled', true)
+        ->setOption('defaultFont', 'Arial')
+        ->setOption('dpi', 72)
+        ->setOption('enable-smart-shrinking', false)
+        ->setOption('isHtml5ParserEnabled', true)
+        ->setOption('margin-top', 0)
+        ->setOption('margin-right', 0)
+        ->setOption('margin-bottom', 0)
+        ->setOption('margin-left', 0)
+        ->setOption('chroot', $chroot)
+        ->output();
+    });
 
-    $rawNum   = (string) ($payload['entete']['numero_certificat'] ?? $demande->id);
-    $filename = 'certificat-installation-' . preg_replace('/[^a-zA-Z0-9_.-]+/', '-', $rawNum) . '.pdf';
+    if ($pdfBinary !== null && $pdfBinary !== '') {
+      $this->putCachedPdfBinary($cacheKey, $pdfBinary);
+    }
 
-    return $pdf->download($filename);
+    $actualRawNum = (string) ($payload['entete']['numero_certificat'] ?? $rawNum);
+    $filename     = 'certificat-installation-' . preg_replace('/[^a-zA-Z0-9_.-]+/', '-', $actualRawNum) . '.pdf';
+
+    return $this->pdfDownloadResponse($pdfBinary, $filename);
   }
 
   /**
@@ -1655,6 +1774,20 @@ class DemandeController extends Controller {
 
     $demande->ensureNumeroCertificatForEmission();
     $demande->refresh();
+
+    $rawNum   = (string) ($demande->numero_certificat ?? $demande->id);
+    $filename = 'certificat-verification-periodique-' . preg_replace('/[^a-zA-Z0-9_.-]+/', '-', $rawNum) . '.pdf';
+
+    $forceFreshPdf = $request->has('_') || $request->boolean('fresh');
+    $cacheKey      = $this->rapportPdfCacheKey('cert_vp', $demande);
+
+    if (!$forceFreshPdf) {
+      $cached = $this->getCachedPdfBinary($cacheKey);
+      if ($cached !== null && is_string($cached) && $cached !== '') {
+        return $this->pdfDownloadResponse($cached, $filename);
+      }
+    }
+
     $payload = $this->loadCertificatVerificationPeriodiquePayload($demande, $request);
     if (isset($payload['signatures']) && is_array($payload['signatures'])) {
       $payload['signatures']['verificateur'] = $this->toDompdfSignatureImageSrc($payload['signatures']['verificateur'] ?? null);
@@ -1662,23 +1795,30 @@ class DemandeController extends Controller {
     }
 
     $chroot = realpath(base_path()) ?: base_path();
-    $pdf    = Pdf::loadView('pdf.certificat-verification-periodique', ['cvp' => $payload])
-      ->setPaper([0, 0, 595.28, 841.89], 'portrait')
-      ->setOption('isRemoteEnabled', true)
-      ->setOption('defaultFont', 'Helvetica')
-      ->setOption('dpi', 72)
-      ->setOption('enable-smart-shrinking', false)
-      ->setOption('isHtml5ParserEnabled', true)
-      ->setOption('margin-top', 0)
-      ->setOption('margin-right', 0)
-      ->setOption('margin-bottom', 0)
-      ->setOption('margin-left', 0)
-      ->setOption('chroot', $chroot);
+    $pdfBinary = $this->runHeavyPdf(function () use ($payload, $chroot) {
+      return Pdf::loadView('pdf.certificat-verification-periodique', ['cvp' => $payload])
+        ->setPaper([0, 0, 595.28, 841.89], 'portrait')
+        ->setOption('isRemoteEnabled', true)
+        ->setOption('defaultFont', 'Helvetica')
+        ->setOption('dpi', 72)
+        ->setOption('enable-smart-shrinking', false)
+        ->setOption('isHtml5ParserEnabled', true)
+        ->setOption('margin-top', 0)
+        ->setOption('margin-right', 0)
+        ->setOption('margin-bottom', 0)
+        ->setOption('margin-left', 0)
+        ->setOption('chroot', $chroot)
+        ->output();
+    });
 
-    $rawNum   = (string) ($payload['entete']['numero_certificat'] ?? $demande->id);
-    $filename = 'certificat-verification-periodique-' . preg_replace('/[^a-zA-Z0-9_.-]+/', '-', $rawNum) . '.pdf';
+    if ($pdfBinary !== null && $pdfBinary !== '') {
+      $this->putCachedPdfBinary($cacheKey, $pdfBinary);
+    }
 
-    return $pdf->download($filename);
+    $actualRawNum = (string) ($payload['entete']['numero_certificat'] ?? $rawNum);
+    $filename     = 'certificat-verification-periodique-' . preg_replace('/[^a-zA-Z0-9_.-]+/', '-', $actualRawNum) . '.pdf';
+
+    return $this->pdfDownloadResponse($pdfBinary, $filename);
   }
 
   /**
@@ -2298,13 +2438,45 @@ class DemandeController extends Controller {
     return implode(':', $parts);
   }
 
-  private function rememberRapportPdfBinary(string $cacheKey, callable $resolver): string {
+  private function getCachedPdfBinary(string $cacheKey): ?string {
     $ttl = $this->rapportPdfCacheTtl();
     if ($ttl <= 0) {
-      return (string) $resolver();
+      return null;
+    }
+    try {
+      $raw = Cache::get($cacheKey);
+      if (!is_string($raw) || $raw === '') {
+        return null;
+      }
+      $decoded = base64_decode($raw, true);
+      return $decoded !== false ? $decoded : $raw;
+    } catch (\Throwable) {
+      return null;
+    }
+  }
+
+  private function putCachedPdfBinary(string $cacheKey, string $binary): void {
+    $ttl = $this->rapportPdfCacheTtl();
+    if ($ttl <= 0 || $binary === '') {
+      return;
+    }
+    try {
+      Cache::put($cacheKey, base64_encode($binary), $ttl);
+    } catch (\Throwable $e) {
+      Log::warning('Failed to put PDF in cache', ['key' => $cacheKey, 'error' => $e->getMessage()]);
+    }
+  }
+
+  private function rememberRapportPdfBinary(string $cacheKey, callable $resolver): string {
+    $cached = $this->getCachedPdfBinary($cacheKey);
+    if ($cached !== null) {
+      return $cached;
     }
 
-    return (string) Cache::remember($cacheKey, $ttl, fn(): string => (string) $resolver());
+    $binary = (string) $resolver();
+    $this->putCachedPdfBinary($cacheKey, $binary);
+
+    return $binary;
   }
 
   private function renderRapportDemandeRejeteePdfBinary(array $payload): string {

@@ -57,7 +57,13 @@ import CertificatInstallation from './CertificatInstallation.vue'
 import ReportPdfActionsBar from './ReportPdfActionsBar.vue'
 import http from '../../api/http'
 import { useNotificationStore } from '../../stores/notification'
-import { createPdfFileSaver, fetchCertificatInstallationPdfBlob, listAvailablePrinters, printPdfBlobInHiddenFrame } from '../../utils/ordreServicePdfActions'
+import {
+  createPdfFileSaver,
+  fetchCertificatInstallationPdfBlob,
+  listAvailablePrinters,
+  prefetchCertificatInstallationPdfBlob,
+  printPdfBlobInHiddenFrame,
+} from '../../utils/ordreServicePdfActions'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -122,9 +128,14 @@ async function loadPrinters() {
 }
 
 watch(
-  () => props.modelValue,
-  (open) => {
-    if (open) loadPrinters()
+  () => [props.modelValue, props.demandeId],
+  ([open, id]) => {
+    if (open) {
+      loadPrinters()
+      if (id !== null && id !== undefined && id !== '') {
+        prefetchCertificatInstallationPdfBlob(http, id)
+      }
+    }
   },
   { immediate: true },
 )

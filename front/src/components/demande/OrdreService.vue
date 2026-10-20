@@ -535,6 +535,7 @@ async function load() {
   try {
     const data = await fetchDemandeReportDataCached(http, `/demandes/${id}/ordre-service`)
     payload.value = data
+    fetchOrdreServicePdfBlob(http, id).catch(() => {})
   } catch (e) {
     notify.error(e?.response?.data?.message || 'Impossible de charger l’ordre de service.')
   } finally {
