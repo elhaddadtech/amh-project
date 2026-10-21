@@ -282,7 +282,21 @@
     $logoPath = isset($logo['path']) && is_string($logo['path']) && is_readable($logo['path'])
         ? $logo['path']
         : public_path('images/en-ver-10-logo.png');
-    $fmt = fn ($v) => ($v === null || $v === '' || $v === '—') ? '' : (string) $v;
+    $fmt = fn ($v) => ($v === null || $v === '' || $v === '-') ? '' : (string) $v;
+    // Valeurs numériques décimales : séparateur décimal français (virgule),
+    // 2 décimales, sans séparateur de milliers (ex. 13201,00 / 3089,00).
+    $fmtNum = function ($v) {
+        if ($v === null || $v === '' || $v === '-') {
+            return '';
+        }
+        $text = trim((string) $v);
+        $normalized = str_replace(["\u{00A0}", ' '], '', $text);
+        $normalized = str_replace(',', '.', $normalized);
+        if (! is_numeric($normalized)) {
+            return $text;
+        }
+        return number_format((float) $normalized, 2, ',', '');
+    };
     $ref = trim((string) ($doc['reference'] ?? 'EN-VER-10')) ?: 'EN-VER-10';
     $verCompact = strtoupper(preg_replace('/\s+/', '', (string) ($doc['version'] ?? 'V01')) ?: 'V01');
     $ver = ctype_digit($verCompact)
@@ -298,10 +312,12 @@
     $agrementLine = "Agrément d'installation N° {$agrementNumero} du {$agrementDate}";
     $marqueLine = "Marque d’identification :              {$marque}";
     $texteArrete = $cvp['texte_arrete'] ?? "Les essais de cette vérification ont été effectués conformément aux dispositions de l'arrêté du Ministre de l'Industrie, du Commerce, de l'Economie Verte et Numérique n°2399-20 du 6 safar 1442(24 septembre 2020) relatif aux chronotachygraphes.";
-    $field = function (string $label, mixed $value) use ($fmt) {
+    $field = function (string $label, mixed $value, ?callable $formatter = null) use ($fmt) {
+        $formatter = $formatter ?: $fmt;
+
         return '<table class="cvp-field-table"><tr>'
             .'<td class="cvp-field-label-cell">-'.e($label).'</td>'
-            .'<td class="cvp-field-dots-cell"><span class="cvp-field-dots">'.e($fmt($value)).'</span></td>'
+            .'<td class="cvp-field-dots-cell"><span class="cvp-field-dots">'.e($formatter($value)).'</span></td>'
             .'</tr></table>';
     };
     $refVerticalText = trim($ref.' '.$ver);
@@ -338,8 +354,8 @@
             <div class="cvp-section-bar">Informations sur le véhicule</div>
             {!! $field("Numéro d'immatriculation du véhicule", $veh['immatriculation'] ?? null) !!}
             {!! $field('Numéro de chassis du véhicule', $veh['numero_chassis'] ?? null) !!}
-            {!! $field('Coefficient caractéristique du véhicule w (tr/km ou imp/km)', $veh['coefficient_w'] ?? null) !!}
-            {!! $field('Circonférence effective des pneumatiques des roues motrices du véhicule, "l"(mm)', $veh['circonference_l_mm'] ?? null) !!}
+            {!! $field('Coefficient caractéristique du véhicule w (tr/km ou imp/km)', $veh['coefficient_w'] ?? null, $fmtNum) !!}
+            {!! $field('Circonférence effective des pneumatiques des roues motrices du véhicule, "l"(mm)', $veh['circonference_l_mm'] ?? null, $fmtNum) !!}
             {!! $field('Dimensions des roues motrices', $veh['pneus_dimensions'] ?? null) !!}
         </div>
 
@@ -349,7 +365,7 @@
             {!! $field('Modèle / Type', $ch['type_modele'] ?? null) !!}
             {!! $field("Marque de l'instrument", $ch['marque'] ?? null) !!}
             {!! $field("N° de série de l'instrument", $ch['numero_serie'] ?? null) !!}
-            {!! $field('La constant "k" de l\'instrument (tr/km, imp/km)', $ch['constante_k'] ?? null) !!}
+            {!! $field('La constant "k" de l\'instrument (tr/km, imp/km)', $ch['constante_k'] ?? null, $fmtNum) !!}
             {!! $field("La vitesse maximale de l'instrument (km/h)", $ch['v_max_kmh'] ?? null) !!}
         </div>
 

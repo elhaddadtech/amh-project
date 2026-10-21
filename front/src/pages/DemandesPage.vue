@@ -188,6 +188,7 @@
       v-model:pagination="pagination"
       @request="onRequest"
       @row-click="onRowClick"
+      @mouseover="onTableMouseOver"
     >
       <template #body-cell-ods="props">
         <q-td :props="props" :title="demandeRowHoverTitle(props.row)">
@@ -753,6 +754,7 @@ import { useDemandeStore } from '../stores/demande'
 import http, { getApiErrorMessage } from '../api/http'
 import { useDataRefreshListener } from '../composables/useDataRefreshListener'
 import { prefetchDemandeTypes } from '../utils/demandeTypesCache'
+import { prefetchDemandeDetail } from '../utils/demandeDetailCache'
 import { formatCertificatNumeroAffichage, formatDocumentNumeroAnneeCourte } from '../utils/certificatNumeroDisplay'
 import AppDateField from '../components/ui/AppDateField.vue'
 import LazyModalLoader from '../components/ui/LazyModalLoader.vue'
@@ -785,6 +787,7 @@ import {
   demandeSupportsPlaquetteInstallation,
   isDemandeNonConforme,
   isNonAffectee,
+  demandeNumeroOdsAffiche,
 } from '../utils/demandeListDisplay'
 import { syncDemandesTabNewIndicators } from '../utils/demandeTabNewIndicators'
 import { downloadDemandesExcel } from '../utils/demandeExportExcel'
@@ -975,7 +978,7 @@ const searchTypeOptions = [
 ]
 
 const fullColumns = [
-  { name: 'ods', label: 'N° ODS', field: 'numero_demande', align: 'left' },
+  { name: 'ods', label: 'N° ODS', field: (r) => demandeNumeroOdsAffiche(r), align: 'left' },
   { name: 'certificat', label: 'N° Certificat', field: (r) => certificatColonneListe(r), align: 'left' },
   { name: 'date', label: 'Date', field: 'date_demande', align: 'left' },
   { name: 'immatr', label: 'Immatr', field: (r) => displayUpperText(r.vehicule?.immatriculation), align: 'left' },
@@ -988,7 +991,7 @@ const fullColumns = [
 ]
 
 const techColumns = computed(() => [
-  { name: 'ods', label: 'N° ODS', field: 'numero_demande', align: 'left' },
+  { name: 'ods', label: 'N° ODS', field: (r) => demandeNumeroOdsAffiche(r), align: 'left' },
   { name: 'certificat', label: 'N° Certificat', field: (r) => certificatColonneListe(r), align: 'left' },
   { name: 'date', label: 'Date', field: 'date_demande', align: 'left' },
   { name: 'immatr', label: 'Immatr', field: (r) => displayUpperText(r.vehicule?.immatriculation), align: 'left' },
@@ -1215,6 +1218,27 @@ function onRowClick(_evt, row) {
     return
   }
   openPrimaryAction(row.id)
+}
+
+/**
+ * Préchauffage du détail au survol d'une ligne (petit délai = signal d'intention) :
+ * le clic qui suit ouvre le modal instantanément, la donnée est déjà en cache.
+ * QTable n'émettant pas d'événement de survol de ligne, on délègue via la table.
+ */
+let rowHoverTimer = null
+function onTableMouseOver(evt) {
+  const tr = evt?.target?.closest?.('tr')
+  if (!tr) return
+  const tbody = tr.parentElement
+  if (!tbody) return
+  const idx = Array.prototype.indexOf.call(tbody.children, tr)
+  const row = rows.value?.[idx]
+  if (!row?.id) return
+  if (rowHoverTimer) clearTimeout(rowHoverTimer)
+  rowHoverTimer = setTimeout(() => {
+    rowHoverTimer = null
+    prefetchDemandeDetail(http, row.id)
+  }, 350)
 }
 
 function openTraitement(id) {

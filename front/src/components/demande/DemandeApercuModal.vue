@@ -16,9 +16,16 @@
             <q-toolbar-title class="text-h5 text-weight-bold ellipsis demande-apercu-title">
               {{ formatDocumentNumeroAnneeCourte(detail?.numero_demande) || '…' }}
             </q-toolbar-title>
+            <!-- Statut sur la MÊME ligne que le n° de demande -->
+            <BadgeStatut
+              v-if="detail"
+              :statut="detail.statut"
+              :label-override="isDemandeNonConforme(detail) ? 'Non Conforme' : ''"
+              class="demande-apercu-statut"
+            />
           </div>
           <div class="text-caption demande-apercu-sub q-mt-xs">
-            <span class="text-weight-medium">N° ODS</span> : {{ formatDocumentNumeroAnneeCourte(detail?.numero_demande) }}
+            <span class="text-weight-medium">N° ODS</span> : {{ demandeNumeroOdsAffiche(detail) }}
             <template v-if="certificatNumeroFormatted">
               <span class="q-mx-sm">·</span>
               <span class="text-weight-medium">N° Certificat</span> : {{ certificatNumeroFormatted }}
@@ -30,12 +37,6 @@
           </div>
         </div>
         <q-space />
-        <BadgeStatut
-          v-if="detail"
-          :statut="detail.statut"
-          :label-override="isDemandeNonConforme(detail) ? 'Non Conforme' : ''"
-          class="q-mr-sm"
-        />
         <q-btn
           v-if="showQuickOpenTraitementBtn"
           flat
@@ -765,6 +766,7 @@
   </q-dialog>
 
   <DemandeCorrectionsDialog
+    v-if="correctionsOpen"
     v-model="correctionsOpen"
     :demande="detail"
     @saved="onCorrectionsSaved"
@@ -966,9 +968,16 @@
 import { ref, computed, watch, nextTick, defineAsyncComponent } from 'vue'
 import http from '../../api/http'
 import { useAuthStore } from '../../stores/auth'
+import { useDemandeStore } from '../../stores/demande'
 import { useInterventionStore } from '../../stores/intervention'
 import { useNotificationStore } from '../../stores/notification'
-import DemandeCorrectionsDialog from './DemandeCorrectionsDialog.vue'
+import {
+  getCachedDemandeDetail,
+  setCachedDemandeDetail,
+} from '../../utils/demandeDetailCache'
+// Chargé à la demande : l'aperçu s'ouvre plus vite (le dialogue n'est utile
+// qu'au clic sur « Modifier la demande »).
+const DemandeCorrectionsDialog = defineAsyncComponent(() => import('./DemandeCorrectionsDialog.vue'))
 import RapportVerificationDemandeModal from './RapportVerificationDemandeModal.vue'
 import RapportDemandeRejeteeDemandeModal from './RapportDemandeRejeteeDemandeModal.vue'
 import FicheInstallationDemandeModal from './FicheInstallationDemandeModal.vue'
@@ -1009,6 +1018,7 @@ import {
   isNonAffectee,
   formatDemandePrestationLabel,
   displayUpperText,
+  demandeNumeroOdsAffiche,
 } from '../../utils/demandeListDisplay'
 import {
   getDemandeDataIssues,
@@ -1041,6 +1051,7 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue', 'updated', 'open-ordre-service'])
 
 const authStore = useAuthStore()
+const demandeStore = useDemandeStore()
 const interventionStore = useInterventionStore()
 const notify = useNotificationStore()
 
@@ -1497,14 +1508,32 @@ async function loadDetail(options = {}) {
     detail.value = null
     return
   }
+
+  // 1) Donnée déjà connue : cache mémoire (ouverture suivante) ou ligne de la
+  //    liste déjà chargée → l'en-tête s'affiche immédiatement, sans attendre l'API.
+  const cached = getCachedDemandeDetail(id)
+  const fromList = cached
+    ? null
+    : (demandeStore.list || []).find((r) => String(r?.id) === String(id)) || null
+  const seed = cached || fromList
+  if (seed) {
+    detail.value = seed
+  } else if (!keepPrevious) {
+    detail.value = null
+  }
   loading.value = true
-  if (!keepPrevious) detail.value = null
+
   try {
     const { data } = await http.get(`/demandes/${id}`)
     detail.value = data.data ?? data
+    setCachedDemandeDetail(id, detail.value)
   } catch (e) {
-    notify.error(e?.response?.data?.message || 'Impossible de charger la demande.')
-    close()
+    if (seed) {
+      notify.warning('Données partielles : actualisation impossible pour le moment.')
+    } else {
+      notify.error(e?.response?.data?.message || 'Impossible de charger la demande.')
+      close()
+    }
   } finally {
     loading.value = false
   }
@@ -1771,10 +1800,20 @@ async function submitManagerUnassign() {
   line-height: 1.3;
 }
 
+/* Badge de statut : collé au n° de demande, sur la même ligne */
+.demande-apercu-statut {
+  flex: 0 0 auto;
+  margin-left: 4px;
+}
+
 .demande-apercu-sub {
   color: var(--text-secondary);
   font-size: 0.85rem;
   line-height: 1.4;
+  /* Référence des documents sur UNE seule ligne (tronquée si la modale est étroite) */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .demande-apercu-body {

@@ -1721,7 +1721,7 @@ class DemandeController extends Controller {
 
     $chroot = realpath(base_path()) ?: base_path();
     $pdfBinary = $this->runHeavyPdf(function () use ($payload, $chroot) {
-      return Pdf::loadView('pdf.certificat-installation', ['cert' => $payload])
+      return Pdf::loadView('pdf.certificat-installation', ['cert' => $payload, 'p' => $payload])
         ->setPaper([0, 0, 612, 792], 'portrait')
         ->setOption('isRemoteEnabled', true)
         ->setOption('defaultFont', 'Arial')
@@ -2437,6 +2437,23 @@ class DemandeController extends Controller {
     if ($kind === 'ordre_service') {
       $tpl = resource_path('views/pdf/ordre-service.blade.php');
       $parts[] = 'os-tpl-' . (file_exists($tpl) ? filemtime($tpl) : 'v3');
+    }
+    // Toute modification du gabarit PDF change la clé de cache : le PDF est
+    // régénéré immédiatement, au lieu d'être servi depuis le cache pendant le TTL.
+    $tplPath = match ($kind) {
+      'ordre_service' => resource_path('views/pdf/ordre-service.blade.php'),
+      'verification' => resource_path('views/pdf/rapport-verification.blade.php'),
+      'rejetee' => resource_path('views/pdf/rapport-demande-rejetee.blade.php'),
+      'cert_install' => resource_path('views/pdf/certificat-installation.blade.php'),
+      'cert_vp' => resource_path('views/pdf/certificat-verification-periodique.blade.php'),
+      'cert_install_provisoire' => resource_path('views/pdf/certificat-installation-provisoire.blade.php'),
+      'fiche_install' => resource_path('views/pdf/fiche-installation.blade.php'),
+      'fiche_vp' => resource_path('views/pdf/fiche-intervention-vp.blade.php'),
+      'fiche_vai' => resource_path('views/pdf/fiche-intervention-vai.blade.php'),
+      default => null,
+    };
+    if ($tplPath !== null) {
+      $parts[] = 'tpl-' . (file_exists($tplPath) ? filemtime($tplPath) : 'v1');
     }
 
     return implode(':', $parts);

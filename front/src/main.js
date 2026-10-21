@@ -9,7 +9,6 @@ import "vue-toastification/dist/index.css";
 import "./style.css";
 import App from "./App.vue";
 import router, { preloadRouteComponents } from "./router";
-import { whenHttpIdle } from "./api/http";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -50,14 +49,11 @@ app.use(router);
 app.mount("#app");
 
 /**
- * Application de bureau (Tauri) — l'écran de démarrage reste affiché tant que
- * l'application n'est pas « chaude » :
- *   • session déjà ouverte : on attend la route initiale, le préchargement des
- *     pages ET les données (tableau de bord…) avant d'afficher la fenêtre ;
- *   • page de connexion : la fenêtre s'affiche immédiatement (l'utilisateur doit
- *     pouvoir se connecter) ; le préchargement continue en tâche de fond, l'app
- *     est donc déjà chaude au moment de la connexion.
- * Le Rust affiche alors la fenêtre principale et ferme le splash.
+ * Application de bureau (Tauri) — l'écran de démarrage ne sert QUE de booted
+ * visuel : il disparaît dès que l'interface est montée, SANS attendre les
+ * données (l'utilisateur ne doit jamais attendre). Le préchauffage des pages
+ * se fait ensuite, en tâche de fond, sans bloquer l'affichage.
+ * Le Rust affiche la fenêtre principale et ferme le splash.
  * Sans effet dans le navigateur.
  */
 (async () => {
@@ -68,35 +64,28 @@ app.mount("#app");
 
     await router.isReady();
 
-    // Les chunks des pages principales se téléchargent dans tous les cas
-    // (pendant le splash, ou pendant que l'utilisateur se connecte).
-    const preload = preloadRouteComponents({ priorityOnly: true });
-
-    const sessionOuverte = router.currentRoute.value.matched.some(
-      (r) => r.meta?.requiresAuth === true,
-    );
-
-    if (sessionOuverte) {
-      // Laisse le temps aux composants initiaux de déclencher leurs requêtes.
-      await new Promise((resolve) => setTimeout(resolve, 250));
-      // Attente des données initiales (réseau calme) + chargement des pages.
-      await Promise.all([whenHttpIdle(15000), preload]);
-    }
-
-    // Durée minimale d'affichage (évite un clignotement du splash).
+    // Durée minimale du splash (évite le clignotement) — pas d'attente des données.
     const elapsed = Date.now() - startedAt;
-    if (elapsed < 500) {
-      await new Promise((resolve) => setTimeout(resolve, 500 - elapsed));
+    if (elapsed < 400) {
+      await new Promise((resolve) => setTimeout(resolve, 400 - elapsed));
     }
 
+    // L'interface est montée : on l'affiche immédiatement.
     await invoke("app_ready");
 
-    // Le reste des pages est préchargé en tâche de fond, sans impact sur l'affichage.
+    // Préchauffage des pages en tâche de fond, légèrement différé pour ne pas
+    // concurrencer l'affichage ni le premier clic de l'utilisateur.
+    const warm = () => {
+      void preloadRouteComponents({ priorityOnly: true });
+    };
+    setTimeout(warm, 1200);
+
+    // Puis le reste des pages, une fois l'application idle.
     const idleRest = () => preloadRouteComponents();
     if (typeof window.requestIdleCallback === "function") {
-      window.requestIdleCallback(idleRest, { timeout: 8000 });
+      window.requestIdleCallback(idleRest, { timeout: 12000 });
     } else {
-      setTimeout(idleRest, 1500);
+      setTimeout(idleRest, 5000);
     }
   } catch {
     /* le filet de sécurité Rust (20 s) prend le relais */

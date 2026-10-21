@@ -45,13 +45,13 @@
           <q-tab v-if="showClientTab" name="1" class="corr-tab">
             <div class="column items-center q-py-xs">
               <q-icon name="person" size="20px" />
-              <span class="text-caption text-weight-medium">1 · Client</span>
+              <span class="text-caption text-weight-medium">1 · Information client</span>
             </div>
           </q-tab>
           <q-tab name="2" class="corr-tab">
             <div class="column items-center q-py-xs">
               <q-icon name="directions_car" size="20px" />
-              <span class="text-caption text-weight-medium">2 · Véhicule</span>
+              <span class="text-caption text-weight-medium">2 · Information véhicule</span>
             </div>
           </q-tab>
           <q-tab name="3" class="corr-tab">
@@ -84,7 +84,7 @@
                   <q-card-section class="q-py-sm q-px-md">
                     <div class="text-subtitle2 row items-center q-gutter-xs q-mb-sm">
                       <q-icon name="visibility" color="primary" size="20px" />
-                      État actuel — client & chauffeur
+                      État actuel — information client
                     </div>
                     <q-markup-table flat bordered dense wrap-cells class="corr-table">
                       <tbody>
@@ -97,7 +97,7 @@
                   </q-card-section>
                 </q-card>
 
-                <div class="text-subtitle2 text-primary q-mb-xs">Modifier</div>
+                <div class="text-subtitle2 text-primary q-mb-xs">Modifier — information client</div>
 
                 <div class="row q-col-gutter-md">
                   <div class="col-12">
@@ -105,7 +105,7 @@
                       v-model="form.client_id"
                       outlined
                       dense
-                      label="Client enregistré (lien)"
+                      label="Rechercher un client existant"
                       :options="clientOptions"
                       option-value="id"
                       option-label="nom"
@@ -126,34 +126,16 @@
                     <q-input v-model="form.client.cin" outlined dense label="CIN" />
                   </div>
                   <div class="col-12 col-md-6">
-                    <q-input v-model="form.client.contact_personne" outlined dense label="Personne à contacter" />
+                    <q-input v-model="form.client.telephone" outlined dense label="Téléphone *" />
                   </div>
                   <div class="col-12 col-md-6">
-                    <q-input v-model="form.client.telephone" outlined dense label="Téléphone" />
+                    <q-input v-model="form.client.contact_personne" outlined dense label="Personne à contacter" />
                   </div>
                   <div class="col-12 col-md-6">
                     <q-input v-model="form.client.email" outlined dense label="E-mail" />
                   </div>
                   <div class="col-12">
                     <q-input v-model="form.client.adresse" outlined dense type="textarea" label="Adresse" rows="2" />
-                  </div>
-                </div>
-
-                <q-separator />
-
-                <div class="text-subtitle2 row items-center q-gutter-xs text-grey-8 q-mb-xs">
-                  <q-icon name="badge" size="18px" />
-                  Chauffeur (demande)
-                </div>
-                <div class="row q-col-gutter-md">
-                  <div class="col-12 col-md-4">
-                    <q-input v-model="form.chauffeur_nom" outlined dense label="Nom" />
-                  </div>
-                  <div class="col-12 col-md-4">
-                    <q-input v-model="form.chauffeur_cin" outlined dense label="CIN" />
-                  </div>
-                  <div class="col-12 col-md-4">
-                    <q-input v-model="form.chauffeur_tel" outlined dense label="Téléphone" />
                   </div>
                 </div>
               </div>
@@ -205,7 +187,7 @@
                       v-model="form.vehicule_id"
                       outlined
                       dense
-                      label="Véhicule enregistré (lien)"
+                      label="Rechercher un véhicule existant"
                       :options="vehiculeOptions"
                       option-value="id"
                       :option-label="vehiculeOptionLabel"
@@ -231,7 +213,7 @@
                     />
                   </div>
                   <div class="col-12 col-md-6">
-                    <q-input v-model="form.vehicule.proprietaire" outlined dense label="Propriétaire *" />
+                    <q-input v-model="form.vehicule.proprietaire" outlined dense label="Propriétaire du véhicule *" />
                   </div>
                   <div class="col-12 col-md-6">
                     <q-input
@@ -345,7 +327,7 @@
                       v-model="form.chronotachygraphe_id"
                       outlined
                       dense
-                      label="Chronotachygraphe enregistré (lien)"
+                      label="Rechercher un chronotachygraphe existant"
                       :options="chronoOptions"
                       option-value="id"
                       :option-label="chronoOptionLabel"
@@ -639,7 +621,7 @@ const verificationTabLabel = computed(() => {
   const offset = showInstallationTab.value ? 1 : 0
   return `${interventionTabBaseNum.value + offset} · Vérification`
 })
-const chronoTabLabel = computed(() => `${showClientTab.value ? 3 : 2} · Chrono`)
+const chronoTabLabel = computed(() => `${showClientTab.value ? 3 : 2} · Information chronotachygraphe`)
 
 const isVpPrestationSeule = computed(() => {
   const codes = props.demande?.prestation_codes
@@ -993,16 +975,13 @@ const snapshotClientRows = computed(() => {
   const c = d.client || {}
   return [
     { k: 'ID client', v: disp(c.id) },
-    { k: 'Nom', v: disp(c.nom) },
+    { k: 'Nom du client', v: disp(c.nom) },
     { k: 'CIN', v: disp(c.cin) },
     { k: 'ICE', v: disp(c.ice) },
     { k: 'Adresse', v: disp(c.adresse) },
     { k: 'Personne à contacter', v: disp(c.contact_personne) },
     { k: 'Téléphone', v: disp(c.telephone) },
     { k: 'E-mail', v: disp(c.email) },
-    { k: 'Chauffeur · nom', v: disp(d.chauffeur_nom) },
-    { k: 'Chauffeur · CIN', v: disp(d.chauffeur_cin) },
-    { k: 'Chauffeur · tél.', v: disp(d.chauffeur_tel) },
   ]
 })
 
@@ -1300,21 +1279,31 @@ watch(
       return
     }
     if (!props.demande) return
-    await refreshDemandeDetails()
-    await useChronoReferencesStore().fetchWizardReferences()
+    // 1) Détails de la demande + références chrono en PARALLÈLE (1 aller-retour)
+    await Promise.all([
+      refreshDemandeDetails(),
+      useChronoReferencesStore().fetchWizardReferences(),
+    ])
     resetForm()
     refreshChronoDialogLists()
+    ensureLinkedSelectOptions()
+
+    // 2) Listes des sélecteurs chargées en PARALLÈLE et NON bloquantes :
+    //    le modal s'affiche immédiatement (les spinners des listes sont déjà en place)
+    const lists = []
     if (showClientTab.value) {
-      await loadClients()
+      lists.push(loadClients())
     }
+    lists.push(loadChronos())
     if (form.value.client_id) {
-      await loadVehicules(form.value.client_id)
+      lists.push(loadVehicules(form.value.client_id))
     } else {
       vehiculeOptions.value = []
     }
-    await loadChronos()
+    await Promise.all(lists)
     ensureLinkedSelectOptions()
   },
+  { immediate: true },
 )
 
 watch(
@@ -1586,6 +1575,25 @@ async function save() {
   background: rgba(245, 124, 0, 0.1);
   color: var(--text-primary);
   border: 1px solid rgba(245, 124, 0, 0.35);
+}
+
+/*
+ * Majuscules : informations affichées ET saisie dans les champs.
+ * Uniformise la saisie avec les documents PDF (qui sont en majuscules).
+ */
+.corr-shell :deep(.q-field__native),
+.corr-shell :deep(.q-field__input),
+.corr-shell :deep(.q-field__native textarea),
+.corr-shell :deep(.q-item),
+.corr-shell :deep(.q-menu .q-item) {
+  text-transform: uppercase;
+}
+
+.corr-table th,
+.corr-table td,
+.corr-th,
+.corr-td {
+  text-transform: uppercase;
 }
 </style>
 

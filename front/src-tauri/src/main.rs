@@ -180,11 +180,11 @@ fn main() {
         .plugin(tauri_plugin_process::init())
         .invoke_handler(tauri::generate_handler![print_pdf_silent, list_printers, app_ready])
         .setup(|app| {
-            // Filet de sécurité : si le front ne signale pas son prêt (erreur JS, réseau…),
-            // la fenêtre principale est affichée au bout de 20 s et le splash est fermé.
+            // Filet de sécurité : si le front ne signale pas son prêt (erreur JS…),
+            // la fenêtre principale est affichée au bout de 6 s et le splash est fermé.
             let handle = app.handle().clone();
             std::thread::spawn(move || {
-                std::thread::sleep(Duration::from_secs(20));
+                std::thread::sleep(Duration::from_secs(6));
                 let still_hidden = handle
                     .get_webview_window("main")
                     .and_then(|w| w.is_visible().ok())

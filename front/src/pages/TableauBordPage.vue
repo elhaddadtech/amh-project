@@ -495,7 +495,6 @@
 
 <script setup>
 import { ref, computed, onMounted, watch, nextTick } from 'vue'
-import { Chart, registerables } from 'chart.js'
 import { useQuasar } from 'quasar'
 import http from '../api/http'
 import { fetchDashboardData } from '../utils/dashboardDataCache'
@@ -505,7 +504,22 @@ import BadgeStatut from '../components/ui/BadgeStatut.vue'
 import { formatDemandePrestationLabel } from '../utils/demandeListDisplay'
 import { formatDocumentNumeroAnneeCourte } from '../utils/documentNumeroDisplay'
 
-Chart.register(...registerables)
+/**
+ * Chart.js (~200 Ko) est chargé à la demande : le tableau de bord s'affiche
+ * immédiatement, les graphiques arrivent juste après (et sont mis en cache
+ * par le navigateur pour les ouvertures suivantes).
+ */
+let chartJsPromise = null
+function loadChartJs() {
+  if (!chartJsPromise) {
+    chartJsPromise = import('chart.js').then((mod) => {
+      const { Chart, registerables } = mod
+      Chart.register(...registerables)
+      return Chart
+    })
+  }
+  return chartJsPromise
+}
 
 const $q = useQuasar()
 const authStore = useAuthStore()
@@ -814,6 +828,8 @@ async function fetchEvolutionData() {
 
 async function load(opts = {}) {
   const silent = opts.background === true
+  // Chart.js est téléchargé EN PARALLÈLE des données (sans bloquer l'affichage)
+  void loadChartJs()
   if (!silent) loading.value = true
   try {
     const promises = []
@@ -848,9 +864,8 @@ async function load(opts = {}) {
   } finally {
     if (!silent) loading.value = false
     await nextTick()
-    drawChart()
-    drawBarChart()
-    drawPieChart()
+    // Graphiques chargés à la demande (chart.js n'est pas dans le bundle de départ)
+    void Promise.all([drawChart(), drawBarChart(), drawPieChart()])
   }
 }
 
@@ -884,7 +899,7 @@ function chartThemeColors() {
   }
 }
 
-function drawChart() {
+async function drawChart() {
   if (!chartRef.value || !dvData.value?.evolution_30j?.length) {
     if (chartInstance) {
       chartInstance.destroy()
@@ -892,6 +907,8 @@ function drawChart() {
     }
     return
   }
+  const Chart = await loadChartJs()
+  if (!chartRef.value) return
   const items = dvData.value.evolution_30j
   // Formatage des dates sur l'axe X : JJ/MM
   const labels = items.map((x) => {
@@ -1004,7 +1021,7 @@ function drawChart() {
   })
 }
 
-function drawPieChart() {
+async function drawPieChart() {
   if (!pieRef.value) {
     if (pieInstance) {
       pieInstance.destroy()
@@ -1012,6 +1029,8 @@ function drawPieChart() {
     }
     return
   }
+  const Chart = await loadChartJs()
+  if (!pieRef.value) return
 
   const details = pieClassementDetails.value
   const labels = details.map((r) => r.label)
@@ -1126,7 +1145,7 @@ function drawPieChart() {
   })
 }
 
-function drawBarChart() {
+async function drawBarChart() {
   if (!barRef.value) {
     if (barInstance) {
       barInstance.destroy()
@@ -1134,6 +1153,8 @@ function drawBarChart() {
     }
     return
   }
+  const Chart = await loadChartJs()
+  if (!barRef.value) return
 
   const rows = barTypeRows.value
   const labels = rows.map((r) => r.label)

@@ -31,7 +31,9 @@
         .ci-doc-ref-vertical {
             position: absolute;
             top: 14pt;
-            left: 580pt;
+            left: 504pt;
+            width: 92pt;
+            text-align: right;
             transform: rotate(-90deg);
             transform-origin: right top;
             font-family: "Trebuchet MS", Arial, Helvetica, sans-serif;
@@ -198,6 +200,27 @@
     $veh = $cert['vehicule'] ?? [];
     $instr = is_array($cert['chronotachygraphe'] ?? null) ? $cert['chronotachygraphe'] : [];
     $sig = $cert['signatures'] ?? [];
+
+    // Repli : si le contrôleur (version antérieure du serveur) ne fournit pas
+    // ces valeurs, on prend celles lues dans la demande. Aucune valeur ne doit
+    // rester vide.
+    $amhFb = json_decode((string) view('pdf.partials.metrologie')->render(), true);
+    $amhFb = is_array($amhFb) ? $amhFb : [];
+    $amhPick = static function ($value, $fallback) {
+        $text = trim((string) ($value ?? ''));
+        if ($text !== '' && $text !== '—') {
+            return $value;
+        }
+        $fb = trim((string) ($fallback ?? ''));
+
+        return ($fb !== '' && $fb !== '—') ? $fb : ($value !== null && $value !== '' ? $value : '—');
+    };
+    $veh['coefficient_w'] = $amhPick($veh['coefficient_w'] ?? null, $amhFb['coefficient_w'] ?? null);
+    $veh['circonference_l_mm'] = $amhPick($veh['circonference_l_mm'] ?? null, $amhFb['circonference_l_mm'] ?? null);
+    $veh['pneus_dimensions'] = $amhPick($veh['pneus_dimensions'] ?? null, $amhFb['pneus_dimensions'] ?? null);
+    $instr['numero_serie'] = $amhPick($instr['numero_serie'] ?? null, $amhFb['numero_serie'] ?? null);
+    $instr['constante_k'] = $amhPick($instr['constante_k'] ?? null, $amhFb['constante_k'] ?? null);
+    $instr['v_max_kmh'] = $amhPick($instr['v_max_kmh'] ?? null, $amhFb['v_max_kmh'] ?? null);
     $logo = $cert['logo_centre'] ?? [];
     $logoPath = is_array($logo) ? ($logo['path'] ?? null) : null;
     $logoPath = is_string($logoPath) && is_readable($logoPath) ? $logoPath : public_path('images/amh-logo-installation.png');
@@ -207,6 +230,29 @@
         }
         $text = trim((string) $v);
         return preg_replace('/^(-?\d+)[.,]00$/', '$1', $text);
+    };
+    // Valeurs numériques décimales : séparateur décimal français (virgule),
+    // 2 décimales, sans séparateur de milliers (ex. 13201,00 / 3089,00).
+    $fmtNum = function ($v) {
+        if ($v === null || $v === '') {
+            return '—';
+        }
+        $text = trim((string) $v);
+        if ($text === '—') {
+            return '—';
+        }
+        $normalized = str_replace(["\u{00A0}", ' '], '', $text);
+        $normalized = str_replace(',', '.', $normalized);
+        if (! is_numeric($normalized)) {
+            return $text;
+        }
+        return number_format((float) $normalized, 2, ',', '');
+    };
+    // Valeur texte : affiche toujours quelque chose (— si non renseignée).
+    $fmtDash = function ($v) {
+        $text = trim((string) ($v ?? ''));
+
+        return $text === '' ? '—' : $text;
     };
     $agrementRaw = (string) ($doc['agrement'] ?? '');
     preg_match('/(?:^|\s)N[^A-Z0-9]*([A-Z0-9.]+)/i', $agrementRaw, $agNumMatch);
@@ -225,17 +271,19 @@
     $title = trim((string) ($doc['titre'] ?? "CERTIFICAT D'INSTALLATION DU CHRONOTACHYGRAPHE")) ?: "CERTIFICAT D'INSTALLATION DU CHRONOTACHYGRAPHE";
     $vmaxRaw = $fmt($instr['v_max_kmh'] ?? null);
     $vmaxDisplay = $vmaxRaw === '' ? '' : (preg_match('/km\/h/i', $vmaxRaw) ? $vmaxRaw : $vmaxRaw.' km/h');
-    $row = function (string $label, mixed $value, string $class = '') use ($fmt) {
+    $row = function (string $label, mixed $value, string $class = '', ?callable $formatter = null) use ($fmt) {
         $classes = trim('ci-row-table '.$class);
+        $formatter = $formatter ?: $fmt;
+
         return '<table class="'.e($classes).'"><tr>'
             .'<td class="ci-label-cell">-'.e($label).'</td>'
-            .'<td class="ci-value-cell">'.e($fmt($value)).'</td>'
+            .'<td class="ci-value-cell">'.e($formatter($value)).'</td>'
             .'</tr></table>';
     };
     $rows = function (array $items) use ($row) {
         $html = '';
         foreach ($items as $item) {
-            $html .= $row($item[0], $item[1], $item[2] ?? '');
+            $html .= $row($item[0], $item[1], $item[2] ?? '', $item[3] ?? null);
         }
         return $html;
     };
@@ -271,9 +319,9 @@
         {!! $rows([
             ["Numéro d'immatriculation du véhicule", $veh['immatriculation'] ?? null],
             ['Numéro de chassis du véhicule', $veh['numero_chassis'] ?? null],
-            ['Coefficient caractéristique du véhicule w (tr/km ou imp/km)', $veh['coefficient_w'] ?? null],
-            ['Circonférence effective des pneumatiques des roues motrices du véhicule, "l"(mm)', $veh['circonference_l_mm'] ?? null, 'ci-row-compact'],
-            ['Dimensions des roues motrices', $veh['pneus_dimensions'] ?? null],
+            ['Coefficient caractéristique du véhicule w (tr/km ou imp/km)', $veh['coefficient_w'] ?? null, '', $fmtNum],
+            ['Circonférence effective des pneumatiques des roues motrices du véhicule, "l"(mm)', $veh['circonference_l_mm'] ?? null, 'ci-row-compact', $fmtNum],
+            ['Dimensions des roues motrices', $veh['pneus_dimensions'] ?? null, '', $fmtDash],
         ]) !!}
     </div>
 
@@ -283,8 +331,8 @@
             ["Numéro de la décision d'approbation de modèle", $instr['numero_homologation'] ?? null],
             ['Modèle / Type', $instr['type_modele'] ?? null],
             ["Marque de l'instrument", $instr['marque'] ?? null],
-            ["N° de série de l'instrument", $instr['numero_serie'] ?? null],
-            ['La constant "k" de l\'instrument (tr/km , imp/km )', $instr['constante_k'] ?? null],
+            ["N° de série de l'instrument", $instr['numero_serie'] ?? null, '', $fmtDash],
+            ['La constant "k" de l\'instrument (tr/km , imp/km )', $instr['constante_k'] ?? null, '', $fmtNum],
             ["La vitesse maximale de l'instrument (km/h)", $vmaxDisplay],
         ]) !!}
     </div>

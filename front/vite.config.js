@@ -38,8 +38,10 @@ export default defineConfig({
           if (!m.includes('node_modules')) return
           if (m.includes('chart.js')) return 'charts'
           if (m.includes('@tanstack')) return 'tanstack'
-          if (m.includes('quasar')) return 'quasar'
-          if (m.includes('vee-validate') || m.includes('/yup/')) return 'forms'
+          // Quasar n'est plus regroupé en un seul chunk : chaque composant est
+          // chargé avec la route qui l'utilise (le shell ne charge que le sien).
+          // vee-validate / yup ne sont pas découpés à part : ce chunk était
+          // préchargé au démarrage alors qu'il ne sert qu'à l'assistant.
           if (m.includes('node_modules/vue-router')) return 'vue-router'
           if (m.includes('node_modules/pinia')) return 'pinia'
           if (m.includes('node_modules/vue/')) return 'vue'

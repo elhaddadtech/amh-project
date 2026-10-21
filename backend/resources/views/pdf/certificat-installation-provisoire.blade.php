@@ -66,7 +66,21 @@
     $ch = $c['chronotachygraphe'] ?? null;
     $sig = $c['signatures'] ?? [];
     $logo = $c['logo_centre'] ?? [];
-    $fmt = fn ($v) => ($v === null || $v === '') ? '—' : (string) $v;
+    $fmt = fn ($v) => ($v === null || $v === '') ? '-' : (string) $v;
+    // Valeurs numériques décimales : séparateur décimal français (virgule),
+    // 2 décimales, sans séparateur de milliers (ex. 13201,00 / 3089,00).
+    $fmtNum = function ($v) {
+        if ($v === null || $v === '') {
+            return '-';
+        }
+        $text = trim((string) $v);
+        $normalized = str_replace(["\u{00A0}", ' '], '', $text);
+        $normalized = str_replace(',', '.', $normalized);
+        if (! is_numeric($normalized)) {
+            return $text;
+        }
+        return number_format((float) $normalized, 2, ',', '');
+    };
 @endphp
 
 <table class="no-border" style="margin-bottom:6px;">
@@ -101,11 +115,11 @@
     </tr>
     <tr>
         <th class="th-block">Coefficient caractéristique du véhicule w (tr/km ou imp./km)</th>
-        <td>{{ $fmt($veh['coefficient_w'] ?? null) }}</td>
+        <td>{{ $fmtNum($veh['coefficient_w'] ?? null) }}</td>
     </tr>
     <tr>
         <th class="th-block">Circonférence effective des pneumatiques des roues motrices, &laquo; l &raquo; (mm)</th>
-        <td>{{ $fmt($veh['circonference_l_mm'] ?? null) }}</td>
+        <td>{{ $fmtNum($veh['circonference_l_mm'] ?? null) }}</td>
     </tr>
     <tr>
         <th class="th-block">Dimensions des roues motrices</th>

@@ -559,16 +559,16 @@ watch(
    * Valeurs identiques à celles du PDF (backend/resources/views/pdf/ordre-service.blade.php)
    * ========================================================================= */
   --os-font-family: Calibri, 'Calibri (Corps)', Arial, Helvetica, sans-serif;
-  --os-font-size-base: 9.25pt;
+  --os-font-size-base: 9.75pt;
   --os-font-size-title: 16pt;
   --os-font-size-smq: 10pt;
   --os-font-size-meta: 9.5pt;
   --os-font-size-os_id: 11.5pt;
   --os-font-size-section: 14pt;
-  --os-font-size-label: 9.25pt;
-  --os-font-size-value: 9.25pt;
+  --os-font-size-label: 9.75pt;
+  --os-font-size-value: 9.75pt;
   --os-font-size-arabic: 9.5pt;
-  --os-font-size-legal: 6.5pt;
+  --os-font-size-legal: 6pt;
   --os-color-section-bg: #dbeafe;
   --os-color-section-text: #1e3a8a;
   --os-color-header-bg: #eff6ff;
@@ -790,16 +790,16 @@ watch(
   background: var(--os-color-label-bg, #f8fafc);
   color: var(--os-color-label-text, #1e293b);
   font-weight: 700;
-  font-size: var(--os-font-size-label, 9.25pt);
-  padding: 1px 4px;
+  font-size: var(--os-font-size-label, 9.75pt);
+  padding: 1px 3px;
   text-align: left;
 }
 
 .os-td-val {
   background: #ffffff;
   color: var(--os-color-val-text, #060606);
-  font-size: var(--os-font-size-value, 9.25pt);
-  padding: 1px 4px;
+  font-size: var(--os-font-size-value, 9.75pt);
+  padding: 1px 3px;
 }
 
 .os-block {
@@ -807,8 +807,8 @@ watch(
 }
 
 .os-pad {
-  padding: 1px 4px;
-  font-size: var(--os-font-size-value, 9.25pt);
+  padding: 1px 3px;
+  font-size: var(--os-font-size-value, 9.75pt);
 }
 
 .valign-top {
@@ -1083,8 +1083,8 @@ watch(
 }
 
 .os-sig-slot {
-  height: 76px;
-  min-height: 76px;
+  height: 72px;
+  min-height: 72px;
   border: 1px dashed #64748b;
   background: #ffffff;
   display: flex;
@@ -1098,8 +1098,8 @@ watch(
   display: block;
   margin: 0 auto;
   width: auto;
-  height: 68px;
-  max-height: 68px;
+  height: 64px;
+  max-height: 64px;
   max-width: 92%;
   object-fit: contain;
 }
@@ -1216,16 +1216,16 @@ watch(
   }
 
   .os-pad {
-    padding: 1px 4px !important;
-    font-size: 9.25pt !important;
-    line-height: 1.16 !important;
+    padding: 1px 3px !important;
+    font-size: 9.75pt !important;
+    line-height: 1.12 !important;
   }
 
   .os-th-label,
   .os-td-val {
-    padding: 1px 4px !important;
-    font-size: 9.25pt !important;
-    line-height: 1.16 !important;
+    padding: 1px 3px !important;
+    font-size: 9.75pt !important;
+    line-height: 1.12 !important;
   }
 
   .os-th-section {
@@ -1239,13 +1239,13 @@ watch(
   }
 
   .os-th-label {
-    font-size: 9.25pt !important;
+    font-size: 9.75pt !important;
     background: #f8fafc !important;
     color: #1e293b !important;
   }
 
   .os-td-val {
-    font-size: 9.25pt !important;
+    font-size: 9.75pt !important;
     background: #ffffff !important;
     color: #060606 !important;
   }

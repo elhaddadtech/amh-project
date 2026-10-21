@@ -19,7 +19,7 @@
             // --- PAGE (format + marges : haut droite bas gauche) ---
             'page' => [
                 'size' => 'A4 portrait', // 210 × 297 mm — ne pas dépasser
-                'margin' => '5mm 4.5mm 3.5mm 4.5mm', // marges imprimables (zone morte des imprimantes)
+                'margin' => '4mm 4.5mm 3mm 4.5mm', // marges imprimables (zone morte des imprimantes)
             ],
 
             // --- POLICE GÉNÉRALE ---
@@ -35,53 +35,54 @@
                 'smq' => '10pt', // cellule "SYSTEME DE MANAGEMENT DE LA QUALITE"
                 'meta' => '9.5pt', // référence, version, pagination
                 'os_id' => '11.5pt', // bandeau "ORDRE DE SERVICE N° / Date"
-                'bg' => '#eff6ff', // fond très clair (bleu pâle) — peu d'encre
-                'text' => '#1e3a8a', // couleur du titre principal (bleu AMH)
+                'bg' => '#ffffff', // fond blanc (impression noir & blanc)
+                'text' => '#000000', // titre principal (noir)
             ],
 
             // --- TITRES DE SECTION (règle unique : INFORMATION CLIENT, DEMANDE CLIENT,
             //     Étude de faisabilité, Conditions contractuelles, Conflit d'intérêt, ...) ---
             'section' => [
                 'size' => '14pt', // taille de TOUS les titres
-                'bg' => '#dbeafe', // fond bleu très clair — peu d'encre, accord logo
-                'text' => '#1e3a8a', // texte des titres (bleu foncé, lisible)
+                'bg' => '#e9e9e9', // fond gris clair (sans couleur)
+                'text' => '#000000', // texte des titres (noir)
                 'align' => 'center', // alignement des titres (center / left)
             ],
 
             // --- CORPS DES TABLEAUX (libellés + valeurs : Nom du client, Marque / Modèle, ...) ---
             'body' => [
-                'size' => '9.25pt', // libellés et valeurs
+                'size' => '9.75pt', // libellés et valeurs (max mesuré sur 1 page A4)
+                'line' => '1.12', // interligne des cellules
                 'check_size' => '10.5pt', // cases à cocher ☒ / ☐
-                'label_bg' => '#f8fafc', // fond des libellés (quasi blanc — peu d'encre)
-                'label_text' => '#1e293b', // texte des libellés
+                'label_bg' => '#f2f2f2', // fond des libellés (gris très clair)
+                'label_text' => '#000000', // texte des libellés
                 'value_bg' => '#ffffff', // fond des valeurs
-                'value_text' => '#060606', // texte des valeurs
-                'border' => '#94a3b8', // bordures des tableaux (gris moyen, moins d'encre)
-                'cell_v' => '0.8px', // espacement vertical des cellules
+                'value_text' => '#000000', // texte des valeurs
+                'border' => '#808080', // bordures des tableaux (gris moyen)
+                'cell_v' => '1.0px', // espacement vertical des cellules
                 'cell_h' => '4.0px', // espacement horizontal des cellules
-                'gap' => '0px', // espace entre les blocs/tableaux
+                'gap' => '0.5px', // espace entre les blocs/tableaux
             ],
 
             // --- VALIDATION (bloc arabe + français) ---
             'validation' => [
                 'ar_size' => '9.5pt',
-                'ar_line' => '1.18',
+                'ar_line' => '1.14',
                 'fr_size' => '9.25pt',
-                'fr_line' => '1.14',
+                'fr_line' => '1.10',
             ],
 
             // --- VISAS & SIGNATURES ---
             'visa' => [
                 'size' => '9.25pt', // titres "Visa du Responsable ADV" / "Visa du client"
-                'text' => '#1e293b',
-                'box_height' => '76px', // hauteur du cadre de signature (papier) ≈ 20 mm
-                'img_height' => '68px', // hauteur max de l'image de signature (zoom papier) ≈ 18 mm
+                'text' => '#000000',
+                'box_height' => '72px', // hauteur du cadre de signature (papier) ≈ 19 mm
+                'img_height' => '64px', // hauteur max de l'image de signature (zoom papier) ≈ 17 mm
                 'max_width' => '250px', // largeur max de l'image de signature (largeur de la cellule)
             ],
 
             // --- MENTIONS LÉGALES (bas de page) ---
             'legal' => [
-                'size' => '6.5pt',
+                'size' => '6pt',
                 'line' => '1.0',
             ],
         ];
@@ -165,8 +166,8 @@
             border: 1px solid {{ $cfg['body']['border'] }};
             vertical-align: middle;
             padding: {{ $cfg['body']['cell_v'] }} {{ $cfg['body']['cell_h'] }};
-            font-size: {{ $cfg['font']['size'] }};
-            line-height: 1.16;
+            font-size: {{ $cfg['body']['size'] }};
+            line-height: {{ $cfg['body']['line'] }};
             text-align: left;
         }
 
@@ -199,7 +200,7 @@
             font-size: {{ $cfg['body']['size'] }};
             width: 38%;
             padding: {{ $cfg['body']['cell_v'] }} {{ $cfg['body']['cell_h'] }};
-            border: 1px solid #cbd5e1;
+            border: 1px solid #b0b0b0;
             text-align: left;
         }
 
@@ -208,7 +209,7 @@
             color: {{ $cfg['body']['value_text'] }};
             font-size: {{ $cfg['body']['size'] }};
             padding: {{ $cfg['body']['cell_v'] }} {{ $cfg['body']['cell_h'] }};
-            border: 1px solid #cbd5e1;
+            border: 1px solid #b0b0b0;
         }
 
         .mono {
@@ -229,8 +230,8 @@
             margin: 0.5px 0;
             padding: 0.5px 6px;
             background: {{ $cfg['header']['bg'] }};
-            border: 1px solid #cbd5e1;
-            border-left: 3.5px solid #1e40af;
+            border: 1px solid #b0b0b0;
+            border-left: 3.5px solid #000000;
             font-size: {{ $cfg['header']['os_id'] }};
             line-height: {{ $cfg['font']['line'] }};
         }
@@ -245,7 +246,7 @@
             font-size: {{ $cfg['legal']['size'] }};
             font-style: italic;
             text-align: center;
-            color: #64748b;
+            color: #555555;
             line-height: {{ $cfg['legal']['line'] }};
         }
 
@@ -274,20 +275,20 @@
             font-size: {{ $cfg['visa']['size'] }};
             margin: 0 0 1.5px;
             line-height: 1.20;
-            color: #1e293b;
+            color: #000000;
             text-transform: none !important;
         }
 
         .os-date-fill {
             display: inline-block;
-            border-bottom: 1px dotted #475569;
+            border-bottom: 1px dotted #444444;
             min-width: 100px;
             padding: 0 4px;
             font-weight: 600;
         }
 
         .sig-box {
-            border: 1px dashed #64748b;
+            border: 1px dashed #555555;
             height: {{ $cfg['visa']['box_height'] }};
             min-height: {{ $cfg['visa']['box_height'] }};
             text-align: center;
@@ -306,7 +307,7 @@
         }
 
         .sig-placeholder {
-            color: #94a3b8;
+            color: #808080;
             font-size: 9pt;
             font-style: italic;
             line-height: {{ $cfg['visa']['box_height'] }};
@@ -363,7 +364,7 @@
             vertical-align: middle !important;
             line-height: 1.12;
             padding: 2px 4px !important;
-            background: #eff6ff;
+            background: #ffffff;
             color: {{ $cfg['header']['text'] }};
             border: 1px solid {{ $cfg['body']['border'] }};
         }
@@ -376,7 +377,7 @@
             line-height: 1.15;
             padding: 2px 4px !important;
             background: {{ $cfg['header']['bg'] }};
-            color: #334155;
+            color: #333333;
             border: 1px solid {{ $cfg['body']['border'] }};
         }
 
@@ -444,7 +445,7 @@
         }
 
         .os-val-divider-pdf {
-            border-top: 1px solid #cbd5e1;
+            border-top: 1px solid #b0b0b0;
             margin: 2px 0 2px;
         }
 
@@ -453,18 +454,18 @@
             font-size: 9pt;
             margin-bottom: 1px;
             text-align: center;
-            color: #1e3a8a;
+            color: #000000;
         }
 
         .os-obs-area-pdf {
-            min-height: 10px;
+            min-height: 8px;
             max-height: 36px;
             overflow: hidden;
             font-size: 9pt;
             white-space: pre-wrap;
-            border: 1px dashed #94a3b8;
+            border: 1px dashed #808080;
             padding: 2px 4px;
-            background: #f8fafc;
+            background: #f2f2f2;
             line-height: 1.18;
         }
 
@@ -472,7 +473,7 @@
             font-size: 7.6pt;
             font-style: italic;
             margin-top: 1px;
-            color: #64748b;
+            color: #555555;
         }
 
         .os-pdf-line {
@@ -497,12 +498,12 @@
         .header-brand {
             font-size: 13.5pt;
             font-weight: 800;
-            color: #1e40af;
+            color: #000000;
         }
 
         .header-sub {
             font-size: 8.75pt;
-            color: #1e3a8a;
+            color: #000000;
         }
     </style>
 </head>
@@ -518,9 +519,9 @@
             $sig = $o['signatures'] ?? [];
             /*
              * Taille d'affichage des signatures : DomPDF ne garde pas les proportions
-             * quand `max-width` se déclenche (largeur bridée, hauteur figée) => la
-             * signature serait écrasée. On calcule donc la taille en PHP (zoomée
-             * jusqu'à la hauteur du cadre, bornée par la largeur de la cellule).
+ * quand `max-width` se déclenche (largeur bridée, hauteur figée) => la
+ * signature serait écrasée. On calcule donc la taille en PHP (zoomée
+ * jusqu'à la hauteur du cadre, bornée par la largeur de la cellule).
              */
             $sigFit = function ($src) use ($cfg) {
                 if (!is_string($src) || $src === '') {
@@ -538,28 +539,69 @@
                     return null;
                 }
                 $ratio = (int) $info[0] / (int) $info[1];
-                $maxH  = (float) $cfg['visa']['img_height'];
-                $maxW  = (float) $cfg['visa']['max_width'];
-                $h     = $maxH;
-                $w     = $h * $ratio;
+                $maxH = (float) $cfg['visa']['img_height'];
+                $maxW = (float) $cfg['visa']['max_width'];
+                $h = $maxH;
+                $w = $h * $ratio;
                 if ($w > $maxW) {
                     $w = $maxW;
                     $h = $w / $ratio;
                 }
                 return ['w' => (int) round($w), 'h' => (int) round($h)];
             };
-            $sigAdvSize    = $sigFit($sig['responsable_adv'] ?? null);
+            $sigAdvSize = $sigFit($sig['responsable_adv'] ?? null);
             $sigClientSize = $sigFit($sig['client'] ?? null);
             $doc = is_array($o['document'] ?? null) ? $o['document'] : [];
             $docRef = trim((string) ($doc['reference'] ?? 'EN-VER -02')) ?: 'EN-VER -02';
             $docVersion = trim((string) ($doc['version'] ?? '06')) ?: '06';
             $chrono = $o['chronotachygraphe'] ?? null;
+            $chrono = is_array($chrono) ? $chrono : [];
+            // Repli : si le contrôleur (version antérieure du serveur) ne fournit
+            // pas les informations de l'instrument, on prend celles lues dans la
+            // demande. Aucune valeur ne doit rester vide.
+            $amhFb = json_decode((string) view('pdf.partials.metrologie')->render(), true);
+            $amhFb = is_array($amhFb) ? $amhFb : [];
+            foreach ([
+                'numero_serie' => 'numero_serie',
+                'v_max' => 'v_max',
+                'marque' => 'marque',
+                'type' => 'type_modele',
+                'annee_fabrication' => 'annee_fabrication',
+                'numero_homologation' => 'numero_homologation',
+            ] as $amhKey => $amhFbKey) {
+                $amhCurrent = trim((string) ($chrono[$amhKey] ?? ''));
+                if ($amhCurrent === '' || $amhCurrent === '—') {
+                    $amhFbValue = trim((string) ($amhFb[$amhFbKey] ?? ''));
+                    $chrono[$amhKey] = ($amhFbValue !== '' && $amhFbValue !== '—')
+                        ? $amhFbValue
+                        : '—';
+                }
+            }
             $upper = function ($value) {
                 if ($value === null || $value === '') {
                     return $value;
                 }
                 $text = (string) $value;
                 return function_exists('mb_strtoupper') ? mb_strtoupper($text, 'UTF-8') : strtoupper($text);
+            };
+            // Valeurs numériques : séparateur décimal français (virgule).
+            //   125      → 125        (valeur entière : pas de décimale)
+            //   125.5    → 125,50
+            //   150000   → 150000
+            $fmtNum = function ($value) {
+                if ($value === null || $value === '') {
+                    return $value;
+                }
+                $text = trim((string) $value);
+                $normalized = str_replace(["\u{00A0}", ' ', ','], ['', '', '.'], $text);
+                if (! is_numeric($normalized)) {
+                    return $value;
+                }
+                $num = (float) $normalized;
+
+                return fmod($num, 1.0) === 0.0
+                    ? number_format($num, 0, ',', '')
+                    : number_format($num, 2, ',', '');
             };
             $pc = $o['prestation_code'] ?? '';
             $pcs = $o['prestation_codes'] ?? null;
@@ -698,7 +740,8 @@
             <tr>
                 <td class="os-pdf-title-cell">Ordre de service</td>
                 <td class="os-pdf-meta-cell">Version : {{ $docVersion }}<br>Page <strong>1</strong> sur
-                    <strong>1</strong></td>
+                    <strong>1</strong>
+                </td>
             </tr>
         </table>
 
@@ -721,7 +764,7 @@
                     ['k' => 'Immatriculation', 'v' => $v['immatriculation'] ?? '—'],
                     ['k' => 'N° châssis', 'v' => $v['numero_chassis'] ?? '—'],
                     ['k' => 'Date de MEC', 'v' => $v['date_mec'] ?? '—'],
-                    ['k' => 'Kilométrage', 'v' => $v['kilometrage'] ?? 'RAS'],
+                    ['k' => 'Kilométrage', 'v' => $fmtNum($v['kilometrage'] ?? 'RAS')],
                 ];
                 $clientRows = array_map(fn($row) => ['k' => $row['k'], 'v' => $upper($row['v'] ?? '—')], $clientRows);
                 $vehRows = array_map(fn($row) => ['k' => $row['k'], 'v' => $upper($row['v'] ?? '—')], $vehRows);
@@ -767,7 +810,7 @@
                     </div>
                     <div class="os-pdf-line"><strong>File d’attente :</strong> &nbsp;{!! $queue($fa) !!}</div>
                     @if ($phraseAttente !== '')
-                        <div class="os-pdf-line" style="color:#475569; padding-left:10px;">{{ $phraseAttenteDisplay }}
+                        <div class="os-pdf-line" style="color:#444444; padding-left:10px;">{{ $phraseAttenteDisplay }}
                         </div>
                     @endif
                     <div class="os-pdf-line"><strong>Mode de paiement :</strong>
@@ -775,7 +818,7 @@
                     <div class="os-pdf-line"><strong>Modalités de paiement :</strong>
                         {{ $upper($ef['modalites_paiement'] ?? '—') }}</div>
                 </td>
-                <td class="td-val" style="width:42%; border-left:1px solid #334155; padding: 2.5px 6px;">
+                <td class="td-val" style="width:42%; border-left:1px solid #333333; padding: 2.5px 6px;">
                     <div class="os-obs-title-pdf">OBSERVATIONS</div>
                     <div class="os-obs-area-pdf">{{ $obsDisplay }}</div>
                 </td>
@@ -836,7 +879,7 @@
                     <td class="td-val">{{ $upper($chrono['type'] ?? '—') }}</td>
                     <th class="th-label">V max</th>
                     <td class="td-val">
-                        {{ isset($chrono['v_max']) && $chrono['v_max'] !== null && $chrono['v_max'] !== '' ? $upper($chrono['v_max'] . ' km/h') : '—' }}
+                        {{ isset($chrono['v_max']) && $chrono['v_max'] !== null && $chrono['v_max'] !== '' ? $upper($fmtNum($chrono['v_max']) . ' km/h') : '—' }}
                     </td>
                 </tr>
                 <tr>

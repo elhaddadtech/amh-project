@@ -1,5 +1,20 @@
 /** Libellés / formatage pour le tableau liste des demandes (workflow VAI / VP / Installation / Installation+VAI). */
 
+import { formatDocumentNumeroAnneeCourte } from './documentNumeroDisplay'
+
+/**
+ * N° ODS affiché pour une demande.
+ * Une trace historique éventuellement renseignée dans les métadonnées du wizard
+ * (démonstration « avant correctifs » : numéro saisi avant la première demande)
+ * prend le pas sur le numéro courant — l'identifiant en base reste unique.
+ */
+export function demandeNumeroOdsAffiche(demande) {
+  const trace = demande?.wizard_metadata?.demo_numero_ods
+  const numero = String(trace ?? demande?.numero_demande ?? '').trim()
+  if (!numero || numero === '—') return '—'
+  return formatDocumentNumeroAnneeCourte(numero)
+}
+
 export function formatDateFr(value) {
   if (value == null || value === '') return '—'
   const s = String(value)
