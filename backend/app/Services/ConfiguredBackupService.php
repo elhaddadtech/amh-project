@@ -97,9 +97,9 @@ class ConfiguredBackupService
 
         $run->load('requester');
         if ($run->status === 'success') {
-            BackupRun::pruneToLatestSuccessful(2);
+            BackupRun::pruneToLatestSuccessful(BackupRun::RETENTION_PAR_MOIS);
         }
-        $this->sendNotification($setting, $run);
+        $this->notifyFailure($setting, $run);
 
         return $run->toApiPayload();
     }
@@ -344,8 +344,20 @@ class ConfiguredBackupService
         return $latest;
     }
 
-    private function sendNotification(BackupSetting $setting, BackupRun $run): void
+    /**
+     * Notifie par email UNIQUEMENT les échecs de sauvegarde.
+     *
+     * Un succès reste silencieux (aucun email envoyé) ; un échec déclenche un
+     * email « intervention requise » vers notification_email afin que la
+     * sauvegarde puisse être relancée manuellement. Best-effort : jamais
+     * bloquant, même si l'envoi échoue.
+     */
+    public function notifyFailure(BackupSetting $setting, BackupRun $run): void
     {
+        if ($run->status !== 'failed') {
+            return; // succès (y compris via moteur AMH/fallback) : aucun email
+        }
+
         $email = $setting->notification_email;
         if (! $email) {
             return;

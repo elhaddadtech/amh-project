@@ -463,17 +463,32 @@
                     Les champs vides ne remplacent pas les identifiants déjà enregistrés dans la base chiffrée. Utilisez les icônes de corbeille pour effacer une valeur spécifique.
                   </span>
                 </div>
-                <q-btn
-                  unelevated
-                  color="positive"
-                  icon="cloud_done"
-                  label="Tester la connexion"
-                  size="sm"
-                  class="text-weight-bold"
-                  :loading="testingDrive"
-                  :disable="!form.drive_ready && !form.oauth_configured"
-                  @click="testDrive"
-                />
+                <div class="row items-center q-gutter-sm">
+                  <q-btn
+                    unelevated
+                    color="positive"
+                    icon="cloud_done"
+                    label="Tester la connexion"
+                    size="sm"
+                    class="text-weight-bold"
+                    :loading="testingDrive"
+                    :disable="!form.drive_ready && !form.oauth_configured"
+                    @click="testDrive"
+                  />
+                  <q-btn
+                    unelevated
+                    color="indigo"
+                    icon="mark_email_read"
+                    label="Tester l'email"
+                    size="sm"
+                    class="text-weight-bold"
+                    :loading="testingMail"
+                    :disable="!form.notification_email"
+                    @click="testMail"
+                  >
+                    <q-tooltip>Envoie un email de test à l'adresse de notification (aucune sauvegarde créée)</q-tooltip>
+                  </q-btn>
+                </div>
               </div>
 
               <div class="row q-col-gutter-md">
@@ -539,7 +554,7 @@
                     dense
                   >
                     <template #prepend><q-icon name="email" color="primary" size="20px" /></template>
-                    <template #hint>Reçoit le récapitulatif après chaque backup automatique</template>
+                    <template #hint>Reçoit un email uniquement si une sauvegarde échoue (intervention requise) — testable avec le bouton « Tester l'email »</template>
                   </q-input>
                 </div>
               </div>
@@ -933,6 +948,7 @@ const loadingRuns = ref(false)
 const runningManual = ref(false)
 const runningLocal = ref(false)
 const testingDrive = ref(false)
+const testingMail = ref(false)
 
 const showClientId = ref(false)
 const showClientSecret = ref(false)
@@ -1226,6 +1242,18 @@ async function testDrive() {
     $q.notify({ type: 'negative', message: getApiErrorMessage(error, 'Échec du test de connexion Google Drive.') })
   } finally {
     testingDrive.value = false
+  }
+}
+
+async function testMail() {
+  testingMail.value = true
+  try {
+    const { data } = await http.post('/super-admin/backup-settings/test-mail')
+    $q.notify({ type: 'positive', icon: 'mark_email_read', message: data?.message || 'Email de test envoyé : la notification d\'échec est opérationnelle.' })
+  } catch (error) {
+    $q.notify({ type: 'negative', message: getApiErrorMessage(error, "Échec du test d'email de notification.") })
+  } finally {
+    testingMail.value = false
   }
 }
 

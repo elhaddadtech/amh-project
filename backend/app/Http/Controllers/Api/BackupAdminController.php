@@ -3,12 +3,14 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Mail\BackupComplete;
 use App\Models\BackupRun;
 use App\Models\BackupSetting;
 use App\Services\ConfiguredBackupService;
 use App\Services\SystemBackupService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
@@ -200,7 +202,7 @@ class BackupAdminController extends Controller
                 ],
             ]);
 
-            BackupRun::pruneToLatestSuccessful(2);
+            BackupRun::pruneToLatestSuccessful(BackupRun::RETENTION_PAR_MOIS);
 
             return response()->json([
                 'message' => 'Backup local termine.',
@@ -208,8 +210,29 @@ class BackupAdminController extends Controller
                 'runs' => $this->latestRuns(),
             ]);
         } catch (Throwable $e) {
+            // Journalise l'échec (état failed) et notifie par email — même
+            // règle que ConfiguredBackupService::run : uniquement en cas d'échec.
+            $failedRun = BackupRun::query()->create([
+                'backup_setting_id' => $setting->id,
+                'requested_by' => $request->user()->id,
+                'trigger' => 'manual',
+                'status' => 'failed',
+                'target_disks' => ['backup_local'],
+                'started_at' => now(),
+                'finished_at' => now(),
+                'duration_seconds' => 0,
+                'message' => \Illuminate\Support\Str::limit($e->getMessage(), 500, '...'),
+                'metadata' => [
+                    'engine' => 'system',
+                    'error' => \Illuminate\Support\Str::limit($e->getMessage(), 1500, '...'),
+                ],
+            ]);
+
+            app(ConfiguredBackupService::class)->notifyFailure($setting, $failedRun);
+
             return response()->json([
                 'message' => $e->getMessage(),
+                'data' => $failedRun->fresh(['requester'])->toApiPayload(),
                 'runs' => $this->latestRuns(),
             ], 422);
         }
@@ -226,6 +249,61 @@ class BackupAdminController extends Controller
         }
 
         return response()->json(['message' => 'Connexion Google Drive validee.']);
+    }
+
+    /**
+     * Test de l'email de notification d'échec : envoie un email de test réel
+     * (aucune sauvegarde créée, aucune archive) vers l'adresse configurée,
+     * avec retour d'erreur SMTP transparent (contrairement au flux réel,
+     * best-effort silencieux).
+     */
+    public function testMail(Request $request): JsonResponse
+    {
+        $this->authorizeOwner($request);
+
+        $setting = BackupSetting::current()->fresh();
+        $email = $setting->notification_email;
+        if (! $email) {
+            return response()->json([
+                'message' => "Aucune adresse de notification configurée : renseignez « E-mail de notification » et enregistrez la configuration.",
+            ], 422);
+        }
+
+        $run = (new BackupRun)->forceFill([
+            'trigger' => 'manual',
+            'status' => 'failed',
+            'target_disks' => ['backup_local'],
+            'filename' => 'email-de-test.txt',
+            'started_at' => now(),
+            'finished_at' => now(),
+            'duration_seconds' => 0,
+            'message' => 'Email de test : ceci est un essai de la notification, aucune sauvegarde réelle n\'a échoué.',
+            'metadata' => ['engine' => 'test-mail'],
+        ]);
+
+        try {
+            Mail::to($email)->send(new BackupComplete($run));
+        } catch (Throwable $e) {
+            $erreur = \Illuminate\Support\Str::limit($e->getMessage(), 500, '...');
+            $piste = config('mail.default') === 'log'
+                ? 'Attention : MAIL_MAILER=log dans .env — vérifiez SMTP puis relancez « php artisan optimize:clear ».'
+                : "Vérifiez les réglages MAIL_* dans .env (smtp/587, mot de passe d'application) et relancez « php artisan optimize:clear ».";
+
+            return response()->json([
+                'message' => 'Échec de l\'envoi de l\'email de test : '.$erreur.' — '.$piste,
+            ], 500);
+        }
+
+        // Mode log (aucun SMTP configuré) : l'email existe mais n'est pas réellement parti.
+        if (config('mail.default') === 'log') {
+            return response()->json([
+                'message' => "Email de test écrit dans le log local (storage/logs) au lieu d'être envoyé : MAIL_MAILER=log dans .env. Configurez le SMTP puis « php artisan optimize:clear ».",
+            ], 422);
+        }
+
+        return response()->json([
+            'message' => "Email de test envoyé à {$email} : la notification d'échec est opérationnelle.",
+        ]);
     }
 
     /**

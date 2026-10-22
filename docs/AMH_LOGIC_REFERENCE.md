@@ -91,6 +91,7 @@ Ce document enregistre les décisions métier et techniques validées pour **év
 | Wizard | `vue-login/src/components/demande/DemandeWizard.vue`, `Step2Vehicule.vue`, `Step3Prestation.vue`, `Step4Chronotachygraphe.vue`, `vue-login/src/schemas/demandeWizardSchemas.js` |
 | Corrections demande | `vue-login/src/components/demande/DemandeCorrectionsDialog.vue`, `DemandeCorrDocumentsBlock.vue` |
 | Sauvegardes (rotation mensuelle) | `backend/app/Models/BackupRun.php`, `backend/app/Services/SystemBackupService.php`, `backend/app/Services/ConfiguredBackupService.php`, `backend/app/Support/BackupNoCleanupStrategy.php`, `backend/config/backup.php`, `front/src/pages/BackupAdminPage.vue` |
+| Notification email backup | `backend/app/Services/ConfiguredBackupService.php` (`notifyFailure`), `backend/app/Mail/BackupComplete.php`, `backend/app/Http/Controllers/Api/BackupAdminController.php` |
 
 ---
 
@@ -112,6 +113,14 @@ Ce document enregistre les décisions métier et techniques validées pour **év
 
 - `backup:run` ne déclenche jamais le cleanup Spatie (v10) ; la conservation est pilotée exclusivement par les 2 premières lignes du tableau. Le champ `retention_days` reste stocké et sert d'informatif/alertes de santé (monitor `MaximumAgeInDays`), il ne supprime plus rien.
 - Le bucket est décidé par `started_at` (un run démarré au 23:59 du 31/10 appartient à octobre, même s'il finit en novembre).
+
+### Email de notification (échecs uniquement)
+- **Un succès n'envoie AUCUN email** (y compris un succès obtenu via le moteur AMH/fallback) : silence volontaire.
+- **Un échec** (run `status = 'failed'`) déclenche un email best-effort vers `backup_settings.notification_email` (`ConfiguredBackupService::notifyFailure()`, mailable `App\Mail\BackupComplete`) avec le sujet explicite « Sauvegarde AMH ECHOUEE le jj/mm/aaaa hh:mm - intervention manuelle requise » pour permettre une reprise manuelle.
+- Le chemin « backup local manuel » (`BackupAdminController::runManualLocal`) journalise aussi son échec (ligne `backup_runs` en `failed`) puis notifie avec la même règle.
+- Spatie n'envoie rien lui-même : `backup:run` est lancé avec `--disable-notifications`.
+- **Test** : bouton « Tester l'email » (onglet Cloud Google Drive, à côté de « Tester la connexion ») → `POST /super-admin/backup-settings/test-mail` → `BackupAdminController::testMail()` : envoie un vrai email de test vers `notification_email` (aucun run/archiver en base) et remonte l'erreur SMTP ; si `MAIL_MAILER=log`, il l'indique explicitement (422, « écrit dans le log local et non envoyé »).
+- Test de référence : `backend/tests/Feature/BackupFailureNotificationTest.php`.
 
 ### Interface (page backup-admin)
 - Onglet Planification, section « Automatisation & Fréquence d'Exécution » : encart sous le toggle « Backup automatique actif » expliquant la rotation + badge (nb de mois conservés / nb total d'archives gardées).

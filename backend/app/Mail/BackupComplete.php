@@ -21,8 +21,18 @@ class BackupComplete extends Mailable
     {
         $status = $this->run->status === 'success' ? 'Reussi' : 'Echec';
 
+        if ($this->run->status === 'success') {
+            return new Envelope(
+                subject: "Backup {$this->run->trigger} - {$status} - ".config('app.name'),
+            );
+        }
+
+        // Échec : sujet explicite → « la sauvegarde d'aujourd'hui n'a pas eu lieu »,
+        // intervention manuelle demandée.
+        $horodatage = $this->run->started_at?->format('d/m/Y H:i') ?? now()->format('d/m/Y H:i');
+
         return new Envelope(
-            subject: "Backup {$this->run->trigger} - {$status} - ".config('app.name'),
+            subject: "Sauvegarde AMH ECHOUEE le {$horodatage} - intervention manuelle requise",
         );
     }
 

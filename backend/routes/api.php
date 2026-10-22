@@ -184,6 +184,7 @@ Route::middleware(['auth:sanctum', 'active.user', 'session.fresh', 'system.guard
         Route::get('backup-settings', [BackupAdminController::class, 'show']);
         Route::post('backup-settings', [BackupAdminController::class, 'update']);
         Route::post('backup-settings/test-drive', [BackupAdminController::class, 'testDrive']);
+Route::post('backup-settings/test-mail', [BackupAdminController::class, 'testMail']);
         Route::post('backup-settings/clear-key', [BackupAdminController::class, 'clearKey']);
         Route::get('backup-runs', [BackupAdminController::class, 'runs']);
         Route::post('backup-runs/manual', [BackupAdminController::class, 'runManual']);
