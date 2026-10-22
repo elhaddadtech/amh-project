@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Models\BackupRun;
 use App\Services\SystemBackupService;
 use Illuminate\Console\Command;
 
@@ -77,10 +78,9 @@ class SystemBackupCommand extends Command
 
         $this->table(['Archive', 'Taille', 'Date', 'Chemin complet'], $rows);
 
-        $retention = (int) config('backup.retention_days', 0);
-        if ($retention > 0) {
-            $this->newLine();
-            $this->comment("Rotation automatique : conservation {$retention} jour(s).");
-        }
+        $this->newLine();
+        $this->comment('Rotation mensuelle : conservation des '
+            . BackupRun::RETENTION_PAR_MOIS . ' dernières archives du mois courant ;'
+            . ' les archives des mois précédents ne sont jamais écrasées.');
     }
 }

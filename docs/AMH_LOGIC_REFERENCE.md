@@ -90,6 +90,33 @@ Ce document enregistre les décisions métier et techniques validées pour **év
 | Documents API | `backend/app/Http/Controllers/Api/PhotoDocumentController.php`, `ClientController.php`, `routes/api.php` |
 | Wizard | `vue-login/src/components/demande/DemandeWizard.vue`, `Step2Vehicule.vue`, `Step3Prestation.vue`, `Step4Chronotachygraphe.vue`, `vue-login/src/schemas/demandeWizardSchemas.js` |
 | Corrections demande | `vue-login/src/components/demande/DemandeCorrectionsDialog.vue`, `DemandeCorrDocumentsBlock.vue` |
+| Sauvegardes (rotation mensuelle) | `backend/app/Models/BackupRun.php`, `backend/app/Services/SystemBackupService.php`, `backend/app/Services/ConfiguredBackupService.php`, `backend/app/Support/BackupNoCleanupStrategy.php`, `backend/config/backup.php`, `front/src/pages/BackupAdminPage.vue` |
+
+---
+
+## Sauvegardes — rotation mensuelle (backup automatique & manuel)
+
+> Règle validée : **conservation par mois-année**, jamais un écrasement inter-mois.
+
+### La règle
+- **Bucket = mois-année de `started_at`** (ex. `2026-10`). Le mois courant garde ses **2 dernières sauvegardes réussies** (constante `BackupRun::RETENTION_PAR_MOIS = 2`) : chaque nouvelle archive écrase la plus vieille **du même mois**.
+- Les **mois clôturés ne sont jamais touchés** (ni lignes `backup_runs`, ni fichiers ZIP) et sont conservés **pour toujours** (choix utilisateur : conservation illimitée, ~2 fichiers/mois). Ex. : au 01-11-2026, les 2 dernières d'octobre (10-2026) restent intactes et novembre démarre sa propre rotation.
+- Un run `running` n'est jamais supprimé ; les échecs sont épurés **du mois courant uniquement** (dès qu'un mois est clôturé, même un run `failed` y reste).
+
+### Mécanismes (tous alignés sur la même règle)
+| Moteur | Fichier | Rôle |
+|--------|---------|------|
+| Configuré (Spatie) | `BackupRun::pruneToLatestSuccessful(2)` — `app/Models/BackupRun.php` | purge SQL par bornes Carbon (`>=` début du mois courant, `<` mois suivant) + `deleteStoredFile()` sur le mois courant uniquement ; appelé après chaque run réussi (`ConfiguredBackupService`) et après le backup local manuel (`BackupAdminController`) |
+| Système / fallback | `SystemBackupService::pruneOldBackups()` — `app/Services/SystemBackupService.php` | purge fichiers (`glob prefix-*.zip`) par mois du `mtime` : garde les 2 plus récents du mois courant, ne touche aucun autre mois (l'ancienne purge par `retention_days` jours a été retirée) |
+| Cleanup Spatie | `App\Support\BackupNoCleanupStrategy` (config `backup.cleanup.strategy`) | stratégie **no-op** : `php artisan backup:clean` ne supprime plus rien (sinon `keep_all=7 j` aurait supprimé les mois antérieurs dès une semaine) |
+
+- `backup:run` ne déclenche jamais le cleanup Spatie (v10) ; la conservation est pilotée exclusivement par les 2 premières lignes du tableau. Le champ `retention_days` reste stocké et sert d'informatif/alertes de santé (monitor `MaximumAgeInDays`), il ne supprime plus rien.
+- Le bucket est décidé par `started_at` (un run démarré au 23:59 du 31/10 appartient à octobre, même s'il finit en novembre).
+
+### Interface (page backup-admin)
+- Onglet Planification, section « Automatisation & Fréquence d'Exécution » : encart sous le toggle « Backup automatique actif » expliquant la rotation + badge (nb de mois conservés / nb total d'archives gardées).
+- Onglet Historique : bande de `q-chip` par mois-année au-dessus du tableau (compteur par mois, badge « mois clôturé » / « rotation active ») — `runsParMois` / `resumeRotation` dans `BackupAdminPage.vue`.
+- Test de référence : `backend/tests/Feature/BackupMonthlyRetentionTest.php` (rotation intra-mois, intangibilité d'octobre en novembre, frontières années, échecs/running).
 
 ---
 

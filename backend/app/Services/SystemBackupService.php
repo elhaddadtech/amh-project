@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\BackupRun;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
@@ -360,21 +361,40 @@ class SystemBackupService
         $zip->close();
     }
 
+    /**
+     * Rotation mensuelle des fichiers ZIP du moteur « system » (et du fallback).
+     *
+     * Conserve les 2 plus récents du mois courant (écrasement intra-mois) et ne
+     * supprime JAMAIS un fichier d'un autre mois : le passage au 01-11-2026
+     * n'écrase pas les archives de 10-2026, gardées pour toujours. Les dossiers
+     * du site ne servent qu'à regrouper les fichiers par mois (mtime).
+     */
     private function pruneOldBackups(string $destination, string $prefix): void
     {
-        $days = (int) config('backup.retention_days', 0);
-        if ($days <= 0) {
-            return;
-        }
+        $keep = BackupRun::RETENTION_PAR_MOIS;
+        $moisCourant = (int) date('Ym');
+        $fichiers = [];
 
-        $threshold = now()->subDays($days)->getTimestamp();
         foreach (glob($destination.DIRECTORY_SEPARATOR.$prefix.'-*.zip') ?: [] as $path) {
             if (! is_file($path)) {
                 continue;
             }
-            if ((int) filemtime($path) < $threshold) {
-                @unlink($path);
+
+            if ((int) date('Ym', (int) filemtime($path)) !== $moisCourant) {
+                continue; // mois clôturé : intouchable
             }
+
+            $fichiers[$path] = (int) filemtime($path);
+        }
+
+        if (count($fichiers) <= $keep) {
+            return;
+        }
+
+        arsort($fichiers); // les plus récents d'abord
+
+        foreach (array_slice(array_keys($fichiers), $keep) as $path) {
+            @unlink($path);
         }
     }
 

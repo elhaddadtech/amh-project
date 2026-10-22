@@ -7,7 +7,6 @@ use Spatie\Backup\Notifications\Notifications\CleanupHasFailedNotification;
 use Spatie\Backup\Notifications\Notifications\CleanupWasSuccessfulNotification;
 use Spatie\Backup\Notifications\Notifications\HealthyBackupWasFoundNotification;
 use Spatie\Backup\Notifications\Notifications\UnhealthyBackupWasFoundNotification;
-use Spatie\Backup\Tasks\Cleanup\Strategies\DefaultStrategy;
 use Spatie\Backup\Tasks\Monitor\HealthChecks\MaximumAgeInDays;
 use Spatie\Backup\Tasks\Monitor\HealthChecks\MaximumStorageInMegabytes;
 
@@ -133,7 +132,11 @@ return [
     ],
 
     'cleanup' => [
-        'strategy' => DefaultStrategy::class,
+        // Stratégie no-op : aucun fichier n'est supprimé par le cleanup Spatie.
+        // La conservation est assurée par la rotation mensuelle
+        // (BackupRun::pruneToLatestSuccessful / SystemBackupService::pruneOldBackups) :
+        // 2 dernières archives du mois courant, mois clôturés conservés pour toujours.
+        'strategy' => \App\Support\BackupNoCleanupStrategy::class,
         'default_strategy' => [
             'keep_all_backups_for_days' => (int) env('BACKUP_KEEP_ALL_DAYS', 7),
             'keep_daily_backups_for_days' => (int) env('BACKUP_RETENTION_DAYS', 30),

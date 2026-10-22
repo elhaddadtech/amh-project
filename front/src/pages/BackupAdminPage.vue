@@ -263,7 +263,7 @@
                 <div class="col-12 col-md-4">
                   <q-input v-model.number="form.retention_days" type="number" min="1" max="365" label="Durée de rétention locale (jours) *" outlined dense>
                     <template #prepend><q-icon name="date_range" color="primary" size="20px" /></template>
-                    <template #hint>Les archives plus anciennes seront purgées automatiquement</template>
+                    <template #hint>Informatif (alertes de santé) : la purge réelle suit la rotation mensuelle, pas les jours</template>
                   </q-input>
                 </div>
 
@@ -274,6 +274,20 @@
                   </q-input>
                 </div>
               </div>
+
+              <!-- Rotation mensuelle (règle de conservation) -->
+              <q-banner rounded class="bg-blue-1 text-blue-10 q-mt-md">
+                <template #avatar><q-icon name="event_repeat" color="primary" size="22px" /></template>
+                <strong>Rotation mensuelle :</strong> les
+                <strong>2 dernières sauvegardes du mois en cours</strong> sont conservées — chaque nouvelle archive
+                écrase la plus vieille <em>du même mois</em>. Au passage au mois suivant (ex. 01-11-2026),
+                <strong>les archives du mois clôturé (10-2026) ne sont jamais écrasées</strong> et restent disponibles.
+                <template #action>
+                  <q-badge color="primary" class="q-pa-xs text-weight-bold">
+                    {{ resumeRotation.moisCount }} mois conservé(s) · {{ resumeRotation.totalKeeper }} archive(s)
+                  </q-badge>
+                </template>
+              </q-banner>
             </q-card-section>
           </q-card>
 
@@ -675,6 +689,25 @@
           </q-card-section>
           <q-separator />
 
+          <!-- Groupes par mois-année : rotation courante vs mois clôturés -->
+          <q-card-section v-if="runsParMois.length" class="q-pb-none">
+            <div class="row q-gutter-sm">
+              <q-chip
+                v-for="groupe in runsParMois"
+                :key="groupe.key"
+                square
+                :color="groupe.cloture ? 'blue-1' : 'primary'"
+                :text-color="groupe.cloture ? 'blue-10' : 'white'"
+                icon="archive"
+              >
+                {{ groupe.label }} — {{ groupe.total }} sauvegarde(s)
+                <q-badge :color="groupe.cloture ? 'blue-10' : 'white'" :text-color="groupe.cloture ? 'white' : 'primary'" class="q-ml-sm">
+                  {{ groupe.cloture ? 'mois clôturé' : 'rotation active' }}
+                </q-badge>
+              </q-chip>
+            </div>
+          </q-card-section>
+
           <q-table
             :rows="filteredRuns"
             :columns="columns"
@@ -970,6 +1003,49 @@ const lastSuccessRun = computed(() => {
 const filteredRuns = computed(() => {
   if (statusFilter.value === 'all') return runs.value
   return runs.value.filter((r) => r.status === statusFilter.value)
+})
+
+// Groupes par mois-année (bucket = started_at) : même règle que la rotation
+// backend — le mois en cours est en rotation (2 max), les mois précédents
+// sont clôturés et conservés pour toujours.
+const MOIS_LABELS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre']
+
+function cleMoisAnnee(valeur) {
+  return new Date(valeur).toISOString().slice(0, 7) // ex. « 2026-10 »
+}
+
+const runsParMois = computed(() => {
+  const groupes = new Map()
+  for (const run of runs.value) {
+    if (!run?.started_at) continue
+    const key = cleMoisAnnee(run.started_at)
+    const groupe = groupes.get(key) || { key, total: 0, success: 0 }
+    groupe.total += 1
+    if (run.status === 'success') groupe.success += 1
+    groupes.set(key, groupe)
+  }
+  const moisCourant = cleMoisAnnee(new Date().toISOString())
+  return [...groupes.values()]
+    .sort((a, b) => (a.key < b.key ? 1 : -1))
+    .map((groupe) => {
+      const [annee, mois] = groupe.key.split('-')
+      const numeroMois = Number(mois) - 1
+      return {
+        ...groupe,
+        cloture: groupe.key !== moisCourant,
+        label: `${MOIS_LABELS[numeroMois] ?? mois} ${annee}`,
+      }
+    })
+})
+
+const resumeRotation = computed(() => {
+  const moisCourant = cleMoisAnnee(new Date().toISOString())
+  const courant = runsParMois.value.find((g) => g.key === moisCourant)
+  return {
+    moisCount: runsParMois.value.length,
+    totalKeeper: runsParMois.value.reduce((sum, g) => sum + (g.cloture ? g.total : Math.min(g.total, 2)), 0),
+    rotationCourante: courant ? Math.min(courant.success, 2) : 0,
+  }
 })
 
 function applySetting(data) {

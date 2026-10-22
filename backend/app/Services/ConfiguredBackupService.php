@@ -162,7 +162,6 @@ class ConfiguredBackupService
             'backup.notifications.mail.to' => $setting->notification_email ?: 'a.elhaddad@uca.ac.ma',
             'backup.monitor_backups.0.name' => (string) config('app.name', 'AMH'),
             'backup.monitor_backups.0.disks' => ['backup_local'],
-            'backup.cleanup.default_strategy.keep_daily_backups_for_days' => $setting->retention_days,
         ]);
 
         if ($setting->drive_enabled && $setting->hasDriveCredentials()) {
