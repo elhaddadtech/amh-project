@@ -37,6 +37,7 @@ return [
     ],
     'allowed_headers' => ['*'],
     'exposed_headers' => [],
-    'max_age' => 0,
+    // Évite un preflight OPTIONS à chaque appel cross-origin (Authorization / X-Device-*).
+    'max_age' => 600,
     'supports_credentials' => false,
 ];

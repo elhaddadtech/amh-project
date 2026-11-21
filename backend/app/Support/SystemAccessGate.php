@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\AppSetting;
 use App\Models\IpWhitelistEntry;
 use App\Models\LicenseKey;
 use Illuminate\Http\Request;
@@ -10,18 +11,20 @@ class SystemAccessGate
 {
     public static function isConfigured(): bool
     {
+        // Une seule lecture de la licence : machineMacMatchesLicense() réutilise
+        // cette instance au lieu de refaire un SELECT.
         $license = LicenseKey::query()->first();
         $hasActiveLicense = $license
             && (bool) $license->is_activated
             && $license->hasValidSerial()
-            && static::machineMacMatchesLicense();
+            && static::machineMacMatchesLicense($license);
 
         return $hasActiveLicense;
     }
 
-    public static function machineMacMatchesLicense(): bool
+    public static function machineMacMatchesLicense(?LicenseKey $license = null): bool
     {
-        $license = LicenseKey::query()->first();
+        $license ??= LicenseKey::query()->first();
         if (! $license) {
             return false;
         }
@@ -44,8 +47,27 @@ class SystemAccessGate
 
     public static function isIpAllowed(Request $request): bool
     {
-        // IP whitelist check disabled — all IPs are allowed.
-        return true;
+        if (! AppSetting::ipWhitelistingEnabled()) {
+            return true;
+        }
+
+        $candidates = self::requestIpCandidates($request);
+        $allowedEntries = IpWhitelistEntry::query()
+            ->where('is_active', true)
+            ->get()
+            ->filter(function ($entry) {
+                return $entry->integrity_hash === IpWhitelistEntry::generateHash($entry->ip_address);
+            });
+
+        foreach ($candidates as $ip) {
+            foreach ($allowedEntries as $entry) {
+                if (self::ipMatches($ip, $entry->ip_address)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**

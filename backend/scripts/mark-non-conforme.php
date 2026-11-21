@@ -57,8 +57,9 @@ DB::transaction(function () use ($ods, $motif) {
 
     $oldStatut = $demande->statut;
 
-    // Compte admin pour la traçabilité (auteur de la trace)
-    $admin = User::where('email', 'a.elhaddad@uca.ac.ma')->first()
+    // Compte super admin pour la traçabilité (auteur de la trace), par rôle :
+    // son adresse réelle n'est pas stockée dans la table users.
+    $admin = User::where('role', 'super_admin')->first()
         ?? User::where('role', 'admin')->first();
     if (! $admin) {
         echo "❌ Aucun compte admin trouvé pour la trace.\n";

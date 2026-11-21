@@ -3,6 +3,7 @@
 use App\Services\DocumentNumeroSequenceService;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Adapte un dump SQL « ancienne version » à la version actuelle de l'application.
@@ -22,6 +23,8 @@ use Illuminate\Support\Facades\DB;
  *        · purge du cache applicatif (clés PDF / render de l'ancienne version) ;
  *        · purge des files d'attente (jobs de l'ancienne installation) ;
  *        · resynchronisation des compteurs de numéros (jamais de baisse) ;
+ *        · calcul du hash d'intégrité des IP de la whitelist (nouvelle colonne
+ *          integrity_hash : sans lui, SystemAccessGate ignore les IP importées) ;
  *   6. rapport final : volumétrie, compteurs, anomalies détectées, suite à faire.
  *
  * La base source n'est jamais touchée : l'import se fait dans une autre base
@@ -36,8 +39,8 @@ use Illuminate\Support\Facades\DB;
  *
  * Paramètre :
  *   <fichier>           fichier de sauvegarde de l'ancien système : dump .sql ou
- *                       archive .zip de sauvegarde (facultatif : dump.sql à la
- *                       racine du projet par défaut)
+ *                       archive .zip de sauvegarde (facultatif :
+ *                       backend/database/dump.sql, puis dump.sql à la racine)
  *
  * Options :
  *   --base=nom          base cible (défaut : amh_controle_v2.0) — doit être vide
@@ -84,7 +87,11 @@ if (isset($options['aide']) || isset($options['help'])) {
     return 0;
 }
 
-$dumpParDefaut = __DIR__.'/../../dump.sql';
+// Le dump de référence demandé est backend/database/dump.sql ; on garde
+// l'ancien emplacement à la racine du projet comme repli.
+$dumpParDefaut = is_file(__DIR__.'/../database/dump.sql')
+    ? __DIR__.'/../database/dump.sql'
+    : __DIR__.'/../../dump.sql';
 $dumpPath = $positionnels[0] ?? (is_file($dumpParDefaut) ? $dumpParDefaut : null);
 
 $mysqlConfig = (array) config('database.connections.mysql', []);
@@ -508,9 +515,9 @@ function ecrireEnv(string $chemin, string $base, string $hote, int $port, string
 if ($dumpPath === null || ! is_file($dumpPath)) {
     return echec(
         "fichier de sauvegarde introuvable.\n"
-        ."  Indiquez le chemin du fichier : php scripts/adapter-dump-nouveau-systeme.php /chemin/vers/dump.sql\n"
+        ."  Indiquez le chemin du fichier : php scripts/adapter-dump-nouveau-systeme.php database/dump.sql\n"
         ."  Accepté : un dump SQL (.sql), ou l'archive de sauvegarde (.zip) dans laquelle il se trouve.\n"
-        .'  (sans paramètre, le script cherche dump.sql à la racine du projet)',
+        .'  (sans paramètre, le script cherche backend/database/dump.sql puis dump.sql à la racine)',
     );
 }
 
@@ -903,6 +910,39 @@ if ($sansAdaptation) {
         }
     } catch (Throwable $e) {
         echo '  · [avertissement] resynchronisation des compteurs impossible : '.$e->getMessage().PHP_EOL;
+    }
+
+    // 4) Hash d'intégrité des IP : la nouvelle colonne integrity_hash est ajoutée
+    //    par une migration, mais les lignes importées d'un ancien dump n'ont pas
+    //    de hash. SystemAccessGate ignore toute IP dont le hash est absent ou
+    //    invalide — sans ce backfill, la whitelist importée serait inopérante.
+    try {
+        if (! Schema::connection('dump_import')->hasTable('ip_whitelist_entries')
+            || ! Schema::connection('dump_import')->hasColumn('ip_whitelist_entries', 'integrity_hash')) {
+            echo "  · hash d'intégrité IP : table/colonne absente (rien à faire)\n";
+        } else {
+            $sansHash = $connexion->table('ip_whitelist_entries')
+                ->whereNull('integrity_hash')
+                ->get(['id', 'ip_address']);
+
+            $nbHashes = 0;
+            foreach ($sansHash as $entree) {
+                try {
+                    $connexion->table('ip_whitelist_entries')
+                        ->where('id', $entree->id)
+                        ->update([
+                            'integrity_hash' => \App\Models\IpWhitelistEntry::generateHash((string) $entree->ip_address),
+                        ]);
+                    $nbHashes++;
+                } catch (Throwable $e) {
+                    echo '  · [avertissement] hash IP '.$entree->ip_address.' : '.$e->getMessage().PHP_EOL;
+                }
+            }
+
+            printf("  · hash d'intégrité IP : %d entrée(s) calculée(s) sur %d ligne(s) sans hash%s", $nbHashes, $sansHash->count(), PHP_EOL);
+        }
+    } catch (Throwable $e) {
+        echo '  · [avertissement] backfill du hash IP impossible : '.$e->getMessage().PHP_EOL;
     }
 }
 

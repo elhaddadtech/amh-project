@@ -116,7 +116,7 @@ Ce document enregistre les décisions métier et techniques validées pour **év
 
 ### Email de notification (échecs uniquement)
 - **Un succès n'envoie AUCUN email** (y compris un succès obtenu via le moteur AMH/fallback) : silence volontaire.
-- **Un échec** (run `status = 'failed'`) déclenche un email best-effort vers `backup_settings.notification_email` (`ConfiguredBackupService::notifyFailure()`, mailable `App\Mail\BackupComplete`) avec le sujet explicite « Sauvegarde AMH ECHOUEE le jj/mm/aaaa hh:mm - intervention manuelle requise » pour permettre une reprise manuelle.
+- **Un échec** (run `status = 'failed'`) déclenche un email best-effort vers `backup_settings.notification_email` (`ConfiguredBackupService::notifyFailure()`, mailable `App\Mail\BackupComplete`) avec le sujet explicite « Sauvegarde AMH ECHOUEE le jj/mm/aaaa hh:mm - intervention manuelle requise » pour permettre une reprise manuelle. **Aucune adresse réelle n'est stockée en base** : le champ contient l'alias `SUPER_ADMIN_LOCAL_EMAIL`, traduit vers `SUPER_ADMIN_EMAIL` (config locale) par `SuperAdminIdentity::notificationEmail()` au moment de l'envoi. Si le champ est vide, aucun email n'est envoyé par `notifyFailure()` / `testMail()` ; seule la config Spatie (`backup.notifications.mail.to`) retombe sur `SUPER_ADMIN_EMAIL` puis l'alias.
 - Le chemin « backup local manuel » (`BackupAdminController::runManualLocal`) journalise aussi son échec (ligne `backup_runs` en `failed`) puis notifie avec la même règle.
 - Spatie n'envoie rien lui-même : `backup:run` est lancé avec `--disable-notifications`.
 - **Test** : bouton « Tester l'email » (onglet Cloud Google Drive, à côté de « Tester la connexion ») → `POST /super-admin/backup-settings/test-mail` → `BackupAdminController::testMail()` : envoie un vrai email de test vers `notification_email` (aucun run/archiver en base) et remonte l'erreur SMTP ; si `MAIL_MAILER=log`, il l'indique explicitement (422, « écrit dans le log local et non envoyé »).
@@ -126,6 +126,18 @@ Ce document enregistre les décisions métier et techniques validées pour **év
 - Onglet Planification, section « Automatisation & Fréquence d'Exécution » : encart sous le toggle « Backup automatique actif » expliquant la rotation + badge (nb de mois conservés / nb total d'archives gardées).
 - Onglet Historique : bande de `q-chip` par mois-année au-dessus du tableau (compteur par mois, badge « mois clôturé » / « rotation active ») — `runsParMois` / `resumeRotation` dans `BackupAdminPage.vue`.
 - Test de référence : `backend/tests/Feature/BackupMonthlyRetentionTest.php` (rotation intra-mois, intangibilité d'octobre en novembre, frontières années, échecs/running).
+
+---
+
+## Identité du super administrateur (email réel hors base)
+
+- **Base** : `users.email` du compte `super_admin` contient une **adresse technique** (`SUPER_ADMIN_LOCAL_EMAIL`, défaut `superadmin@amh.local`), jamais la vraie adresse.
+- **Config locale** : la vraie adresse est uniquement dans `backend/.env` (`SUPER_ADMIN_EMAIL`, fichier non versionné), exposée via `config('super_admin.email')`.
+- **Connexion** : `SuperAdminIdentity::loginEmail()` traduit la vraie adresse vers l'adresse technique avant `Auth::attempt()`. **L'adresse technique est refusée** (422 « Identifiants invalides. »), même avec le bon mot de passe : seule la vraie adresse configurée permet de se connecter, sans réécrire cette dernière en base.
+- **Contrôles d'accès** : `SuperAdminIdentity::is()` teste le **rôle `super_admin`** ; plus aucune comparaison d'email en dur dans les middlewares/contrôleurs, ni dans l'UI (routeurs, menus, listes utilisateurs).
+- **Intégrité** : `AuthController::updateProfile()` et `UserController::update()` refusent de modifier l'email du super admin.
+- **Migration** : `2026_11_21_170000_replace_super_admin_email_with_local_alias.php` applique le remplacement sur une base existante ; `down()` ne restaure la vraie adresse que si `SUPER_ADMIN_EMAIL` est configuré.
+- **Notifications backup** : `2026_11_21_180000_replace_backup_notification_email_with_alias.php` remplace l'ancienne adresse dans `backup_settings.notification_email` par l'alias technique ; `SuperAdminIdentity::notificationEmail()` traduit l'alias vers la vraie adresse uniquement à l'envoi. Les valeurs par défaut (`BackupSetting::defaults()` et migration de création) utilisent aussi l'alias.
 
 ---
 

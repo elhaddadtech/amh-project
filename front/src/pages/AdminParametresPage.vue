@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="admin-parametres-page">
     <!-- En-tête de la page -->
     <div class="row items-center justify-between q-mb-md flex-wrap q-gutter-y-sm">
@@ -755,6 +755,7 @@
         </q-card-section>
       </q-card>
     </q-tab-panel>
+
 
   </q-tab-panels>
 

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\SuperAdminIdentity;
 use Illuminate\Database\Eloquent\Model;
 
 class BackupSetting extends Model
@@ -63,7 +64,7 @@ class BackupSetting extends Model
             'local_path' => null,
             'local_enabled' => true,
             'drive_enabled' => false,
-            'notification_email' => 'a.elhaddad@uca.ac.ma',
+            'notification_email' => SuperAdminIdentity::localEmail(),
             'include_public_storage' => true,
             'include_private_storage' => true,
             'include_public_symlink' => false,

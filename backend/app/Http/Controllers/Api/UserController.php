@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\UserResource;
 use App\Models\User;
+use App\Support\SuperAdminIdentity;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -18,7 +19,9 @@ class UserController extends Controller
     {
         $this->authorize('viewAny', User::class);
 
-        $query = User::query()->orderBy('nom');
+        $query = User::query()
+            ->where('role', '!=', 'super_admin')
+            ->orderBy('nom');
 
         $active = $request->query('active', 'all');
         if ($active === '1' || $active === 'true' || $active === true) {
@@ -126,6 +129,13 @@ class UserController extends Controller
 
         if (array_key_exists('role', $data)) {
             $this->assertSignatureClientUniqueness($data['role'], $request, $utilisateur);
+        }
+
+        if (SuperAdminIdentity::is($utilisateur)
+            && array_key_exists('email', $data)
+            && strcasecmp((string) $data['email'], SuperAdminIdentity::localEmail()) !== 0
+        ) {
+            abort(403, 'L’adresse email du super administrateur ne peut pas être modifiée.');
         }
 
         $payload = collect($data)->except(['signature_data', 'signature_image', 'signature_active'])->all();

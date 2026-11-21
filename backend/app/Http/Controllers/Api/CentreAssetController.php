@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\CentreAsset;
 use App\Services\InterventionReportCacheService;
+use App\Support\SuperAdminIdentity;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -12,7 +13,6 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class CentreAssetController extends Controller
 {
-    private const OWNER_EMAIL = 'a.elhaddad@uca.ac.ma';
 
     public function file(string $assetKey): BinaryFileResponse
     {
@@ -99,8 +99,7 @@ class CentreAssetController extends Controller
 
     private function authorizeOwner(Request $request): void
     {
-        $email = (string) ($request->user()?->email ?? '');
-        if (strcasecmp($email, self::OWNER_EMAIL) !== 0) {
+        if (! SuperAdminIdentity::is($request->user())) {
             abort(403, 'Seul le compte autorisé peut modifier les logos/photos du centre.');
         }
     }

@@ -96,7 +96,7 @@ return [
         ],
         'notifiable' => Notifiable::class,
         'mail' => [
-            'to' => env('BACKUP_NOTIFICATION_EMAIL', 'a.elhaddad@uca.ac.ma'),
+            'to' => env('BACKUP_NOTIFICATION_EMAIL', env('SUPER_ADMIN_EMAIL', 'superadmin@amh.local')),
             'from' => [
                 'address' => env('MAIL_FROM_ADDRESS', 'hello@example.com'),
                 'name' => env('MAIL_FROM_NAME', 'AMH'),

@@ -15,6 +15,10 @@ class AppSetting extends Model
 
     public const KEY_REMINDER_INTERVAL_MINUTES = 'reminder_interval_minutes';
 
+    public const KEY_DEVICE_FILTERING_ENABLED = 'device_filtering_enabled';
+
+    public const KEY_IP_WHITELISTING_ENABLED = 'ip_whitelisting_enabled';
+
     protected $fillable = [
         'key',
         'value',
@@ -94,5 +98,15 @@ class AppSetting extends Model
     public static function reminderIntervalMinutes(): int
     {
         return max(1, (int) self::getValue(self::KEY_REMINDER_INTERVAL_MINUTES, 5));
+    }
+
+    public static function ipWhitelistingEnabled(): bool
+    {
+        return self::getBool(self::KEY_IP_WHITELISTING_ENABLED, false);
+    }
+
+    public static function deviceFilteringEnabled(): bool
+    {
+        return self::getBool(self::KEY_DEVICE_FILTERING_ENABLED, false);
     }
 }

@@ -411,13 +411,15 @@ class ConversationController extends Controller
 
     public static function unreadMessengerTotalForUser(int $userId): int
     {
-        $total = 0;
         $convIds = ConversationParticipant::query()->where('user_id', $userId)->pluck('conversation_id');
-        foreach ($convIds as $cid) {
-            $c = Conversation::query()->find($cid);
-            if ($c !== null) {
-                $total += $c->unreadCountForUser($userId);
-            }
+        if ($convIds->isEmpty()) {
+            return 0;
+        }
+
+        // Un seul SELECT au lieu d'un find() par conversation.
+        $total = 0;
+        foreach (Conversation::query()->whereIn('id', $convIds)->get(['id']) as $conversation) {
+            $total += $conversation->unreadCountForUser($userId);
         }
 
         return $total;

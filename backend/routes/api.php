@@ -20,6 +20,7 @@ use App\Http\Controllers\Api\DemandeMessengerController;
 use App\Http\Controllers\Api\DemandeTypeController;
 use App\Http\Controllers\Api\MessageController;
 use App\Http\Controllers\Api\InterventionController;
+use App\Http\Controllers\Api\AuthorizedDeviceController;
 use App\Http\Controllers\Api\IpWhitelistController;
 use App\Http\Controllers\Api\LicenseAdminController;
 use App\Http\Controllers\Api\MaterielControleController;
@@ -38,14 +39,14 @@ use App\Http\Controllers\Api\VehiculeController;
 use App\Http\Controllers\Api\WorkflowConfigController;
 use Illuminate\Support\Facades\Route;
 
-Route::post('/login', [AuthController::class, 'login']);
+Route::post('/login', [AuthController::class, 'login'])->middleware('device.guard');
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth:sanctum');
 Route::get('/user', [AuthController::class, 'user'])->middleware(['auth:sanctum', 'active.user', 'session.fresh', 'system.guard', 'super.scope']);
 Route::get('centre-assets/{assetKey}/file', [CentreAssetController::class, 'file']);
 Route::get('public/demande-types', [DemandeTypeController::class, 'publicList']);
 Route::get('photos-vehicule/{photoVehicule}/fichier', [PhotoVehiculeController::class, 'show']);
 
-Route::middleware(['auth:sanctum', 'active.user', 'session.fresh', 'system.guard', 'super.scope', 'signature.scope', 'presence', 'token.activity'])->group(function () {
+Route::middleware(['auth:sanctum', 'active.user', 'device.guard', 'session.fresh', 'system.guard', 'super.scope', 'signature.scope', 'presence', 'token.activity'])->group(function () {
     Route::patch('/user', [AuthController::class, 'updateProfile']);
     Route::put('/user/password', [AuthController::class, 'updatePassword']);
     Route::post('/user/signature', [AuthController::class, 'updateSignature']);
@@ -198,6 +199,13 @@ Route::post('backup-settings/test-mail', [BackupAdminController::class, 'testMai
         Route::post('ip-whitelist/bulk-store', [IpWhitelistController::class, 'storeMany']);
         Route::put('ip-whitelist/{ipWhitelistEntry}', [IpWhitelistController::class, 'update']);
         Route::delete('ip-whitelist/{ipWhitelistEntry}', [IpWhitelistController::class, 'destroy']);
+
+        Route::get('authorized-devices', [AuthorizedDeviceController::class, 'index']);
+        Route::post('authorized-devices/toggle', [AuthorizedDeviceController::class, 'toggleFiltering']);
+        Route::post('authorized-devices/authorize-uuid', [AuthorizedDeviceController::class, 'authorizeByUuid']);
+        Route::post('authorized-devices/{device}/authorize', [AuthorizedDeviceController::class, 'authorizeDevice']);
+        Route::post('authorized-devices/{device}/block', [AuthorizedDeviceController::class, 'blockDevice']);
+        Route::delete('authorized-devices/{device}', [AuthorizedDeviceController::class, 'destroy']);
 
         Route::get('notification-sound', [NotificationSoundController::class, 'show']);
         Route::post('notification-sound', [NotificationSoundController::class, 'upload']);

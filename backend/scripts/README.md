@@ -31,7 +31,7 @@ colonnes ajoutées depuis. Importé tel quel, le code actuel tombe en erreur
 | 2. Comparaison | liste les migrations présentes dans `database/migrations` mais absentes du dump |
 | 3. Import | recrée une base neuve et y injecte le dump **fidèlement** (aucune valeur réécrite ni corrigée) |
 | 4. Migrations | joue les migrations manquantes → le schéma devient identique à celui du code actuel |
-| 5. Adaptations | purge le cache applicatif (clés PDF de l'ancienne version) et les files d'attente ; réaligne les compteurs de numéros **à la hausse uniquement** |
+| 5. Adaptations | purge le cache applicatif (clés PDF de l'ancienne version) et les files d'attente ; réaligne les compteurs de numéros **à la hausse uniquement** ; calcule le hash d'intégrité des IP importées dans la whitelist |
 | 6. Contrôle | volumétrie des tables principales, prochains numéros, anomalies détectées |
 
 ### Utilisation
@@ -43,8 +43,8 @@ l'archive `.zip`** de sauvegarde (le script en extrait `database/dump.sql`).
 ```bash
 cd backend
 
-# 1) Simulation : diagnostic seul, rien n'est écrit
-php scripts/adapter-dump-nouveau-systeme.php --dry-run
+# 1) Simulation : diagnostic seul, rien n'est écrit (utilise database/dump.sql)
+php scripts/adapter-dump-nouveau-systeme.php database/dump.sql --dry-run
 
 # 2) Adaptation réelle — le fichier de sauvegarde en paramètre
 php scripts/adapter-dump-nouveau-systeme.php /chemin/vers/dump.sql
@@ -57,14 +57,15 @@ php scripts/adapter-dump-nouveau-systeme.php /chemin/vers/dump.sql --base=amh_co
 php scripts/adapter-dump-nouveau-systeme.php /chemin/vers/amh-backup.zip --base=amh_controle_v3 --ecrire-env
 ```
 
-Sans paramètre, le script utilise `dump.sql` à la racine du projet. Les chemins
-absolus, relatifs et contenant des espaces sont acceptés.
+Sans paramètre, le script utilise `backend/database/dump.sql` (puis `dump.sql`
+à la racine du projet en repli). Les chemins absolus, relatifs et contenant des
+espaces sont acceptés.
 
 ### Options
 
 | Option | Effet |
 |---|---|
-| `<fichier.sql>` / `<archive.zip>` | **fichier de sauvegarde de l'ancien système** (sans quoi : `dump.sql` du projet) |
+| `<fichier.sql>` / `<archive.zip>` | **fichier de sauvegarde de l'ancien système** (sans quoi : `backend/database/dump.sql`) |
 | `--base=nom` | base cible (défaut **`amh_controle_v2.0`**) — doit être vide, sauf `--force` |
 | `--host=` `--port=` `--user=` `--password=` | connexion MySQL (défaut : celle de l'application) |
 | `--force` | recrée la base cible si elle existe déjà (**destructif pour cette base**) |

@@ -13,6 +13,7 @@ use App\Http\Middleware\TrustProxies;
 use App\Http\Middleware\RestrictSuperAdminScope;
 use App\Http\Middleware\RestrictSignatureScope;
 use App\Http\Middleware\EnsureSessionIsFresh;
+use App\Http\Middleware\EnsureDeviceIsAuthorized;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -34,6 +35,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'session.fresh' => EnsureSessionIsFresh::class,
             'presence' => TrackPresence::class,
             'token.activity' => TrackTokenActivity::class,
+            'device.guard' => EnsureDeviceIsAuthorized::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

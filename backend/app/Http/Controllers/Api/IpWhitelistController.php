@@ -37,6 +37,7 @@ class IpWhitelistController extends Controller
             'ip_address' => $ipAddress,
             'label' => $data['label'] ?? null,
             'is_active' => $data['is_active'] ?? true,
+            'integrity_hash' => IpWhitelistEntry::generateHash($ipAddress),
             'created_by' => $request->user()->id,
             'updated_by' => $request->user()->id,
         ]);
@@ -61,6 +62,7 @@ class IpWhitelistController extends Controller
                 return response()->json(['message' => 'Format IP invalide.'], 422);
             }
             $ipWhitelistEntry->ip_address = $ipAddress;
+            $ipWhitelistEntry->integrity_hash = IpWhitelistEntry::generateHash($ipAddress);
         }
         if (array_key_exists('label', $data)) {
             $ipWhitelistEntry->label = $data['label'];
@@ -125,6 +127,7 @@ class IpWhitelistController extends Controller
                 'ip_address' => $ipAddress,
                 'label' => $data['label'] ?? 'Scan réseau',
                 'is_active' => $data['is_active'] ?? true,
+                'integrity_hash' => IpWhitelistEntry::generateHash($ipAddress),
                 'created_by' => $request->user()->id,
                 'updated_by' => $request->user()->id,
             ]);

@@ -78,12 +78,35 @@ http.interceptors.request.use((config) => {
   if (backgroundRequestCount > 0) {
     config.skipLoadingBar = true
   }
-  if (!config.skipLoadingBar) {
+  if (loadingBarCount === 0 && !config.skipLoadingBar) {
     loadingBarStart()
   }
   const token = localStorage.getItem(TOKEN_KEY)
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
+  }
+  // Identité de l'appareil (contrôle d'accès backend `authorized_devices`) :
+  // X-Device-UUID / X-Device-Name / X-Device-Platform sur TOUTES les requêtes.
+  let deviceUuid = null
+  try {
+    deviceUuid = localStorage.getItem('device_uuid')
+    if (!deviceUuid && typeof crypto !== 'undefined' && crypto.randomUUID) {
+      deviceUuid = crypto.randomUUID()
+      localStorage.setItem('device_uuid', deviceUuid)
+    }
+  } catch {
+    deviceUuid = null
+  }
+  if (deviceUuid) {
+    config.headers['X-Device-UUID'] = deviceUuid
+    try {
+      const deviceName = localStorage.getItem('device_name')
+      const devicePlatform = localStorage.getItem('device_platform')
+      if (deviceName) config.headers['X-Device-Name'] = deviceName
+      if (devicePlatform) config.headers['X-Device-Platform'] = devicePlatform
+    } catch {
+      // localStorage restreint : UUID seul suffit
+    }
   }
   // Évite Content-Type: application/json sans corps (ex. DELETE) : certains serveurs / PHP mal interprètent.
   const m = String(config.method || 'get').toLowerCase()

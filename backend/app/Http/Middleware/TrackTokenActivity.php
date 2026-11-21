@@ -18,12 +18,17 @@ class TrackTokenActivity
             $token = $user->currentAccessToken();
 
             if ($token) {
-                $cacheKey = 'token_activity:' . $token->id;
+                $tokenId = property_exists($token, 'id') ? $token->id : null;
+                if (! $tokenId) {
+                    return $next($request);
+                }
+
+                $cacheKey = 'token_activity:' . $tokenId;
                 $updated = Cache::get($cacheKey, false);
 
                 if (! $updated) {
                     DB::table('personal_access_tokens')
-                        ->where('id', $token->id)
+                        ->where('id', $tokenId)
                         ->update([
                             'last_ip' => $request->ip(),
                             'last_user_agent' => substr($request->userAgent(), 0, 512),

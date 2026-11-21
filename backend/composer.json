@@ -61,7 +61,7 @@
         "api-optimize": "@php artisan optimize",
         "api-optimize-clear": "@php artisan optimize:clear",
         "octane": "php artisan octane:start",
-        "octane:rr": "php artisan octane:start --server=roadrunner",
+        "octane:rr": "php artisan octane:start --server=roadrunner --host=0.0.0.0 --max-requests=5000",
         "octane:swoole": "php artisan octane:start --server=swoole",
         "dev": [
             "Composer\\Config::disableProcessTimeout",

@@ -21,7 +21,7 @@ class EnsureSessionIsFresh
             return $next($request);
         }
 
-        $lastActivity = $token->last_used_at ?? $token->created_at;
+        $lastActivity = $token->last_used_at ?? (property_exists($token, 'created_at') ? $token->created_at : null) ?? now();
         if (! $lastActivity) {
             return $next($request);
         }

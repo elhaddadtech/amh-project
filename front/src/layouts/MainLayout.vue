@@ -323,9 +323,6 @@ const notifUnreadCount = computed(() => notifPollStore.unreadCount)
 const isSignatureOnlyLayout = computed(() => authStore.hasRole(['signature_client']))
 
 const isSuperAdminOnlyUser = computed(() => checkSuperAdminOnlyUser(authStore.user))
-const canViewDemandeHistorique = computed(() =>
-  String(authStore.user?.email || '').toLowerCase() === 'a.elhaddad@uca.ac.ma',
-)
 
 const leftDrawerOpen = ref(true)
 const navigating = ref(false)
@@ -556,29 +553,23 @@ const navItems = computed(() => {
       icon: 'settings',
       label: 'Configuration centre',
       roles: ['super_admin'],
-      emails: ['a.elhaddad@uca.ac.ma'],
     },
     {
       path: '/backup-admin',
       icon: 'backup',
       label: 'Sauvegardes système',
       roles: ['super_admin'],
-      emails: ['a.elhaddad@uca.ac.ma'],
     },
     {
       path: '/demand_hystorique',
       icon: 'manage_search',
       label: 'Historique demandes',
-      roles: null,
-      emails: ['a.elhaddad@uca.ac.ma'],
+      roles: ['super_admin'],
     },
     { path: '/license/admin', icon: 'vpn_key', label: 'Licence MAC', roles: ['super_admin'] },
     { path: '/ip-whitelist', icon: 'shield', label: 'IP autorisées', roles: ['super_admin'] },
   ]
   return all.filter((item) => {
-    if (item.emails?.length && !canViewDemandeHistorique.value) {
-      return false
-    }
     if (item.forbiddenRoles?.length && authStore.hasRole(item.forbiddenRoles)) {
       return false
     }

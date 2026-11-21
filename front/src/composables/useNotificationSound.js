@@ -94,10 +94,28 @@ function maybePlay() {
   }
 }
 
+function isSameOrigin(url) {
+  try {
+    return new URL(url, window.location.href).origin === window.location.origin
+  } catch {
+    return false
+  }
+}
+
 function loadAudio() {
   if (audioLoaded || loadAttempted) return
   loadAttempted = true
-  fetch(getAudioSrc())
+  const src = getAudioSrc()
+
+  // Le décodage Web Audio passe par fetch(), qui exige CORS. En cross-origin
+  // (API sur une autre IP/port), on utilise directement l'élément <audio>,
+  // qui lit le fichier sans CORS et évite une requête bloquée ~20 s.
+  if (!isSameOrigin(src)) {
+    initAudioElement()
+    return
+  }
+
+  fetch(src)
     .then((res) => {
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       return res.arrayBuffer()

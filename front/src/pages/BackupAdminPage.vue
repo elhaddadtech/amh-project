@@ -991,7 +991,7 @@ const defaults = {
   google_client_id: '',
   google_client_secret: '',
   google_refresh_token: '',
-  notification_email: 'a.elhaddad@uca.ac.ma',
+  notification_email: '',
   include_public_storage: true,
   include_private_storage: true,
   include_public_symlink: false,

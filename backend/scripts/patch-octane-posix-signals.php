@@ -40,6 +40,49 @@ NEW
         'return (bool) $this->posix->kill($masterProcessId, SIGTERM);',
         'return (bool) $this->posix->kill($masterProcessId, defined(\'SIGTERM\') ? \\SIGTERM : 15);',
     ],
+    // Windows n'a pas l'extension posix : la vérification « process running »
+    // (signal 0) plante. On teste réellement le PID avec tasklist afin qu'un
+    // fichier d'état périmé ne bloque pas le prochain démarrage.
+    'RoadRunner/ServerProcessInspector.php#alive' => [
+        <<<'OLD'
+        return $masterProcessId && $this->posix->kill($masterProcessId, 0);
+OLD
+        ,
+        <<<'NEW'
+        if (! extension_loaded('posix')) {
+            if (! $masterProcessId) {
+                return false;
+            }
+            if (DIRECTORY_SEPARATOR !== '\\') {
+                return true;
+            }
+
+            $output = [];
+            @exec('tasklist /FI "PID eq '.(int) $masterProcessId.'" /NH 2>NUL', $output);
+
+            return ! empty($output) && str_contains(implode("\n", $output), (string) $masterProcessId);
+        }
+
+        return (bool) ($masterProcessId && $this->posix->kill($masterProcessId, 0));
+NEW
+    ],
+    // L'arrêt du serveur utilise aussi posix_kill() : sur Windows, taskkill.
+    'RoadRunner/ServerProcessInspector.php#stop' => [
+        <<<'OLD'
+        return (bool) $this->posix->kill($masterProcessId, defined('SIGTERM') ? \SIGTERM : 15);
+OLD
+        ,
+        <<<'NEW'
+        if (! extension_loaded('posix') && DIRECTORY_SEPARATOR === '\\') {
+            $output = [];
+            @exec('taskkill /PID '.(int) $masterProcessId.' /T /F 2>NUL', $output, $code);
+
+            return $code === 0;
+        }
+
+        return $this->posix->kill($masterProcessId, defined('SIGTERM') ? \SIGTERM : 15);
+NEW
+    ],
     'Swoole/ServerProcessInspector.php' => [
         '$this->dispatcher->signal((int) $masterProcessId, SIGUSR1);',
         '$this->dispatcher->signal((int) $masterProcessId, defined(\'SIGUSR1\') ? \\SIGUSR1 : 10);',

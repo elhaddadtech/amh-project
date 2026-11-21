@@ -10,14 +10,22 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use App\Support\SuperAdminIdentity;
 use App\Support\SystemAccessGate;
 
 class AuthController extends Controller
 {
-    private const SUPER_ADMIN_EMAIL = 'a.elhaddad@uca.ac.ma';
-
     public function login(LoginRequest $request): JsonResponse
     {
+        // La vraie adresse du super admin n'est pas stockée dans `users` :
+        // on la traduit vers l'adresse technique avant l'authentification.
+        // L'adresse technique est refusée (elle ne doit jamais servir à se connecter).
+        $loginEmail = SuperAdminIdentity::loginEmail((string) $request->input('email'));
+        if ($loginEmail === null) {
+            return response()->json(['message' => 'Identifiants invalides.'], 422);
+        }
+        $request->merge(['email' => $loginEmail]);
+
         if (! Auth::attempt($request->only('email', 'password'))) {
             return response()->json(['message' => 'Identifiants invalides.'], 422);
         }
@@ -32,8 +40,7 @@ class AuthController extends Controller
             ], 403);
         }
 
-        $isSuperAdmin = (string) $user->role === 'super_admin'
-            && strcasecmp((string) $user->email, self::SUPER_ADMIN_EMAIL) === 0;
+        $isSuperAdmin = SuperAdminIdentity::is($user);
 
         if (! $isSuperAdmin && ! SystemAccessGate::isConfigured()) {
             Auth::logout();
@@ -96,6 +103,15 @@ class AuthController extends Controller
             'email' => ['sometimes', 'email', 'max:100', 'unique:users,email,'.$user->id],
             'telephone' => ['nullable', 'string', 'max:20'],
         ]);
+
+        if (SuperAdminIdentity::is($user)
+            && array_key_exists('email', $data)
+            && strcasecmp((string) $data['email'], SuperAdminIdentity::localEmail()) !== 0
+        ) {
+            return response()->json([
+                'message' => 'L’adresse email du super administrateur ne peut pas être modifiée.',
+            ], 403);
+        }
 
         if (array_key_exists('email', $data) && (string) $data['email'] !== (string) $user->email) {
             if (! $user->hasRole('admin')) {

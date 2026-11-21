@@ -3240,7 +3240,7 @@ class DemandeController extends Controller {
 
   /**
    * Le logo SEMAC s'affiche si et seulement si :
-   * 1) l'affichage est activé dans la configuration centre (email a.elhaddad@uca.ac.ma) ;
+   * 1) l'affichage est activé dans la configuration centre (compte super administrateur) ;
    * 2) le vérificateur a répondu « Oui » (inspection_sous_accreditation = true) à l'onglet
    *    Équipements & compatibilité de la fiche d'intervention VAI.
    *

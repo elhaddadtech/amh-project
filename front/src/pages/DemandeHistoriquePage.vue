@@ -23,7 +23,7 @@
             <div class="row items-center q-gutter-x-xs">
               <q-icon name="verified_user" size="15px" color="primary" />
               <span>Accès réservé :</span>
-              <strong class="text-white">{{ allowedEmail }}</strong>
+              <strong class="text-white">Super Administrateur</strong>
             </div>
             <div v-if="demande" class="row items-center q-gutter-x-xs">
               <q-icon name="assignment" size="15px" color="positive" />
@@ -66,7 +66,7 @@
     </div>
 
     <q-banner v-if="!canAccess" rounded class="bg-negative text-white q-mb-md">
-      Accès réservé exclusivement au compte Super Administrateur {{ allowedEmail }}.
+      Accès réservé exclusivement au compte Super Administrateur.
     </q-banner>
 
     <!-- Search Card -->
@@ -1080,7 +1080,6 @@ import { useRoute, useRouter } from 'vue-router'
 import http, { getApiErrorMessage } from '../api/http'
 import { useAuthStore } from '../stores/auth'
 
-const allowedEmail = 'a.elhaddad@uca.ac.ma'
 const $q = useQuasar()
 
 const route = useRoute()
@@ -1153,9 +1152,7 @@ function openCandidat(c) {
   searchHistory()
 }
 
-const canAccess = computed(() =>
-  String(authStore.user?.email || '').toLowerCase() === allowedEmail,
-)
+const canAccess = computed(() => authStore.hasRole(['super_admin']))
 
 const demande = computed(() => result.value)
 const historique = computed(() =>

@@ -49,10 +49,11 @@ app.use(router);
 app.mount("#app");
 
 /**
- * Application de bureau (Tauri) — l'écran de démarrage ne sert QUE de booted
- * visuel : il disparaît dès que l'interface est montée, SANS attendre les
- * données (l'utilisateur ne doit jamais attendre). Le préchauffage des pages
- * se fait ensuite, en tâche de fond, sans bloquer l'affichage.
+ * Application de bureau (Tauri) — l'écran de démarrage sert de boot visuel :
+ * il reste affiché un minimum de temps, même quand l'interface est déjà montée
+ * (en build, le bundle charge très vite et le splash disparaissait trop
+ * brutalement). Il n'attend jamais les données : le préchauffage des pages se
+ * fait ensuite, en tâche de fond, sans bloquer l'affichage.
  * Le Rust affiche la fenêtre principale et ferme le splash.
  * Sans effet dans le navigateur.
  */
@@ -64,10 +65,11 @@ app.mount("#app");
 
     await router.isReady();
 
-    // Durée minimale du splash (évite le clignotement) — pas d'attente des données.
+    // Durée minimale d'affichage du splash (à ajuster si besoin).
+    const MIN_SPLASH_MS = 3000;
     const elapsed = Date.now() - startedAt;
-    if (elapsed < 400) {
-      await new Promise((resolve) => setTimeout(resolve, 400 - elapsed));
+    if (elapsed < MIN_SPLASH_MS) {
+      await new Promise((resolve) => setTimeout(resolve, MIN_SPLASH_MS - elapsed));
     }
 
     // L'interface est montée : on l'affiche immédiatement.
@@ -88,6 +90,6 @@ app.mount("#app");
       setTimeout(idleRest, 5000);
     }
   } catch {
-    /* le filet de sécurité Rust (20 s) prend le relais */
+    /* le filet de sécurité Rust (6 s) prend le relais */
   }
 })();

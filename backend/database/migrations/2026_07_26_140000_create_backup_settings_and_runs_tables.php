@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\SuperAdminIdentity;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -59,7 +60,7 @@ return new class extends Migration
             'local_enabled' => true,
             'drive_enabled' => false,
             'drive_auth_type' => 'service_account',
-            'notification_email' => 'a.elhaddad@uca.ac.ma',
+            'notification_email' => SuperAdminIdentity::localEmail(),
             'include_public_storage' => true,
             'include_private_storage' => true,
             'include_public_symlink' => false,

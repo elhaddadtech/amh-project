@@ -84,7 +84,7 @@ const routes = [
         component: () => import('../pages/DemandeHistoriquePage.vue'),
         meta: {
           keepAlive: true,
-          emails: ['a.elhaddad@uca.ac.ma'],
+          roles: ['super_admin'],
           breadcrumb: [{ label: 'Historique demandes' }],
         },
       },
@@ -135,7 +135,6 @@ const routes = [
         meta: {
           keepAlive: true,
           roles: ['super_admin'],
-          emails: ['a.elhaddad@uca.ac.ma'],
           breadcrumb: [{ label: 'Configuration centre' }],
         },
       },
@@ -146,7 +145,6 @@ const routes = [
         meta: {
           keepAlive: true,
           roles: ['super_admin'],
-          emails: ['a.elhaddad@uca.ac.ma'],
           breadcrumb: [{ label: 'Sauvegardes système' }],
         },
       },
@@ -248,14 +246,6 @@ router.beforeEach(async (to) => {
     const required = matchedRoles.find((r) => r?.length)
     if (required?.length && !auth.hasRole(required)) {
       return { path: '/tableau-de-bord' }
-    }
-    const requiredEmails = to.matched.map((r) => r.meta.emails).find((r) => r?.length)
-    if (requiredEmails?.length) {
-      const currentEmail = String(auth.user?.email || '').toLowerCase()
-      const allowedEmails = requiredEmails.map((email) => String(email).toLowerCase())
-      if (!allowedEmails.includes(currentEmail)) {
-        return { path: '/tableau-de-bord' }
-      }
     }
     if (String(auth.user?.role) === 'signature_client') {
       const pathNorm = String(to.path || '/').replace(/\/+$/, '') || '/'

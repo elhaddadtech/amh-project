@@ -48,7 +48,7 @@ describe('DemandeHistoriquePage — rendu interventions', () => {
     })
 
     const auth = useAuthStore()
-    auth.user = { email: 'a.elhaddad@uca.ac.ma', nom: 'Audit' }
+    auth.user = { email: 'superadmin@amh.local', role: 'super_admin', nom: 'Audit' }
 
     // Passer par la vraie recherche (http.get mocké renvoie le payload 171)
     const vm = wrapper.vm

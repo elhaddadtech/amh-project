@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\DemandeResource;
 use App\Models\Demande;
 use App\Models\HistoriqueDemande;
+use App\Support\SuperAdminIdentity;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -13,8 +14,6 @@ use Illuminate\Validation\Rule;
 
 class DemandeHistoriqueController extends Controller
 {
-    private const ALLOWED_EMAIL = 'a.elhaddad@uca.ac.ma';
-
     /** Critères acceptés par le sélecteur de la page « Historique demandes ». */
     public const CRITERES = [
         'auto',
@@ -44,8 +43,7 @@ class DemandeHistoriqueController extends Controller
 
     public function show(Request $request): JsonResponse
     {
-        $user = $request->user();
-        if (! $user || strcasecmp((string) $user->email, self::ALLOWED_EMAIL) !== 0) {
+        if (! SuperAdminIdentity::is($request->user())) {
             return response()->json(['message' => 'Acces non autorise.'], 403);
         }
 
@@ -166,7 +164,7 @@ class DemandeHistoriqueController extends Controller
     public function restore(Request $request, int $id): JsonResponse
     {
         $user = $request->user();
-        if (! $user || strcasecmp((string) $user->email, self::ALLOWED_EMAIL) !== 0) {
+        if (! SuperAdminIdentity::is($user)) {
             return response()->json(['message' => 'Acces non autorise.'], 403);
         }
 

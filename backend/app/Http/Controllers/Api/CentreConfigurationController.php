@@ -5,12 +5,12 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\CentreConfiguration;
 use App\Services\InterventionReportCacheService;
+use App\Support\SuperAdminIdentity;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class CentreConfigurationController extends Controller
 {
-    private const OWNER_EMAIL = 'a.elhaddad@uca.ac.ma';
 
     public function show(Request $request): JsonResponse
     {
@@ -54,8 +54,7 @@ class CentreConfigurationController extends Controller
 
     private function authorizeOwner(Request $request): void
     {
-        $email = (string) ($request->user()?->email ?? '');
-        if (strcasecmp($email, self::OWNER_EMAIL) !== 0) {
+        if (! SuperAdminIdentity::is($request->user())) {
             abort(403, 'Seul le compte autorisé peut modifier la configuration centre.');
         }
     }

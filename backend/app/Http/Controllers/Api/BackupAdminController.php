@@ -8,6 +8,7 @@ use App\Models\BackupRun;
 use App\Models\BackupSetting;
 use App\Services\ConfiguredBackupService;
 use App\Services\SystemBackupService;
+use App\Support\SuperAdminIdentity;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
@@ -17,8 +18,6 @@ use Throwable;
 
 class BackupAdminController extends Controller
 {
-    private const OWNER_EMAIL = 'a.elhaddad@uca.ac.ma';
-
     public function show(Request $request): JsonResponse
     {
         $this->authorizeOwner($request);
@@ -262,7 +261,7 @@ class BackupAdminController extends Controller
         $this->authorizeOwner($request);
 
         $setting = BackupSetting::current()->fresh();
-        $email = $setting->notification_email;
+        $email = SuperAdminIdentity::notificationEmail($setting->notification_email);
         if (! $email) {
             return response()->json([
                 'message' => "Aucune adresse de notification configurée : renseignez « E-mail de notification » et enregistrez la configuration.",
@@ -418,10 +417,8 @@ class BackupAdminController extends Controller
 
     private function authorizeOwner(Request $request): void
     {
-        $user = $request->user();
         abort_if(
-            ! $user || (string) $user->role !== 'super_admin'
-            || strcasecmp((string) $user->email, self::OWNER_EMAIL) !== 0,
+            ! SuperAdminIdentity::is($request->user()),
             403,
             'Acces reserve au compte backup autorise.',
         );

@@ -6,6 +6,7 @@ use App\Models\BackupRun;
 use App\Models\BackupSetting;
 use App\Models\User;
 use App\Mail\BackupComplete;
+use App\Support\SuperAdminIdentity;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Mail;
@@ -159,7 +160,8 @@ class ConfiguredBackupService
             'backup.backup.source.files.include' => $includePaths,
             'backup.backup.destination.filename_prefix' => $this->cleanPrefix($setting).'-',
             'backup.backup.destination.disks' => ['backup_local'],
-            'backup.notifications.mail.to' => $setting->notification_email ?: 'a.elhaddad@uca.ac.ma',
+            'backup.notifications.mail.to' => SuperAdminIdentity::notificationEmail($setting->notification_email)
+                ?? (SuperAdminIdentity::email() ?? SuperAdminIdentity::localEmail()),
             'backup.monitor_backups.0.name' => (string) config('app.name', 'AMH'),
             'backup.monitor_backups.0.disks' => ['backup_local'],
         ]);
@@ -358,7 +360,7 @@ class ConfiguredBackupService
             return; // succès (y compris via moteur AMH/fallback) : aucun email
         }
 
-        $email = $setting->notification_email;
+        $email = SuperAdminIdentity::notificationEmail($setting->notification_email);
         if (! $email) {
             return;
         }

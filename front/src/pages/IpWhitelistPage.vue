@@ -356,6 +356,9 @@
         </q-item>
       </q-list>
     </q-card>
+
+    <!-- Gestion des appareils autorisés (APK Android / Windows .exe) — super admin uniquement -->
+    <DevicesManagement v-if="isSuperAdmin" class="q-mt-md" />
   </q-page>
 </template>
 
@@ -363,9 +366,15 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useQuasar } from 'quasar'
 import http from '../api/http'
-import { filterVisibleUsers } from '../utils/hiddenUsers'
+import { filterVisibleUsers, isSuperAdminOnlyUser } from '../utils/hiddenUsers'
+import { useAuthStore } from '../stores/auth'
+import DevicesManagement from '../components/admin/DevicesManagement.vue'
 
 const $q = useQuasar()
+const auth = useAuthStore()
+
+/** Le contrôle des appareils est réservé au super admin (endpoints /super-admin/*). */
+const isSuperAdmin = computed(() => isSuperAdminOnlyUser(auth.user))
 
 const users = ref([])
 const stats = ref({

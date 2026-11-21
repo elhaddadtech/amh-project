@@ -2,18 +2,17 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\SuperAdminIdentity;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 class RestrictSuperAdminScope
 {
-    private const SUPER_ADMIN_EMAIL = 'a.elhaddad@uca.ac.ma';
-
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();
-        if (! $user || (string) $user->role !== 'super_admin' || strcasecmp((string) $user->email, self::SUPER_ADMIN_EMAIL) !== 0) {
+        if (! SuperAdminIdentity::is($user)) {
             return $next($request);
         }
 
@@ -21,6 +20,7 @@ class RestrictSuperAdminScope
         $allowed = [
             'api/logout',
             'api/user',
+            'api/utilisateurs',
             'api/demandes-historique',
             'api/super-admin/license',
             'api/super-admin/license/generate-serial',
@@ -37,6 +37,9 @@ class RestrictSuperAdminScope
             'api/super-admin/ip-whitelist/discover',
             'api/super-admin/ip-whitelist/bulk-store',
             'api/super-admin/notification-sound',
+            'api/super-admin/authorized-devices',
+            'api/super-admin/authorized-devices/toggle',
+            'api/super-admin/authorized-devices/authorize-uuid',
             'api/monitoring/users',
             'api/monitoring/detected-ip',
         ];
@@ -47,6 +50,7 @@ class RestrictSuperAdminScope
             || str_starts_with($path, 'api/super-admin/centre-assets/')
             || str_starts_with($path, 'api/super-admin/backup-runs/')
             || str_starts_with($path, 'api/super-admin/ip-whitelist/')
+            || str_starts_with($path, 'api/super-admin/authorized-devices')
             || str_starts_with($path, 'api/monitoring/')
         ) {
             return $next($request);
