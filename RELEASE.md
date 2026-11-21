@@ -28,6 +28,27 @@ cd ../amh-controle-releases
 git pull
 ```
 
+## Tester une release sans publier
+
+Pour produire les artefacts réels (.exe signé, .apk, `latest.json` local) **sans rien
+pousser** sur le dépôt public ni créer de tag :
+
+```bash
+cd front
+npm run release -- 2.0.0 "notes" --no-publish
+```
+
+Le flag `--no-publish` exécute toutes les étapes de build (Vite, Tauri signé,
+Capacitor/APK, génération de `latest.json`) mais ignore la copie vers
+`../amh-controle-releases` et le `git commit && git push`. Une fois les artefacts
+validés, relancer la commande **sans** le flag pour publier définitivement.
+
+Le script ne signe et n'annonce qu'un `.exe` / un `.apk` **produit par le build en
+cours**. Si Gradle échoue (par exemple un timeout de téléchargement Maven), la
+plateforme `android` est omise du `latest.json` local : aucun ancien APK n'est
+recopié sous le nouveau numéro de version. Réessayer la commande une fois le réseau
+rétabli, ou builder l'APK depuis Android Studio puis relancer la release.
+
 L'URL de `latest.json` utilisée par l'app :
 `https://raw.githubusercontent.com/elhaddadtech/amh-controle-releases/main/latest.json`
 

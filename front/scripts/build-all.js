@@ -1,5 +1,5 @@
 import { execSync } from 'child_process'
-import { readFileSync, writeFileSync, existsSync, mkdirSync, copyFileSync, readdirSync } from 'fs'
+import { readFileSync, writeFileSync, existsSync, mkdirSync, copyFileSync, readdirSync, statSync, unlinkSync } from 'fs'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
 import readline from 'readline'
@@ -31,6 +31,11 @@ function runCapture(cmd, opts = {}) {
 
 async function main() {
   const args = process.argv.slice(2)
+  // --no-publish : build complet et latest.json LOCAL uniquement (aucune copie
+  // vers le repo releases, aucun git commit/push). Sert à tester les artefacts
+  // réels avant de publier définitivement la version.
+  const noPublish = args.includes('--no-publish')
+  const positional = args.filter((a) => !a.startsWith('--'))
   const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf-8'))
   const tauriConf = JSON.parse(readFileSync(join(ROOT, 'src-tauri', 'tauri.conf.json'), 'utf-8'))
   const currentVersion = pkg.version || tauriConf.version || '1.0.0'
@@ -38,9 +43,10 @@ async function main() {
   console.log(`\n\x1b[35m═══════════════════════════════════════`)
   console.log(`  AMH Build & Release Script`)
   console.log(`  Version actuelle : v${currentVersion}`)
+  if (noPublish) console.log(`  \x1b[33mMODE TEST : build local, aucune publication\x1b[0m`)
   console.log(`═══════════════════════════════════════\x1b[0m`)
 
-  let newVersion = args[0] ? args[0].replace(/^v/i, '') : (await ask(`Nouvelle version (laisser vide pour v${currentVersion}) : `)) || currentVersion
+  let newVersion = positional[0] ? positional[0].replace(/^v/i, '') : (await ask(`Nouvelle version (laisser vide pour v${currentVersion}) : `)) || currentVersion
   newVersion = newVersion.replace(/^v/i, '')
   if (!/^\d+\.\d+\.\d+/.test(newVersion)) {
     console.log(`\x1b[31mFormat invalide. Utilisez semver (ex: 1.0.1).\x1b[0m`)
@@ -66,7 +72,7 @@ async function main() {
     console.log(`\x1b[32m✓ Version mise à jour : v${currentVersion} → v${newVersion}\x1b[0m`)
   }
 
-  const notes = args[1] || (await ask('Notes de version (pour latest.json) : ')) || `Version ${newVersion}`
+  const notes = positional[1] || (await ask('Notes de version (pour latest.json) : ')) || `Version ${newVersion}`
 
   console.log(`\n\x1b[33mÉtape 1/4 : npm run build (Vite)\x1b[0m`)
   run('npm run build')
@@ -88,28 +94,32 @@ async function main() {
   console.log(`\n\x1b[33mÉtape 3/4 : Capacitor sync + build APK\x1b[0m`)
   run('npx cap sync')
 
-  let apkName = `AMH-Controle_${newVersion}.apk`
+  const apkDir = join(ROOT, 'android', 'app', 'build', 'outputs', 'apk', 'debug')
+  const apkName = `AMH-Controle_${newVersion}.apk`
+  const builtApk = join(apkDir, 'app-debug.apk')
+  const apkBuildStartedAt = Date.now()
+  let apkReady = false
+  let apkBuildOk = false
   try {
     run(join(ROOT, 'android', 'gradlew') + ' assembleDebug', { cwd: join(ROOT, 'android') })
+    apkBuildOk = true
   } catch (e) {
-    console.log(`\x1b[31m  ⚠ Build APK automatique échoué. Java introuvable ?\x1b[0m`)
+    console.log(`\x1b[31m  ⚠ Build APK automatique échoué.\x1b[0m`)
     console.log(`  → Ouvrez Android Studio : npx cap open android`)
     console.log(`  → Build > Build Bundle(s) / APK > Build APK`)
     console.log(`  → Puis relancez ce script ou générez latest.json manuellement.\x1b[0m`)
   }
 
-  const apkDir = join(ROOT, 'android', 'app', 'build', 'outputs', 'apk', 'debug')
-  if (existsSync(apkDir)) {
-    const { readdirSync, copyFileSync } = await import('fs')
-    const apkFiles = readdirSync(apkDir).filter(f => f.endsWith('.apk') && f !== apkName)
-    if (apkFiles.length > 0) {
-      const src = join(apkDir, apkFiles[0])
-      const dst = join(apkDir, apkName)
-      copyFileSync(src, dst)
-      console.log(`\x1b[32m  APK copié : ${apkFiles[0]} → ${apkName}\x1b[0m`)
-    }
+  // Ne publier QUE l'APK produit par ce build : un APK ancien/portant un autre
+  // numéro de version ne doit jamais être recopié ni signé sous le nouveau nom.
+  const dstApk = join(apkDir, apkName)
+  if (existsSync(dstApk)) unlinkSync(dstApk)
+  if (apkBuildOk && existsSync(builtApk) && statSync(builtApk).mtimeMs >= apkBuildStartedAt - 60000) {
+    copyFileSync(builtApk, dstApk)
+    apkReady = true
+    console.log(`\x1b[32m  APK copié : app-debug.apk → ${apkName}\x1b[0m`)
   } else {
-    console.log(`\x1b[31m  ⚠ APK introuvable après build\x1b[0m`)
+    console.log(`\x1b[31m  ⚠ Aucun APK fraîchement généré pour ${newVersion} : plateforme android omise du latest.json.\x1b[0m`)
   }
 
   console.log(`\n\x1b[33mÉtape 4/4 : Génération latest.json\x1b[0m`)
@@ -147,37 +157,45 @@ async function main() {
     signature = signFile(zipPath)
   }
 
-  const apkSignature = signFile(join(apkDir, apkName))
+  const apkSignature = apkReady ? signFile(dstApk) : ''
 
   const latestJsonPath = join(ROOT, 'src-tauri', 'latest.json')
   const PUBLIC_REPO_DIR = 'D:\\P_Projet\\amh-controle-releases'
+  const platforms = {}
+  if (zipPath && signature) {
+    platforms['windows-x86_64'] = {
+      signature,
+      url: `https://raw.githubusercontent.com/elhaddadtech/amh-controle-releases/main/v${newVersion}/${encodeURIComponent(zipName)}`,
+    }
+  }
+  if (apkReady && apkSignature) {
+    platforms['android'] = {
+      signature: apkSignature,
+      url: `https://raw.githubusercontent.com/elhaddadtech/amh-controle-releases/main/v${newVersion}/${apkName}`,
+    }
+  }
+  if (Object.keys(platforms).length === 0) {
+    console.log(`\x1b[31m  ⚠ Aucune plateforme signée : latest.json non généré.\x1b[0m`)
+    process.exit(1)
+  }
   const updateJson = {
     version: newVersion,
     notes,
     pub_date: new Date().toISOString(),
-    platforms: {
-      'windows-x86_64': {
-        signature,
-        url: `https://raw.githubusercontent.com/elhaddadtech/amh-controle-releases/main/v${newVersion}/${encodeURIComponent(zipName)}`,
-      },
-      'android': {
-        signature: apkSignature,
-        url: `https://raw.githubusercontent.com/elhaddadtech/amh-controle-releases/main/v${newVersion}/${apkName}`,
-      },
-    },
+    platforms,
   }
   writeFileSync(latestJsonPath, JSON.stringify(updateJson, null, 2))
   console.log(`\x1b[32m✓ latest.json généré : src-tauri/latest.json\x1b[0m`)
 
-  if (existsSync(PUBLIC_REPO_DIR)) {
+  if (noPublish) {
+    console.log(`\n\x1b[33mMode --no-publish : artefacts et latest.json locaux uniquement.`)
+    console.log(`  Aucune copie vers ${PUBLIC_REPO_DIR}, aucun git push.\x1b[0m`)
+  } else if (existsSync(PUBLIC_REPO_DIR)) {
     console.log(`\n\x1b[33mPublication vers le repo public...\x1b[0m`)
     const versionDir = join(PUBLIC_REPO_DIR, `v${newVersion}`)
     if (!existsSync(versionDir)) mkdirSync(versionDir, { recursive: true })
-    if (zipPath) copyFileSync(zipPath, join(versionDir, zipName))
-    if (apkDir) {
-      const apkFiles = readdirSync(apkDir).filter(f => f === apkName)
-      if (apkFiles.length) copyFileSync(join(apkDir, apkName), join(versionDir, apkName))
-    }
+    if (platforms['windows-x86_64']) copyFileSync(zipPath, join(versionDir, zipName))
+    if (platforms['android']) copyFileSync(dstApk, join(versionDir, apkName))
     fs.writeFileSync(join(PUBLIC_REPO_DIR, 'latest.json'), JSON.stringify(updateJson, null, 2) + '\n')
     try {
       runCapture('git add -A && git commit -m "release v' + newVersion + '" && git push', { cwd: PUBLIC_REPO_DIR })
@@ -192,11 +210,13 @@ async function main() {
   console.log(`\n\x1b[35m═══════════════════════════════════════`)
   console.log(`  Build terminé !`)
   console.log(`═══════════════════════════════════════\x1b[0m`)
-  if (zipPath) console.log(`\n📦 Installateur .exe:\n   ${zipPath}`)
-  console.log(`\n📱 APK:\n   android/app/build/outputs/apk/debug/${apkName}`)
+  if (platforms['windows-x86_64']) console.log(`\n📦 Installateur .exe:\n   ${zipPath}`)
+  if (platforms['android']) console.log(`\n📱 APK:\n   android/app/build/outputs/apk/debug/${apkName}`)
   console.log(`\n📄 latest.json:\n   src-tauri/latest.json`)
   if (signature) console.log(`\x1b[32m✓ Signature incluse dans latest.json\x1b[0m`)
-  console.log(`\n🚀 Prochaine release : npm run release -- 1.0.x "notes"\n`)
+  console.log(`\n🚀 Prochaine release : npm run release -- 2.0.x "notes"`)
+  if (noPublish) console.log(`   Publier ensuite avec : npm run release -- ${newVersion} "${notes}"\n`)
+  else console.log('')
 }
 
 main().catch((e) => { console.error(e); process.exit(1) })

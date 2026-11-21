@@ -187,7 +187,7 @@
           <q-btn flat round dense icon="account_circle" class="action-btn" @click="$router.push('/profil')">
             <q-tooltip>Profil</q-tooltip>
           </q-btn>
-          <span class="version-badge">v{{ pkg.version }}</span>
+          <span class="version-badge">{{ appVersionLabel }}</span>
           <q-btn
             v-if="isSignatureOnlyLayout"
             flat
@@ -238,7 +238,7 @@
         </q-list>
       </q-scroll-area>
 
-      <div class="sidebar-version">v{{ pkg.version }}</div>
+      <div class="sidebar-version">{{ appVersionLabel }}</div>
       <q-separator />
 
       <q-list padding class="sidebar-footer-actions">
@@ -299,7 +299,7 @@ import Breadcrumb from '../components/ui/Breadcrumb.vue'
 import { CENTRE_ASSET_KEYS, centreAssetUrl } from '../utils/centreAssets'
 import { isSuperAdminOnlyUser as checkSuperAdminOnlyUser } from '../utils/hiddenUsers'
 import { formatDocumentNumeroAnneeCourte } from '../utils/documentNumeroDisplay'
-import pkg from '../../package.json'
+import { appVersionLabel } from '../utils/appVersion'
 
 /** Rafraîchissement périodique global (pages actives uniquement — voir useDataRefreshListener). */
 const REFRESH_INTERVAL_MS = Number(import.meta.env.VITE_GLOBAL_REFRESH_INTERVAL_MS) || 120000

@@ -179,7 +179,7 @@
 
         <!-- Bas de carte discret -->
         <div class="card-footer">
-          <div class="version-badge">v{{ pkg.version }} · AMH Contrôle · Session Sécurisée</div>
+          <div class="version-badge">{{ appVersionLabel }} · AMH Contrôle · Session Sécurisée</div>
         </div>
       </div>
     </div>
@@ -230,7 +230,7 @@ import { useAuthStore } from '../stores/auth'
 import { CENTRE_ASSET_KEYS, centreAssetUrl } from '../utils/centreAssets'
 import { warmDashboardData } from '../utils/dashboardDataCache'
 import http from '../api/http'
-import pkg from '../../package.json'
+import { appVersionLabel } from '../utils/appVersion'
 
 const router = useRouter()
 const route = useRoute()
