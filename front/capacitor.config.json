@@ -9,11 +9,15 @@
   },
  "plugins": {
     "SplashScreen": {
-      "launchShowDuration": 2000,
+      "launchShowDuration": 700,
       "launchAutoHide": true,
-      "backgroundColor": "#F97316",
+      "launchFadeOutDuration": 200,
+      "backgroundColor": "#EFF6FF",
       "androidSplashResourceName": "splash",
-      "androidScaleType": "CENTER_CROP"
+      "androidScaleType": "CENTER_CROP",
+      "splashFullScreen": true,
+      "useDialog": true,
+      "layoutName": "launch_screen"
     }
   }
 }

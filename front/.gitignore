@@ -28,3 +28,6 @@ dist-ssr
 
 src-tauri/updater.key
 src-tauri/updater.key.pub
+
+# Dépôt Maven local de secours pour les builds Android ( artefacts téléchargés manuellement )
+android/.local-maven/

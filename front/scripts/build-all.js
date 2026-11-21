@@ -1,5 +1,5 @@
 import { execSync } from 'child_process'
-import { readFileSync, writeFileSync, existsSync, mkdirSync, copyFileSync, readdirSync, statSync, unlinkSync } from 'fs'
+import { readFileSync, writeFileSync, existsSync, mkdirSync, copyFileSync, readdirSync, unlinkSync } from 'fs'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
 import readline from 'readline'
@@ -96,7 +96,13 @@ async function main() {
 
   const apkDir = join(ROOT, 'android', 'app', 'build', 'outputs', 'apk', 'debug')
   const apkName = `AMH-Controle_${newVersion}.apk`
-  const builtApk = join(apkDir, 'app-debug.apk')
+  // Selon la version d'AGP, l'APK de debug s'appelle `app-debug.apk` ou
+  // `app-debug_V<version>.apk`. On accepte les deux sans jamais retomber sur
+  // un ancien APK : output-metadata.json est vérifié juste après.
+  const builtApk = [
+    join(apkDir, 'app-debug.apk'),
+    join(apkDir, `app-debug_V${newVersion}.apk`),
+  ].find((p) => existsSync(p)) || join(apkDir, 'app-debug.apk')
   const apkBuildStartedAt = Date.now()
   let apkReady = false
   let apkBuildOk = false
@@ -114,12 +120,30 @@ async function main() {
   // numéro de version ne doit jamais être recopié ni signé sous le nouveau nom.
   const dstApk = join(apkDir, apkName)
   if (existsSync(dstApk)) unlinkSync(dstApk)
-  if (apkBuildOk && existsSync(builtApk) && statSync(builtApk).mtimeMs >= apkBuildStartedAt - 60000) {
+  // Gradle peut considérer l'APK UP-TO-DATE et ne pas le réécrire : on vérifie
+  // donc sa version via output-metadata.json plutôt que sa date de modification.
+  let apkValid = false
+  if (apkBuildOk && existsSync(builtApk)) {
+    const metaPath = join(apkDir, 'output-metadata.json')
+    if (existsSync(metaPath)) {
+      try {
+        const meta = JSON.parse(readFileSync(metaPath, 'utf-8'))
+        const builtApkName = builtApk.split(/[\\/]/).pop()
+        const element = (meta.elements || []).find((e) =>
+          e.outputFile === builtApkName || e.outputFile === 'app-debug.apk'
+        )
+        apkValid = !!element && element.versionName === newVersion
+      } catch {
+        apkValid = false
+      }
+    }
+  }
+  if (apkValid) {
     copyFileSync(builtApk, dstApk)
     apkReady = true
-    console.log(`\x1b[32m  APK copié : app-debug.apk → ${apkName}\x1b[0m`)
+    console.log(`\x1b[32m  APK copié : app-debug.apk → ${apkName} (version ${newVersion})\x1b[0m`)
   } else {
-    console.log(`\x1b[31m  ⚠ Aucun APK fraîchement généré pour ${newVersion} : plateforme android omise du latest.json.\x1b[0m`)
+    console.log(`\x1b[31m  ⚠ Aucun APK valide pour ${newVersion} : plateforme android omise du latest.json.\x1b[0m`)
   }
 
   console.log(`\n\x1b[33mÉtape 4/4 : Génération latest.json\x1b[0m`)

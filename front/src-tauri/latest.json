@@ -1,15 +1,11 @@
 {
   "version": "2.0.0",
-  "notes": "notes",
-  "pub_date": "2026-11-21T19:02:48.130Z",
+  "notes": "notes v2.0.0",
+  "pub_date": "2026-11-21T20:27:07.390Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRSjZJVFN5K1FpSldodVlGZjhCdHFaZE5mU1U2VFZiYkNnZ3BTVEVyN29jZEt6c1VyU2YvT2pSQkVyOTFvR1ZZR0YwVSttK3hzRDZ6N0UzWFd6SWM4VDUxcWpiSWNJN0E0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1Mjg3NzY2CWZpbGU6QU1ILUNvbnRyw7RsZV8yLjAuMF94NjQtc2V0dXAubnNpcy56aXAKaVhGeGFyZC9uWFRyUTV5cEhOZ3UxUVM1N0lDb1RsVFc0ZVIwWnJsMUxzRnlPUjZFZGpoZk9CcmpFUUc2OERSL1U2TmFkZE41TWZwRnVWb0tnanQ5QVE9PQo=",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRSjZJVFN5K1FpSlRnMXB5Q3NFTlpLTFI3QndkbHMvRk14aldmRGNndW5jYzN3MkNGVjNBL09FTTdEYTFKUWFyajhRdzZPTjRZOS84T3gvMU9KN2dicytPU2QxVXgrWXdjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1MjkyODI3CWZpbGU6QU1ILUNvbnRyw7RsZV8yLjAuMF94NjQtc2V0dXAubnNpcy56aXAKR1pCdE1iY0dtTkJZTFZxbEtoOXU2cVpaRi93V3grM0YvTGhoWHcwMHpIdWNBZGNzSlRESG92OHJENkJMd2hhNDhsTldmZXhYTzJxMXRqVFZFVmhUQmc9PQo=",
       "url": "https://raw.githubusercontent.com/elhaddadtech/amh-controle-releases/main/v2.0.0/AMH-Contr%C3%B4le_2.0.0_x64-setup.nsis.zip"
-    },
-    "android": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRSjZJVFN5K1FpSmZZczdGQ1pnS0gxZDRSaTl3cUVVYjRCdDdxWGtHanlhaXp1Qzc3dDNyaVNjWUUzeEtxTzQwaDlzVEpJRGNRamhmZStwUWlhRDJ2d2J3UENYRkVLZWdjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1Mjg3NzY4CWZpbGU6QU1ILUNvbnRyb2xlXzIuMC4wLmFwawpzVDR3SngzR3pld1FCLzUwT2JGMnVtZjdQVWcwRkhSNjM2UjN1TGRDdFFTZHcyQzAza1RwSDdDalZWdDVzOTdNUGRSWTdXYXlQcGRpQ1AvaE1wRmFBUT09Cg==",
-      "url": "https://raw.githubusercontent.com/elhaddadtech/amh-controle-releases/main/v2.0.0/AMH-Controle_2.0.0.apk"
     }
   }
 }

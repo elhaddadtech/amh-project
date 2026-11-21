@@ -49,6 +49,11 @@ plateforme `android` est omise du `latest.json` local : aucun ancien APK n'est
 recopié sous le nouveau numéro de version. Réessayer la commande une fois le réseau
 rétabli, ou builder l'APK depuis Android Studio puis relancer la release.
 
+En cas de téléchargements Maven instables, un dépôt local de secours est configuré
+dans `front/android/build.gradle` (`android/.local-maven/`, ignoré par Git). Les
+artefacts manquants peuvent y être déposés manuellement ; les timeouts HTTP Gradle
+ont aussi été allongés dans `front/android/gradle.properties`.
+
 L'URL de `latest.json` utilisée par l'app :
 `https://raw.githubusercontent.com/elhaddadtech/amh-controle-releases/main/latest.json`
 

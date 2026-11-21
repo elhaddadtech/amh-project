@@ -3,6 +3,9 @@
 buildscript {
     
     repositories {
+        // Dépôt local de secours pour les artefacts Kotlin déjà téléchargés
+        // manuellement lorsque Maven Central est momentanément indisponible.
+        maven { url uri("${rootDir}/.local-maven") }
         google()
         mavenCentral()
     }
@@ -19,6 +22,7 @@ apply from: "variables.gradle"
 
 allprojects {
     repositories {
+        maven { url uri("${rootDir}/.local-maven") }
         google()
         mavenCentral()
     }
