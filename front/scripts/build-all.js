@@ -96,13 +96,6 @@ async function main() {
 
   const apkDir = join(ROOT, 'android', 'app', 'build', 'outputs', 'apk', 'debug')
   const apkName = `AMH-Controle_${newVersion}.apk`
-  // Selon la version d'AGP, l'APK de debug s'appelle `app-debug.apk` ou
-  // `app-debug_V<version>.apk`. On accepte les deux sans jamais retomber sur
-  // un ancien APK : output-metadata.json est vérifié juste après.
-  const builtApk = [
-    join(apkDir, 'app-debug.apk'),
-    join(apkDir, `app-debug_V${newVersion}.apk`),
-  ].find((p) => existsSync(p)) || join(apkDir, 'app-debug.apk')
   const apkBuildStartedAt = Date.now()
   let apkReady = false
   let apkBuildOk = false
@@ -115,6 +108,14 @@ async function main() {
     console.log(`  → Build > Build Bundle(s) / APK > Build APK`)
     console.log(`  → Puis relancez ce script ou générez latest.json manuellement.\x1b[0m`)
   }
+
+  // Selon la version d'AGP, Gradle produit `app-debug.apk` ou
+  // `app-debug_V<version>.apk`. On détecte le fichier APRÈS le build pour ne
+  // jamais récupérer un APK périmé laissé par une exécution précédente.
+  const builtApk = [
+    join(apkDir, 'app-debug.apk'),
+    join(apkDir, `app-debug_V${newVersion}.apk`),
+  ].find((p) => existsSync(p)) || join(apkDir, 'app-debug.apk')
 
   // Ne publier QUE l'APK produit par ce build : un APK ancien/portant un autre
   // numéro de version ne doit jamais être recopié ni signé sous le nouveau nom.

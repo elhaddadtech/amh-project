@@ -49,6 +49,10 @@ plateforme `android` est omise du `latest.json` local : aucun ancien APK n'est
 recopié sous le nouveau numéro de version. Réessayer la commande une fois le réseau
 rétabli, ou builder l'APK depuis Android Studio puis relancer la release.
 
+Selon la version d'AGP, Gradle nomme l'APK de debug `app-debug.apk` ou
+`app-debug_V<version>.apk`. Le script accepte les deux noms mais vérifie toujours
+`output-metadata.json` (`versionName` et `outputFile`) avant copie et signature.
+
 En cas de téléchargements Maven instables, un dépôt local de secours est configuré
 dans `front/android/build.gradle` (`android/.local-maven/`, ignoré par Git). Les
 artefacts manquants peuvent y être déposés manuellement ; les timeouts HTTP Gradle
