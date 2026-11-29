@@ -1,14 +1,14 @@
 {
   "version": "2.0.0",
-  "notes": "notes v2.0.0 splash natif",
-  "pub_date": "2026-11-22T18:53:59.396Z",
+  "notes": "notes v2.0.0 notifications natives",
+  "pub_date": "2026-11-22T19:56:35.576Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRSjZJVFN5K1FpSmFSMy9iNHNraElzQzlOTm9RREpxb0JYNFd6dkJFbkRDV1ErSkdteDhUTzJkN3d3MjdmVDhGekc4QmsyRW5MREtKdmhiUk1MOUJGVHJkanhPdndFQXdNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1MzczNTcyCWZpbGU6QU1ILUNvbnRyw7RsZV8yLjAuMF94NjQtc2V0dXAubnNpcy56aXAKY08xWGR3T2ZzZzlLUmhucExTenpqdDZwWXJlR0Vvd093ZVNHU0w4S1JzcHMyaWs4VGFzSEErUjhrSlBYTlBMNVVqY0tBeXBkbklmd1IyYzBvUlg1RFE9PQo=",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRSjZJVFN5K1FpSmZKdEVlaDh4RkxySkQycjR6Zmd3QjIzTk9oYkh2bXBSSUx1OHcvZloxNEhPS2RweUdCanRqRE04eHlrY1BlRWNnSy9jakIzci9jVFVPQmZRZXc0c0FrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1Mzc3Mzk1CWZpbGU6QU1ILUNvbnRyw7RsZV8yLjAuMF94NjQtc2V0dXAubnNpcy56aXAKMTFaaDZNSjFSckIyVWlrSVY4dU5xTlRnek5CY24zTzk3OGk3b21wOHJyd0NXK2Z5RG1QN1VIVW56bXExbVJScW5oRDNqT01hRXA5QmM5ZzdlM3pmQkE9PQo=",
       "url": "https://raw.githubusercontent.com/elhaddadtech/amh-controle-releases/main/v2.0.0/AMH-Contr%C3%B4le_2.0.0_x64-setup.nsis.zip"
     },
     "android": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRSjZJVFN5K1FpSlJsUXdTVk1lako3ZmRWYnJIZzlPQkNTQ0hXSXVJVVlZLzIrOG5UQkZ6Z1FwUlcyTDFaVm1QVmRJQWtMb3FwMFZ4OTloY2dkRVd2am92OG9idCtXcUFZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1MzczNjM5CWZpbGU6QU1ILUNvbnRyb2xlXzIuMC4wLmFwawpER3lES1p6V2FaYm00U1ZZRDNUN3RoaS9FZk1rN01GYkQwUi9QMEc2Q2pjQ08xQW9rSzhKU0VyTms5bm82R3RRc0pyQzhiZmRkdVF6K0diT3RPTVdCQT09Cg==",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRSjZJVFN5K1FpSllCK3lCMGNRVmVjaWNRdTVXUytKQmxtem5kZEhwOGU1dGxpeDNHd3RPSk5tMWplYm5hdEFucHR5eEk3bUVaYzQ1Ym80VHkwZWhVMko3TzFYUjNOcEE4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1Mzc3MDU3CWZpbGU6QU1ILUNvbnRyb2xlXzIuMC4wLmFwawpyNUZCdjNsVi80SkJ4TnpBYkVEc3FycklYR2xLVmNwTklWQXNvN21yMkZha2l5V3pNekJPR2JjcjFadWVnRUdSa3BsU1dPeUF5L3I2QW1iQ3hBTVhDZz09Cg==",
       "url": "https://raw.githubusercontent.com/elhaddadtech/amh-controle-releases/main/v2.0.0/AMH-Controle_2.0.0.apk"
     }
   }

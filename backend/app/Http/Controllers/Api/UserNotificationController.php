@@ -12,8 +12,23 @@ class UserNotificationController extends Controller
 {
     public function pending(Request $request): JsonResponse
     {
+        return response()->json($this->buildPayload($request->user()));
+    }
+
+    /**
+     * Endpoint utilisé par le polling natif Android (app en arrière-plan).
+     * Même charge utile que `pending()`, mais sans middleware `presence` :
+     * interroger l'API depuis le téléphone ne doit pas marquer l'utilisateur en ligne.
+     */
+    public function background(Request $request): JsonResponse
+    {
+        return response()->json($this->buildPayload($request->user()));
+    }
+
+    private function buildPayload($user): array
+    {
         $notifications = UserNotification::query()
-            ->forUser($request->user()->id)
+            ->forUser($user->id)
             ->unread()
             ->with([
                 'demande:id,numero_demande,statut,type_demande_id',
@@ -34,11 +49,11 @@ class UserNotificationController extends Controller
             ])
             ->values();
 
-        return response()->json([
+        return [
             'notifications' => $notifications,
             'unread_count' => $notifications->count(),
             'sounds_enabled' => AppSetting::notificationSoundsEnabled(),
-        ]);
+        ];
     }
 
     public function unreadCount(Request $request): JsonResponse

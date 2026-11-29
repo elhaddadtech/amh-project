@@ -261,3 +261,17 @@ Route::post('backup-settings/test-mail', [BackupAdminController::class, 'testMai
         Route::post('intervention-reports/clear-cache', [AdminInterventionReportCacheController::class, 'clear']);
     });
 });
+
+// Polling natif Android : même charge utile que /notifications/pending, mais sans
+// le middleware `presence` (ne pas marquer l'utilisateur en ligne quand le téléphone
+// interroge l'API en arrière-plan).
+Route::middleware([
+    'auth:sanctum',
+    'active.user',
+    'device.guard',
+    'session.fresh',
+    'system.guard',
+    'super.scope',
+    'signature.scope',
+    'token.activity',
+])->get('notifications/background', [UserNotificationController::class, 'background']);

@@ -9,6 +9,7 @@ import "vue-toastification/dist/index.css";
 import "./style.css";
 import App from "./App.vue";
 import router, { preloadRouteComponents } from "./router";
+import { configureNativeNotifications, watchNativeNotificationTaps } from "./api/nativeNotifications";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -46,6 +47,15 @@ app.use(Toast, {
 });
 
 app.use(router);
+
+//Notifications natives Android (arrière-plan) : le plugin reçoit le token
+// Sanctum et programme son propre polling. Sans effet sur le web/Tauri.
+// Le listener est installé en premier pour ne pas perdre un tap au démarrage à froid.
+(async () => {
+  await watchNativeNotificationTaps(router);
+  await configureNativeNotifications();
+})();
+
 app.mount("#app");
 
 /**

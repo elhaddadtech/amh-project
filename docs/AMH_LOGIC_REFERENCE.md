@@ -141,4 +141,28 @@ Ce document enregistre les décisions métier et techniques validées pour **év
 
 ---
 
+## Notifications mobiles (APK Android, arrière-plan)
+
+- **Transport retenu** : polling natif Android (pas de Firebase/FCM). Le réseau de build étant indisponible, aucun nouveau package npm/Composer n'a été ajouté ; le plugin Capacitor `AmhNotification` est un plugin local écrit dans le projet (`front/android/app/src/main/java/com/amh/project/AmhNotificationPlugin.java`).
+- **Déclencheur** : `AlarmManager` (`AmhNotificationReceiver.java`) toutes les 60 s, reprogrammé au boot (`AmhNotificationBootReceiver.java`). Il interroge `GET /notifications/background` avec le token Sanctum et les en-têtes `X-Device-*`.
+- **Endpoint dédié** : `backend/routes/api.php` (hors du groupe principal) → `UserNotificationController::background()`. Même charge utile que `/notifications/pending`, **sans middleware `presence`** : le polling téléphone ne marque pas l'utilisateur en ligne et ne modifie donc pas l'auto-affectation.
+- **Son** : `backend/public/notification/notification.mp3` est embarqué dans l'APK sous `front/android/app/src/main/res/raw/notification.mp3` et branché sur le canal `amh_notifications` (importance haute). Le réglage global `notification_sounds_enabled` est respecté (sinon son système par défaut). Les futurs uploads admin du mp3 nécessiteront une nouvelle APK.
+- **Rôles** : seules les lignes `user_notifications` existantes sont notifiées ; `signature_client` reste exclu (cohérent avec le polling JS dans `MainLayout.vue`).
+- **Doublons** : le receiver ne poste pas de notification système quand le WebView est au premier plan (le toast JS existing gère ce cas) et mémorise les IDs déjà postés (max 200) dans les préférences privées.
+- **Tap** : ouvre `/demandes?demande_id=...` via l'événement JS `amhNotificationTap` (`front/src/api/nativeNotifications.js`).
+- **Web/Windows** : le polling 10 s + son HTML existant reste inchangé ; `nativeNotificationsAvailable()` limite le plugin à Android.
+
+---
+
+## Validation RTC par N° ODS (commande d'exploitation)
+
+- **Commande** : `php artisan demandes:valider-ods <ods...> [--user=rtc1@amh.ma] [--execute]` (`backend/app/Console/Commands/ValiderOdsDemandesCommand.php`). Plusieurs ODS peuvent être passés séparés par un espace, une virgule ou un point-virgule, au format `0019/26` ou `0019/2026`.
+- **Recherche** : accepte indifféremment `numero_demande` (libellé « N° ODS » dans la liste) et `numero_ordre_service` (libellé « N° ODS (ordre de service) » dans l'historique/export). Chaque ODS doit correspondre à **exactement une** demande active ; sinon la commande échoue sans rien modifier.
+- **Validateur** : par défaut `rtc1@amh.ma` (compte `rts` actif). Il est possible de changer avec `--user=`. La commande refuse un compte inactif ou sans rôle `admin` / `rts` / `sous_rts`.
+- **Garde-fou** : seules les demandes au statut `en_attente_validation_rts` sont validables. Une demande déjà `validee` est signalée et laissée inchangée ; tout autre statut fait échouer la commande. Il n'existe pas de `--force` : le chemin reste identique à la policy `validateRts`.
+- **Effets** : la commande appelle le contrôleur `DemandeController::valider()` avec le validateur impersonné. Elle reproduit donc exactement le endpoint manuel : `markAsValideeByRts()` (statut, `date_fin_traitement`, historique, numéros RV/CERT), suppression des notifications précédentes, notifications `validated`, synchronisation de la conversation d'équipe et job de réchauffage des rapports.
+- **Transaction** : toutes les demandes demandées sont traitées dans une seule transaction avec `lockForUpdate()` ; une erreur sur l'une annule les autres. Sans `--execute`, la commande est une simulation qui n'écrit rien.
+
+---
+
 *Dernière mise à jour : référence figée sur demande utilisateur — toute évolution ultérieure doit être explicite et reflétée ici.*

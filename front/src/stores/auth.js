@@ -115,6 +115,8 @@ export const useAuthStore = defineStore('auth', {
       }
       localStorage.setItem(TOKEN_KEY, data.token)
       this.user = data.user ?? null
+      // Dès que le token change, le plugin Android reprogramme son polling natif.
+      void import('../api/nativeNotifications').then((m) => m.configureNativeNotifications(true))
       return data
     },
 
@@ -126,6 +128,8 @@ export const useAuthStore = defineStore('auth', {
       } finally {
         localStorage.removeItem(TOKEN_KEY)
         this.user = null
+        // Arrêt du polling natif : plus de notification après déconnexion.
+        void import('../api/nativeNotifications').then((m) => m.stopNativeNotifications())
         // On conserve device_uuid / device_name : identité matérielle, pas une donnée de session
       }
     },
