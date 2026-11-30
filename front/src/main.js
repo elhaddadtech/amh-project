@@ -10,6 +10,7 @@ import "./style.css";
 import App from "./App.vue";
 import router, { preloadRouteComponents } from "./router";
 import { configureNativeNotifications, watchNativeNotificationTaps } from "./api/nativeNotifications";
+import { installNativeAppGuard } from "./utils/nativeAppGuard";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -24,6 +25,10 @@ const queryClient = new QueryClient({
 
 const app = createApp(App);
 const pinia = createPinia();
+
+// EXE / APK : comportement logiciel natif (pas de clic droit, pas de sélection
+// de texte hors champs de saisie, pas de raccourcis de navigateur).
+installNativeAppGuard();
 
 app.use(pinia);
 app.use(VueQueryPlugin, { queryClient });

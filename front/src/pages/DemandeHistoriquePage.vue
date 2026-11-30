@@ -1079,6 +1079,7 @@ import { useQuasar } from 'quasar'
 import { useRoute, useRouter } from 'vue-router'
 import http, { getApiErrorMessage } from '../api/http'
 import { useAuthStore } from '../stores/auth'
+import { withNativeCopyAllowed } from '../utils/nativeAppGuard'
 
 const $q = useQuasar()
 
@@ -1360,8 +1361,10 @@ function fallbackCopy(text, label) {
     el.style.position = 'fixed'
     el.style.opacity = '0'
     document.body.appendChild(el)
-    el.select()
-    document.execCommand('copy')
+    withNativeCopyAllowed(() => {
+      el.select()
+      document.execCommand('copy')
+    })
     document.body.removeChild(el)
     $q.notify({
       type: 'positive',

@@ -1076,3 +1076,34 @@ html, body {
     print-color-adjust: exact !important;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Application native (EXE Tauri / APK Capacitor)
+   L'interface se comporte comme un logiciel : aucune sélection de texte ni
+   menu contextuel en dehors des champs de saisie. La classe `native-app` est
+   posée par src/utils/nativeAppGuard.js.
+--------------------------------------------------------------------------- */
+html.native-app,
+html.native-app body {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+html.native-app input,
+html.native-app textarea,
+html.native-app select,
+html.native-app [contenteditable="true"],
+html.native-app .q-field__native,
+html.native-app .q-field__input {
+  -webkit-touch-callout: default;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+html.native-app img,
+html.native-app canvas,
+html.native-app svg {
+  -webkit-user-drag: none;
+  user-drag: none;
+}
