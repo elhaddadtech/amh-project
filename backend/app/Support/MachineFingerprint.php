@@ -52,9 +52,17 @@ class MachineFingerprint
      */
     private static function detectWindows(): array
     {
-        $macs = [];
+        // Voie normale : API réseau de PHP, sans processus externe.
+        // Évite les fenêtres console (getmac/ipconfig) qui clignotaient toutes
+        // les 5 minutes lorsque le backend tourne sans console (Apache/Octane).
+        $macs = static::detectWindowsNative();
+        if ($macs !== []) {
+            return $macs;
+        }
 
-        foreach (static::run('getmac /FO CSV /NH') as $line) {
+        // Repli exceptionnel : uniquement si l'API PHP ne retourne aucune MAC.
+        // PowerShell est lancé en fenêtre masquée pour ne rien afficher.
+        foreach (static::run('powershell -NoProfile -NonInteractive -WindowStyle Hidden -Command "getmac /FO CSV /NH"') as $line) {
             $fields = str_getcsv((string) $line, ',', '"', '\\');
             $first = (string) ($fields[0] ?? '');
             $normalized = LicenseSerial::normalizeMac($first);
@@ -65,16 +73,54 @@ class MachineFingerprint
         $macs = array_values(array_unique($macs));
 
         if ($macs === []) {
-            $macs = static::extractMacsFromText(implode("\n", static::run('ipconfig /all')));
+            $macs = static::extractMacsFromText(implode("\n", static::run(
+                'powershell -NoProfile -NonInteractive -WindowStyle Hidden -Command "ipconfig /all"'
+            )));
         }
 
         if ($macs === []) {
             $macs = static::extractMacsFromText(
-                implode("\n", static::run('powershell -NoProfile -Command "Get-NetAdapter -Physical | Select-Object -ExpandProperty MacAddress"'))
+                implode("\n", static::run(
+                    'powershell -NoProfile -NonInteractive -WindowStyle Hidden -Command "Get-NetAdapter -Physical | Select-Object -ExpandProperty MacAddress"'
+                ))
             );
         }
 
         return $macs;
+    }
+
+    /**
+     * Adresses MAC via `net_get_interfaces()` (aucun processus externe).
+     * Les adaptateurs Wi-Fi Direct et loopback sont ignorés : leurs adresses
+     * sont éphémères et `getmac` ne les listait pas auparavant.
+     *
+     * @return list<string>
+     */
+    private static function detectWindowsNative(): array
+    {
+        if (! function_exists('net_get_interfaces')) {
+            return [];
+        }
+
+        $interfaces = @net_get_interfaces();
+        if (! is_array($interfaces)) {
+            return [];
+        }
+
+        $macs = [];
+        foreach ($interfaces as $interface) {
+            $description = (string) ($interface['description'] ?? '');
+            if (stripos($description, 'Wi-Fi Direct') !== false || stripos($description, 'Loopback') !== false) {
+                continue;
+            }
+
+            $normalized = LicenseSerial::normalizeMac((string) ($interface['mac'] ?? ''));
+            if (strlen($normalized) === 12 && $normalized !== '000000000000') {
+                $macs[] = $normalized;
+            }
+        }
+
+        return array_values(array_unique($macs));
     }
 
     /**
