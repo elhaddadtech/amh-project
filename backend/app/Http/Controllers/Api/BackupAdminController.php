@@ -68,6 +68,20 @@ class BackupAdminController extends Controller
             'include_public_symlink' => $request->boolean('include_public_symlink'),
         ];
 
+        if (($payload['local_enabled'] ?? false) && ! empty($payload['local_path'])) {
+            $path = rtrim(str_replace(['/', '\\'], DIRECTORY_SEPARATOR, (string) $payload['local_path']), DIRECTORY_SEPARATOR);
+            if (! is_dir($path)) {
+                @mkdir($path, 0775, true);
+            }
+            if (! is_dir($path) || ! is_writable($path)) {
+                return response()->json([
+                    'message' => "Le chemin de sauvegarde local est invalide ou non accessible : {$payload['local_path']}",
+                    'data' => $this->settingPayload($request, $setting->fresh()),
+                    'runs' => $this->latestRuns(),
+                ], 422);
+            }
+        }
+
         foreach (['google_client_id', 'google_client_secret', 'google_refresh_token'] as $key) {
             if ($request->filled($key)) {
                 $payload[$key] = (string) $validated[$key];
@@ -76,7 +90,15 @@ class BackupAdminController extends Controller
 
         $setting->fill($payload)->save();
 
-        app(ConfiguredBackupService::class)->applySettings($setting->fresh());
+        try {
+            app(ConfiguredBackupService::class)->applySettings($setting->fresh());
+        } catch (Throwable $e) {
+            return response()->json([
+                'message' => 'Parametres enregistres, mais configuration invalide : '.$e->getMessage(),
+                'data' => $this->settingPayload($request, $setting->fresh()),
+                'runs' => $this->latestRuns(),
+            ], 422);
+        }
 
         return response()->json([
             'message' => 'Configuration backup enregistree.',

@@ -232,6 +232,23 @@
             <q-card-section class="q-pa-md">
               <q-skeleton v-if="loading" type="rect" height="180px" />
               <div v-else class="row q-col-gutter-md">
+                <div class="col-12">
+                  <div class="next-run-box row items-center justify-between q-col-gutter-sm">
+                    <div class="row items-center q-gutter-x-sm">
+                      <q-icon :name="form.enabled ? 'event_upcoming' : 'event_busy'" :color="form.enabled ? 'primary' : 'grey-6'" size="20px" />
+                      <div>
+                        <div class="text-caption text-grey-6">Prochain backup automatique</div>
+                        <div class="text-body2 text-weight-medium" :class="form.enabled ? 'text-grey-9' : 'text-grey-6'">
+                          {{ form.enabled ? (form.next_backup_at ? formatDate(form.next_backup_at) : 'En attente de planification') : 'Automatisation désactivée' }}
+                        </div>
+                      </div>
+                    </div>
+                    <div v-if="form.enabled && nextBackupCountdown" class="text-right">
+                      <div class="text-caption text-grey-6">Temps restant</div>
+                      <div class="text-subtitle2 text-primary text-weight-bold">{{ nextBackupCountdown }}</div>
+                    </div>
+                  </div>
+                </div>
                 <div class="col-12 col-md-4">
                   <q-select
                     v-model="form.schedule_frequency"
@@ -934,7 +951,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import http, { getApiErrorMessage } from '../api/http'
 
@@ -1064,14 +1081,20 @@ const resumeRotation = computed(() => {
   }
 })
 
+let applyingSetting = false
+
 function applySetting(data) {
+  applyingSetting = true
   Object.assign(form, defaults, data || {})
   for (const key of Object.keys(defaults)) {
     if (form[key] === null || form[key] === undefined) {
       form[key] = typeof defaults[key] === 'boolean' ? false : ''
     }
   }
-  startCountdown()
+  startCountdown(true)
+  Promise.resolve().then(() => {
+    applyingSetting = false
+  })
 }
 
 async function refreshAll() {
@@ -1324,18 +1347,27 @@ function formatDateShort(value) {
   }).format(new Date(value))
 }
 
-function startCountdown() {
+function startCountdown(useServerNext = true) {
   if (countdownTimer) clearInterval(countdownTimer)
-  if (!form.daily_time && form.schedule_frequency !== 'cron') {
+
+  const freq = form.schedule_frequency || 'daily'
+  const enabled = !!form.enabled
+  if (!enabled) {
     nextBackupCountdown.value = ''
     return
   }
+
   function calcTarget() {
-    const freq = form.schedule_frequency || 'daily'
-    if (freq === 'cron') {
-      nextBackupCountdown.value = 'Cron personnalisé'
-      return null
+    // Préférer la date calculée par le serveur (source cohérente) après chargement/sauvegarde
+    if (useServerNext && form.next_backup_at) {
+      const serverTarget = new Date(form.next_backup_at)
+      if (!Number.isNaN(serverTarget.getTime()) && serverTarget.getTime() > Date.now()) {
+        return serverTarget
+      }
     }
+
+    if (freq === 'cron') return null
+
     const intervals = { hourly: 1, every_2_hours: 2, every_3_hours: 3, every_6_hours: 6, every_12_hours: 12 }
     if (intervals[freq]) {
       const interval = intervals[freq]
@@ -1347,6 +1379,7 @@ function startCountdown() {
       }
       return next
     }
+
     const parts = String(form.daily_time || '02:00').split(':')
     const h = parseInt(parts[0], 10) || 0
     const m = parseInt(parts[1], 10) || 0
@@ -1357,24 +1390,40 @@ function startCountdown() {
     }
     return target
   }
+
   let target = calcTarget()
-  if (!target) return
+  if (!target) {
+    nextBackupCountdown.value = freq === 'cron' ? 'Cron personnalisé' : ''
+    return
+  }
+
   function tick() {
     const diff = target.getTime() - Date.now()
     if (diff <= 0) {
       target = calcTarget()
-      if (!target) return
-      tick()
-      return
+      if (!target) {
+        nextBackupCountdown.value = freq === 'cron' ? 'Cron personnalisé' : ''
+        return
+      }
     }
-    const h = Math.floor(diff / 3600000)
-    const mn = Math.floor((diff % 3600000) / 60000)
-    const s = Math.floor((diff % 60000) / 1000)
+    const safeDiff = Math.max(0, target.getTime() - Date.now())
+    const h = Math.floor(safeDiff / 3600000)
+    const mn = Math.floor((safeDiff % 3600000) / 60000)
+    const s = Math.floor((safeDiff % 60000) / 1000)
     nextBackupCountdown.value = `${h}h ${mn}m ${s}s`
   }
   tick()
   countdownTimer = setInterval(tick, 1000)
 }
+
+watch(
+  () => [form.enabled, form.schedule_frequency, form.daily_time, form.schedule_cron],
+  () => {
+    if (applyingSetting) return
+    // recalcul local quand l'utilisateur modifie la planification
+    startCountdown(false)
+  },
+)
 
 onMounted(() => {
   load().catch(() => {})
@@ -1548,6 +1597,13 @@ onUnmounted(() => {
   color: var(--q-primary);
   background: transparent;
   word-break: break-all;
+}
+
+.next-run-box {
+  border: 1px solid rgba(25, 118, 210, 0.16);
+  background: rgba(25, 118, 210, 0.05);
+  border-radius: 10px;
+  padding: 10px 14px;
 }
 
 /* Action Cards */
