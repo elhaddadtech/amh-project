@@ -31,8 +31,12 @@
             <div class="stat-card__value">{{ dvData.activite?.demandes_mois_courant ?? 0 }}</div>
           </div>
           <div class="stat-card">
-            <div class="stat-card__label">Non conforme</div>
+            <div class="stat-card__label">Refus</div>
             <div class="stat-card__value">{{ dvData.rejets?.non_conforme ?? 0 }}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card__label">Non conforme</div>
+            <div class="stat-card__value">0</div>
           </div>
           <div class="stat-card">
             <div class="stat-card__label">Refus client</div>
@@ -634,18 +638,20 @@ const pieClassementColors = [
   { border: '#10b981', bg: '#34d399', desc: 'Demandes certifiées et validées avec succès' },
   { border: '#3b82f6', bg: '#60a5fa', desc: 'En cours de saisie, assignation ou traitement' },
   { border: '#f97316', bg: '#fb923c', desc: 'Constatée non conforme lors des vérifications' },
-  { border: '#a855f7', bg: '#c084fc', desc: 'Refusée après constat ou désaccord client' },
+  { border: '#a855f7', bg: '#c084fc', desc: 'En attente de définition' },
+  { border: '#ef4444', bg: '#f87171', desc: 'Refusée après constat ou désaccord client' },
 ]
 
 const pieClassementRows = computed(() => {
   const validees = Number(dvData.value?.totaux?.validees ?? dvData.value?.par_statut?.validee ?? 0)
   const enCours = Number(dvData.value?.totaux?.en_traitement ?? 0)
-  const nonConforme = Number(dvData.value?.rejets?.non_conforme ?? 0)
+  const refus = Number(dvData.value?.rejets?.non_conforme ?? 0)
   const refusClient = Number(dvData.value?.rejets?.refus_client ?? 0)
   return [
     { label: 'Validées', value: validees },
     { label: 'En cours', value: enCours },
-    { label: 'Non conforme', value: nonConforme },
+    { label: 'Refus', value: refus },
+    { label: 'Non conforme', value: 0 },
     { label: 'Refus client', value: refusClient },
   ]
 })

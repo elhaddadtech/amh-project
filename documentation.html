@@ -1,0 +1,1387 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AMH Contrôle — Documentation fonctionnelle (v2.0.1)</title>
+<style>
+  :root{
+    --orange:#f28c28;
+    --orange-dark:#d97212;
+    --orange-soft:#fff3e6;
+    --blue:#1d4ed8;
+    --blue-soft:#eef4ff;
+    --ink:#111827;
+    --ink-2:#374151;
+    --muted:#6b7280;
+    --line:#e5e7eb;
+    --bg:#f6f7f9;
+    --card:#ffffff;
+    --success:#0f9d58;
+    --success-soft:#e8f7ef;
+    --warning:#b45309;
+    --warning-soft:#fff7e6;
+    --danger:#c0392b;
+    --danger-soft:#fdecea;
+    --radius:14px;
+    --shadow:0 1px 2px rgba(16,24,40,.04), 0 8px 24px rgba(16,24,40,.06);
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.6;
+    font-size:15px;
+  }
+  a{color:var(--blue);text-decoration:none}
+  a:hover{text-decoration:underline}
+
+  .layout{display:flex;min-height:100vh}
+
+  /* ---------- Sidebar ---------- */
+  .sidebar{
+    width:290px;
+    flex:0 0 290px;
+    background:#0f172a;
+    color:#cbd5e1;
+    position:sticky;
+    top:0;
+    height:100vh;
+    overflow-y:auto;
+    padding:22px 18px 30px;
+  }
+  .brand{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+  .brand-logo{
+    width:44px;height:44px;border-radius:11px;background:var(--orange);
+    display:flex;align-items:center;justify-content:center;
+    color:#fff;font-weight:800;font-size:17px;letter-spacing:.5px;
+    box-shadow:0 6px 16px rgba(242,140,40,.35);
+  }
+  .brand-title{font-weight:800;color:#fff;font-size:17px;line-height:1.2}
+  .brand-sub{font-size:12px;color:#94a3b8;letter-spacing:.03em}
+  .side-version{
+    display:inline-block;margin:14px 0 16px;padding:3px 10px;border-radius:999px;
+    background:rgba(242,140,40,.15);color:#fdba74;font-size:12px;font-weight:700;
+    border:1px solid rgba(242,140,40,.3);
+  }
+  .side-search{
+    width:100%;padding:9px 12px;border-radius:10px;border:1px solid #334155;
+    background:#111c31;color:#e2e8f0;font-size:13px;outline:none;margin-bottom:14px;
+  }
+  .side-search::placeholder{color:#64748b}
+  .side-search:focus{border-color:var(--orange)}
+  .side-label{font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:#64748b;margin:16px 0 8px;font-weight:700}
+  .side-nav{list-style:none;margin:0;padding:0}
+  .side-nav li{margin:2px 0}
+  .side-nav a{
+    display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:8px;
+    color:#cbd5e1;font-size:13.5px;text-decoration:none;transition:.15s;
+    border-left:3px solid transparent;
+  }
+  .side-nav a:hover{background:#1e293b;color:#fff;text-decoration:none}
+  .side-nav a.active{background:#1e293b;color:#fff;border-left-color:var(--orange)}
+  .side-nav .num{
+    font-size:11px;font-weight:700;color:#94a3b8;min-width:18px;text-align:center;
+  }
+  .side-foot{margin-top:22px;padding-top:14px;border-top:1px solid #1e293b;font-size:11.5px;color:#64748b;line-height:1.5}
+
+  /* ---------- Main ---------- */
+  main{flex:1;min-width:0;padding:34px 40px 80px;max-width:1180px}
+  .hero{
+    background:linear-gradient(135deg,#fff 0%,#fffaf4 100%);
+    border:1px solid var(--line);border-radius:22px;padding:34px 34px 28px;
+    box-shadow:var(--shadow);position:relative;overflow:hidden;margin-bottom:30px;
+  }
+  .hero::after{
+    content:"";position:absolute;right:-90px;top:-90px;width:280px;height:280px;border-radius:50%;
+    background:radial-gradient(circle,rgba(242,140,40,.18),transparent 70%);
+  }
+  .hero-badges{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+  .pill{
+    display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;
+    font-size:12px;font-weight:700;letter-spacing:.02em;
+  }
+  .pill-orange{background:var(--orange-soft);color:var(--orange-dark);border:1px solid #ffd8ae}
+  .pill-blue{background:var(--blue-soft);color:var(--blue);border:1px solid #cddfff}
+  .pill-green{background:var(--success-soft);color:var(--success);border:1px solid #bfe8d1}
+  .pill-grey{background:#f3f4f6;color:var(--ink-2);border:1px solid var(--line)}
+  .hero h1{font-size:34px;line-height:1.15;margin:0 0 10px;letter-spacing:-.02em}
+  .hero h1 span{color:var(--orange-dark)}
+  .hero p.lead{font-size:16px;color:var(--ink-2);max-width:820px;margin:0 0 20px}
+  .hero-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-top:6px}
+  .meta-item{background:#fff;border:1px solid var(--line);border-radius:11px;padding:11px 13px}
+  .meta-item .k{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700}
+  .meta-item .v{font-size:13.5px;font-weight:600;color:var(--ink);margin-top:2px;word-break:break-word}
+
+  section{margin-bottom:38px;scroll-margin-top:18px}
+  .section-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:14px;border-bottom:2px solid var(--line);padding-bottom:10px}
+  h2{font-size:24px;margin:0;letter-spacing:-.01em}
+  h2 .idx{color:var(--orange);font-weight:800;margin-right:8px}
+  .section-head .hint{font-size:12.5px;color:var(--muted);text-align:right}
+  h3{font-size:17px;margin:22px 0 10px}
+  h4{font-size:14.5px;margin:16px 0 6px}
+  p{margin:0 0 10px}
+  ul,ol{margin:0 0 12px;padding-left:22px}
+  li{margin:3px 0}
+  code{font-family:var(--mono);font-size:12.5px;background:#eef1f5;padding:1px 6px;border-radius:5px;color:#1f2937}
+  pre{background:#0f172a;color:#e2e8f0;padding:14px 16px;border-radius:12px;overflow:auto;font-family:var(--mono);font-size:12.5px;line-height:1.5}
+  pre code{background:none;color:inherit;padding:0}
+
+  /* ---------- Cards ---------- */
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:16px}
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:18px 20px;box-shadow:var(--shadow);transition:transform .15s, box-shadow .15s;
+  }
+  .card:hover{transform:translateY(-2px);box-shadow:0 12px 30px rgba(16,24,40,.09)}
+  .card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:6px}
+  .card-title{font-size:17px;font-weight:800;margin:0;letter-spacing:-.01em}
+  .card-route{font-family:var(--mono);font-size:12px;color:var(--muted);background:#f3f4f6;border-radius:6px;padding:2px 7px;white-space:nowrap}
+  .roles{display:flex;flex-wrap:wrap;gap:5px;margin:7px 0 10px}
+  .role{
+    font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px;
+    background:#eef2ff;color:#3730a3;border:1px solid #e0e7ff;letter-spacing:.02em;
+  }
+  .role.all{background:#f3f4f6;color:#374151;border-color:#e5e7eb}
+  .role.admin{background:#fff1eb;color:#c2410c;border-color:#ffd9c7}
+  .role.super{background:#fdf2f8;color:#9d174d;border-color:#fbcfe8}
+  .role.tech{background:#ecfdf5;color:#047857;border-color:#a7f3d0}
+  .role.rtc{background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe}
+  .role.client{background:#fefce8;color:#a16207;border-color:#fde68a}
+  .card p.desc{font-size:13.5px;color:var(--ink-2);margin:0 0 10px}
+  .card ul{font-size:13px;color:var(--ink-2);margin-bottom:0}
+  .card ul li{margin:2px 0}
+  .tagline{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:12px 0 5px}
+
+  /* ---------- Tables ---------- */
+  .table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:#fff;box-shadow:var(--shadow)}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  thead th{
+    background:#f8fafc;color:var(--ink-2);text-align:left;font-weight:700;font-size:12px;
+    text-transform:uppercase;letter-spacing:.05em;padding:11px 14px;border-bottom:1px solid var(--line);white-space:nowrap;
+  }
+  tbody td{padding:10px 14px;border-bottom:1px solid #f1f3f5;vertical-align:top}
+  tbody tr:last-child td{border-bottom:none}
+  tbody tr:hover{background:#fffaf4}
+  td code{white-space:nowrap}
+
+  /* ---------- Callouts ---------- */
+  .callout{
+    display:flex;gap:12px;padding:14px 16px;border-radius:12px;border:1px solid;
+    margin:14px 0;font-size:13.5px;
+  }
+  .callout .ico{font-size:18px;line-height:1.4;flex:0 0 auto}
+  .callout.info{background:var(--blue-soft);border-color:#cddfff;color:#1e3a8a}
+  .callout.warn{background:var(--warning-soft);border-color:#fde3ae;color:#7c4a03}
+  .callout.ok{background:var(--success-soft);border-color:#bfe8d1;color:#0b5e38}
+  .callout.danger{background:var(--danger-soft);border-color:#f6c9c4;color:#7f1d1d}
+  .callout strong{font-weight:800}
+
+  .kv{display:grid;grid-template-columns:190px 1fr;gap:7px 16px;font-size:13.5px;margin:10px 0}
+  .kv dt{color:var(--muted);font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.04em;padding-top:2px}
+  .kv dd{margin:0}
+
+  .timeline{position:relative;margin:14px 0 0;padding-left:26px}
+  .timeline::before{content:"";position:absolute;left:8px;top:6px;bottom:6px;width:2px;background:#e5e7eb}
+  .tl-item{position:relative;margin-bottom:16px}
+  .tl-item::before{
+    content:"";position:absolute;left:-22px;top:4px;width:12px;height:12px;border-radius:50%;
+    background:#fff;border:3px solid var(--orange);
+  }
+  .tl-item strong{display:block;font-size:14px}
+  .tl-item span{font-size:12.5px;color:var(--muted)}
+  .tl-item p{font-size:13px;color:var(--ink-2);margin:3px 0 0}
+
+  .feature-badge{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:var(--orange);color:#fff;margin-left:6px;vertical-align:middle}
+
+  .toc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+  .toc-card{background:#fff;border:1px solid var(--line);border-radius:11px;padding:12px 14px;display:flex;gap:10px;align-items:flex-start}
+  .toc-card .n{font-weight:800;color:var(--orange);font-size:13px;min-width:20px}
+  .toc-card a{font-weight:600;color:var(--ink);font-size:13.5px}
+  .toc-card small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+
+  .footer{
+    margin-top:50px;padding-top:18px;border-top:1px solid var(--line);
+    display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;
+    font-size:12.5px;color:var(--muted);
+  }
+
+  /* ---------- Responsive ---------- */
+  .menu-btn{display:none}
+  @media(max-width:980px){
+    .sidebar{position:fixed;z-index:50;left:0;top:0;transform:translateX(-100%);transition:transform .2s;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+    .sidebar.open{transform:translateX(0)}
+    main{padding:22px 18px 60px}
+    .hero{padding:24px 20px}
+    .hero h1{font-size:27px}
+    .menu-btn{
+      display:flex;align-items:center;justify-content:center;position:fixed;z-index:60;
+      left:14px;top:14px;width:44px;height:44px;border-radius:12px;border:none;
+      background:#0f172a;color:#fff;font-size:20px;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.25);
+    }
+    .hero{margin-top:54px}
+  }
+  @media print{
+    .sidebar,.menu-btn{display:none}
+    main{max-width:none;padding:0}
+    body{background:#fff;font-size:11pt}
+    .card,.table-wrap,.hero{box-shadow:none}
+    .card{break-inside:avoid}
+    section{page-break-inside:auto}
+  }
+</style>
+</head>
+<body>
+<button class="menu-btn" id="menuBtn" aria-label="Ouvrir le sommaire">☰</button>
+
+<div class="layout">
+  <!-- ======================= SIDEBAR ======================= -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-logo">AMH</div>
+      <div>
+        <div class="brand-title">AMH Contrôle</div>
+        <div class="brand-sub">Documentation fonctionnelle</div>
+      </div>
+    </div>
+    <span class="side-version">Version 2.0.1 · 30/11/2026</span>
+
+    <input class="side-search" id="navSearch" type="search" placeholder="Filtrer les pages…" />
+
+    <div class="side-label">Vue générale</div>
+    <ul class="side-nav">
+      <li><a href="#vue-ensemble"><span class="num">01</span> Vue d'ensemble</a></li>
+      <li><a href="#roles"><span class="num">02</span> Rôles &amp; accès</a></li>
+      <li><a href="#transverse"><span class="num">03</span> Fonctions transverses</a></li>
+    </ul>
+
+    <div class="side-label">Pages de l'application</div>
+    <ul class="side-nav" id="pagesNav">
+      <li><a href="#page-connexion"><span class="num">04</span> Connexion</a></li>
+      <li><a href="#page-dashboard"><span class="num">05</span> Tableau de bord</a></li>
+      <li><a href="#page-demandes"><span class="num">06</span> Demandes</a></li>
+      <li><a href="#page-traitees"><span class="num">07</span> Demandes traitées</a></li>
+      <li><a href="#page-intervention"><span class="num">08</span> Édition intervention</a></li>
+      <li><a href="#page-messages"><span class="num">09</span> Messages</a></li>
+      <li><a href="#page-clients"><span class="num">10</span> Clients &amp; véhicules</a></li>
+      <li><a href="#page-chrono"><span class="num">11</span> Chronotachygraphes</a></li>
+      <li><a href="#page-utilisateurs"><span class="num">12</span> Utilisateurs</a></li>
+      <li><a href="#page-profil"><span class="num">13</span> Profil</a></li>
+      <li><a href="#page-parametres"><span class="num">14</span> Paramètres admin</a></li>
+      <li><a href="#page-centre"><span class="num">15</span> Configuration centre</a></li>
+      <li><a href="#page-backup"><span class="num">16</span> Sauvegardes</a></li>
+      <li><a href="#page-licence"><span class="num">17</span> Licence MAC</a></li>
+      <li><a href="#page-ip"><span class="num">18</span> IP &amp; sessions</a></li>
+      <li><a href="#page-historique"><span class="num">19</span> Historique demandes</a></li>
+      <li><a href="#page-signature"><span class="num">20</span> Espace signature</a></li>
+      <li><a href="#page-signature-publique"><span class="num">21</span> Signature publique</a></li>
+    </ul>
+
+    <div class="side-label">Métier &amp; système</div>
+    <ul class="side-nav">
+      <li><a href="#workflow"><span class="num">22</span> Workflow des demandes</a></li>
+      <li><a href="#documents"><span class="num">23</span> Documents &amp; PDF</a></li>
+      <li><a href="#nouveautes"><span class="num">24</span> Nouveautés v2.0.1</a></li>
+      <li><a href="#securite"><span class="num">25</span> Sécurité &amp; exploitation</a></li>
+      <li><a href="#annexe"><span class="num">26</span> Annexe technique</a></li>
+    </ul>
+
+    <div class="side-foot">
+      Document généré à partir du code source du dépôt <strong>AMH_Project</strong>.<br />
+      Backend Laravel 12 · Front Vue 3/Quasar · Windows Tauri · Android Capacitor.
+    </div>
+  </aside>
+
+  <!-- ======================= MAIN ======================= -->
+  <main>
+    <!-- HERO -->
+    <header class="hero">
+      <div class="hero-badges">
+        <span class="pill pill-orange">Documentation fonctionnelle</span>
+        <span class="pill pill-blue">Vue globale</span>
+        <span class="pill pill-green">v2.0.1</span>
+        <span class="pill pill-grey">Interne</span>
+      </div>
+      <h1>AMH Contrôle — <span>guide complet des pages et fonctionnalités</span></h1>
+      <p class="lead">
+        Plateforme professionnelle de gestion, de vérification métrologique et de conformité des
+        chronotachygraphes pour centre agréé. Ce document décrit chaque écran, chaque rôle, le workflow
+        métier, les documents générés et les fonctionnalités système récentes (mode application native,
+        mises à jour automatiques, notifications Android, sauvegardes).
+      </p>
+      <div class="hero-meta">
+        <div class="meta-item"><div class="k">Version applicative</div><div class="v">2.0.1 (versionCode 201)</div></div>
+        <div class="meta-item"><div class="k">Plateformes</div><div class="v">Web · Windows (EXE) · Android (APK)</div></div>
+        <div class="meta-item"><div class="k">API backend</div><div class="v">Laravel 12 · Sanctum Bearer</div></div>
+        <div class="meta-item"><div class="k">Mises à jour</div><div class="v">GitHub · latest.json signé</div></div>
+      </div>
+    </header>
+
+    <!-- ================================================================
+         01 — VUE D'ENSEMBLE
+    ================================================================= -->
+    <section id="vue-ensemble">
+      <div class="section-head">
+        <h2><span class="idx">01</span>Vue d'ensemble</h2>
+        <div class="hint">Architecture, périmètre et technologies</div>
+      </div>
+
+      <p>
+        L'application couvre tout le cycle de vie d'une prestation de contrôle de chronotachygraphe :
+        création du dossier client, affectation aux techniciens, saisie des mesures terrain, contrôle
+        qualité, validation RTC, signature client et production des documents réglementaires.
+        Elle est accessible en <strong>navigateur</strong>, en <strong>application Windows</strong> et en
+        <strong>application Android</strong>.
+      </p>
+
+      <div class="grid" style="margin-top:14px">
+        <div class="card">
+          <div class="card-title">Backend — API métier</div>
+          <ul>
+            <li>Laravel 12, API REST exclusivement (<code>routes/api.php</code>).</li>
+            <li>Authentification par jetons Sanctum (Bearer).</li>
+            <li>MySQL en production, SQLite possible en local.</li>
+            <li>Génération PDF via dompdf, files d'attente en base.</li>
+            <li>Middlewares de sécurité : compte actif, session fraîche, licence, IP, présence.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <div class="card-title">Frontend — SPA Vue 3</div>
+          <ul>
+            <li>Vue 3 + Quasar + Pinia + Vue Router.</li>
+            <li>Build Vite, pages découpées en chunks et préchargées.</li>
+            <li>Stores métier : auth, demandes, clients, véhicules, messagerie, notifications.</li>
+            <li>Thème clair/sombre, rafraîchissement automatique des données.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <div class="card-title">Applications natives</div>
+          <ul>
+            <li><strong>Windows</strong> : shell Tauri, installateur NSIS signé.</li>
+            <li><strong>Android</strong> : Capacitor, APK signé, notifications système natives.</li>
+            <li>Mise à jour automatique pilotée par <code>latest.json</code>.</li>
+            <li>Mode « application » : ni clic droit ni copie de texte.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <div class="card-title">Intégrations</div>
+          <ul>
+            <li>Google Drive pour l'archivage des sauvegardes.</li>
+            <li>SMTP pour les alertes d'échec de sauvegarde.</li>
+            <li>GitHub Raw pour la distribution des mises à jour.</li>
+            <li>Impression silencieuse côté Windows (rapports).</li>
+          </ul>
+        </div>
+      </div>
+
+      <h3>Sommaire rapide</h3>
+      <div class="toc-grid">
+        <div class="toc-card"><span class="n">02</span><div><a href="#roles">Rôles &amp; accès</a><small>Qui peut voir et faire quoi</small></div></div>
+        <div class="toc-card"><span class="n">03</span><div><a href="#transverse">Fonctions transverses</a><small>Navigation, notifications, thème</small></div></div>
+        <div class="toc-card"><span class="n">04–21</span><div><a href="#page-connexion">Les 18 pages</a><small>Description écran par écran</small></div></div>
+        <div class="toc-card"><span class="n">22</span><div><a href="#workflow">Workflow métier</a><small>Statuts, wizard, rôles terrain</small></div></div>
+        <div class="toc-card"><span class="n">23</span><div><a href="#documents">Documents &amp; PDF</a><small>Certificats, fiches, plaquettes</small></div></div>
+        <div class="toc-card"><span class="n">24</span><div><a href="#nouveautes">Nouveautés système</a><small>Mode natif, updates, notifications</small></div></div>
+        <div class="toc-card"><span class="n">25</span><div><a href="#securite">Sécurité</a><small>Licence, IP, sessions, sauvegardes</small></div></div>
+        <div class="toc-card"><span class="n">26</span><div><a href="#annexe">Annexe technique</a><small>Routes, comptes, commandes</small></div></div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         02 — RÔLES
+    ================================================================= -->
+    <section id="roles">
+      <div class="section-head">
+        <h2><span class="idx">02</span>Rôles &amp; niveaux d'accès</h2>
+        <div class="hint">Le menu et le routeur masquent automatiquement les pages interdites</div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Rôle (code)</th><th>Libellé métier</th><th>Périmètre principal</th><th>Pages / actions clés</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>super_admin</code></td>
+              <td><strong>Super administrateur</strong></td>
+              <td>Administration technique et gouvernance. Compte masqué des listes d'utilisateurs.</td>
+              <td>Configuration centre, Sauvegardes, Licence MAC, IP autorisées, Historique demandes. Accès restreint à ce périmètre.</td>
+            </tr>
+            <tr>
+              <td><code>admin</code></td>
+              <td>Administrateur</td>
+              <td>Pilotage complet de l'activité et des référentiels.</td>
+              <td>Toutes les pages métier + Utilisateurs, Paramètres admin, Chronotachygraphes, création/affectation de demandes.</td>
+            </tr>
+            <tr>
+              <td><code>dv</code></td>
+              <td>ADV</td>
+              <td>Gestion opérationnelle des dossiers et de la relation client.</td>
+              <td>Création de demandes, affectation, réaffectation, corrections, envoi RTC, clients/véhicules.</td>
+            </tr>
+            <tr>
+              <td><code>installateur</code></td>
+              <td>Installateur</td>
+              <td>Réalisation des installations et des essais terrain.</td>
+              <td>Demandes assignées, formulaire d'installation, photos, tests, clôture d'intervention.</td>
+            </tr>
+            <tr>
+              <td><code>verificateur</code></td>
+              <td>Vérificateur</td>
+              <td>Contrôle technique et vérification périodique.</td>
+              <td>Demandes assignées, formulaire de vérification, mesures, non-conformités, rapport.</td>
+            </tr>
+            <tr>
+              <td><code>rts</code> / <code>sous_rts</code></td>
+              <td>RTC / S-RTC</td>
+              <td>Validation réglementaire finale des dossiers.</td>
+              <td>Onglets « Attente validation » et « Validées », décision RTC, validation par N° ODS.</td>
+            </tr>
+            <tr>
+              <td><code>rc</code>, <code>dr</code>, <code>rq</code></td>
+              <td>RC / DR / RQ</td>
+              <td>Rôles de consultation et de suivi.</td>
+              <td>Accès aux dossiers selon les politiques de l'API.</td>
+            </tr>
+            <tr>
+              <td><code>signature_client</code></td>
+              <td>Signature client</td>
+              <td>Tablette dédiée à la signature du client.</td>
+              <td>Espace signature uniquement (pas de menu latéral ni messagerie), + profil.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout info">
+        <span class="ico">ℹ️</span>
+        <div>
+          Le garde-fou du routeur vérifie le rôle <strong>après</strong> le chargement de l'utilisateur.
+          Un compte <code>super_admin</code> est automatiquement redirigé vers son périmètre ; un compte
+          <code>signature_client</code> est confiné à <code>/espace-signature</code> et <code>/profil</code>.
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         03 — TRANSVERSE
+    ================================================================= -->
+    <section id="transverse">
+      <div class="section-head">
+        <h2><span class="idx">03</span>Fonctions transverses</h2>
+        <div class="hint">Présentes sur toutes les pages authentifiées</div>
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <div class="card-title">Navigation &amp; en-tête</div>
+          <ul>
+            <li>Menu latéral filtré par rôle, avec version affichée.</li>
+            <li>Fil d'Ariane contextuel selon la route.</li>
+            <li>Bouton messages avec compteur de non-lus.</li>
+            <li>Notifications de changement de type (nouveaux certificats à transmettre).</li>
+            <li>Profil, déconnexion, bascule thème clair/sombre.</li>
+            <li>Actualisation manuelle des données + barre de progression de navigation.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <div class="card-title">Temps réel &amp; alertes</div>
+          <ul>
+            <li>Polling des notifications toutes les <strong>10 secondes</strong>.</li>
+            <li>Toast + son à chaque nouvelle notification (réglable).</li>
+            <li>Rafraîchissement global des pages actives toutes les <strong>2 minutes</strong>.</li>
+            <li>Compteurs dédiés par onglet (refus client, non conforme, suite ADV…).</li>
+            <li>Sur Android : notifications système même application en arrière-plan.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <div class="card-title">Performances</div>
+          <ul>
+            <li>Pages conservées en cache (<code>keep-alive</code>) pour revenir instantanément.</li>
+            <li>Préchargement des pages prioritaires au démarrage.</li>
+            <li>Chargement différé des composants lourds (modales, PDF).</li>
+            <li>Caches locaux pour les référentiels (types de demande, chronos, dashboard).</li>
+          </ul>
+        </div>
+        <div class="card">
+          <div class="card-title">Mode application native <span class="feature-badge">NOUVEAU</span></div>
+          <ul>
+            <li>Actif uniquement dans l'EXE Windows et l'APK Android.</li>
+            <li>Clic droit, appui long et menu contextuel bloqués.</li>
+            <li>Sélection et copie de texte neutralisées hors champs de saisie.</li>
+            <li>Raccourcis navigateur bloqués (F12, Ctrl+Shift+I/J/C, Ctrl+U, F5, Ctrl+R).</li>
+            <li>Les champs de formulaire restent éditables (copier/coller autorisé).</li>
+            <li>Les boutons « copier » internes continuent de fonctionner.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <div class="card-title">Mise à jour automatique <span class="feature-badge">NOUVEAU</span></div>
+          <ul>
+            <li>Vérification au lancement de l'application.</li>
+            <li>Comparaison sémantique de la version installée et de la version publiée.</li>
+            <li>Boîte de dialogue avec notes de version et barre de progression.</li>
+            <li>Windows : téléchargement du paquet signé puis relance.</li>
+            <li>Android : téléchargement de l'APK puis ouverture de l'installeur natif.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <div class="card-title">Sécurité de session</div>
+          <ul>
+            <li>Jeton Bearer stocké localement, joint automatiquement à chaque appel API.</li>
+            <li>Déconnexion automatique après <strong>30 minutes</strong> d'inactivité.</li>
+            <li>Redirection vers <code>/connexion</code> sur réponse 401.</li>
+            <li>Contrôle de licence MAC, d'IP autorisée et d'appareil autorisé.</li>
+            <li>Compte super administrateur technique géré hors base réelle (alias en base, adresse réelle dans <code>.env</code>).</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         04–21 — PAGES
+    ================================================================= -->
+    <section id="pages">
+      <div class="section-head">
+        <h2><span class="idx">04–21</span>Les pages de l'application</h2>
+        <div class="hint">Une fiche par écran : route, accès, objectif et fonctionnalités</div>
+      </div>
+
+      <!-- 04 -->
+      <article class="card" id="page-connexion" style="margin-bottom:16px">
+        <div class="card-head">
+          <h3 class="card-title" style="margin:0">Connexion</h3>
+          <span class="card-route">/connexion</span>
+        </div>
+        <div class="roles"><span class="role all">Tous (public)</span></div>
+        <p class="desc">Porte d'entrée de l'application. Écran en deux volets : présentation institutionnelle du centre et formulaire d'authentification.</p>
+        <div class="tagline">Fonctionnalités</div>
+        <ul>
+          <li>Logo officiel du centre et identité visuelle chargés dynamiquement.</li>
+          <li>Formulaire email + mot de passe avec validation, œil d'affichage et animation d'erreur.</li>
+          <li>Horloge en direct et statut « Système opérationnel ».</li>
+          <li>Gestion des messages d'erreur (identifiants, compte inactif, session expirée).</li>
+          <li>Redirection automatique vers la page demandée après connexion.</li>
+          <li>Comptes techniques : l'email réel du super admin est traduit côté serveur, l'alias technique est refusé.</li>
+        </ul>
+      </article>
+
+      <!-- 05 -->
+      <article class="card" id="page-dashboard" style="margin-bottom:16px">
+        <div class="card-head">
+          <h3 class="card-title" style="margin:0">Tableau de bord</h3>
+          <span class="card-route">/tableau-de-bord</span>
+        </div>
+        <div class="roles"><span class="role admin">Admin</span><span class="role">ADV</span><span class="role tech">Installateur</span><span class="role tech">Vérificateur</span><span class="role rtc">RTC / S-RTC</span></div>
+        <p class="desc">Page d'accueil après connexion, adaptée au rôle : indicateurs de pilotage pour l'ADV/admin, file de travail pour les techniciens, file de validation pour la RTC.</p>
+        <div class="tagline">Fonctionnalités</div>
+        <ul>
+          <li><strong>ADV / Admin</strong> : cartes KPI (demandes, validées, créées ce mois, non conformes, refus client, satisfaction).</li>
+          <li>Graphique d'évolution des demandes avec filtre « 30 derniers jours » ou « Par mois » (mois + année) et actualisation.</li>
+          <li>Répartition par prestation (VP, INST+VAI), par statut et par mois.</li>
+          <li>Bloc admin dédié aux référentiels et à l'activité du centre.</li>
+          <li><strong>Technicien</strong> : compteurs de file active, historique traité, bouton « Installer » ou « Vérifier » selon le rôle.</li>
+          <li><strong>RTC</strong> : liste des demandes en attente de validation et accès direct au dossier.</li>
+          <li>Salutation personnalisée et date du jour en français.</li>
+        </ul>
+      </article>
+
+      <!-- 06 -->
+      <article class="card" id="page-demandes" style="margin-bottom:16px">
+        <div class="card-head">
+          <h3 class="card-title" style="margin:0">Demandes</h3>
+          <span class="card-route">/demandes</span>
+        </div>
+        <div class="roles"><span class="role all">Tous les rôles métier (hors signature client)</span></div>
+        <p class="desc">Liste centrale des dossiers. C'est l'écran de travail principal : recherche, filtrage, consultation, affectation et traitement des demandes.</p>
+        <div class="tagline">Fonctionnalités</div>
+        <ul>
+          <li>Bouton <strong>Nouvelle demande</strong> (admin / ADV) ouvrant l'assistant en 7 étapes.</li>
+          <li>Onglets : Toutes, Inst+VAI, VP, Refus client, Non conforme, Suite ADV, Réaffectation (ADV).</li>
+          <li>Onglets RTC : Attente validation, Validées.</li>
+          <li>Bascule rapide « Demandes à traiter / Demandes traitées » pour installateur et vérificateur.</li>
+          <li>Recherche multi-critères : propriétaire, certificat, ODS, immatriculation, n° de rapport, n° de demande.</li>
+          <li>Filtres par statut et par période, export Excel de la liste.</li>
+          <li>Badges de nouveauté sur les onglets (refus, non conforme, suite ADV).</li>
+          <li>Actions contextuelles : installer, vérifier, consulter, aperçu, menu administrateur (affecter, réaffecter, changer de type, supprimer…).</li>
+          <li>Ouverture directe d'un dossier via <code>?id=…</code> ou <code>?demande_id=…</code> (notifications).</li>
+        </ul>
+      </article>
+
+      <!-- 07 -->
+      <article class="card" id="page-traitees" style="margin-bottom:16px">
+        <div class="card-head">
+          <h3 class="card-title" style="margin:0">Demandes traitées</h3>
+          <span class="card-route">/demandes-traitees</span>
+        </div>
+        <div class="roles"><span class="role tech">Installateur</span><span class="role tech">Vérificateur</span></div>
+        <p class="desc">Historique personnel des interventions terminées par le technicien connecté. Réutilise l'écran Demandes avec un mode d'affichage dédié.</p>
+        <div class="tagline">Fonctionnalités</div>
+        <ul>
+          <li>Liste des dossiers déjà traités par l'utilisateur.</li>
+          <li>Consultation du dossier et des documents produits.</li>
+          <li>Retour rapide vers la file « à traiter ».</li>
+          <li>Colonnes adaptées au rôle technique (véhicule, type, statut, actions).</li>
+        </ul>
+      </article>
+
+      <!-- 08 -->
+      <article class="card" id="page-intervention" style="margin-bottom:16px">
+        <div class="card-head">
+          <h3 class="card-title" style="margin:0">Édition d'intervention</h3>
+          <span class="card-route">/interventions/:id/edition</span>
+        </div>
+        <div class="roles"><span class="role tech">Vérificateur</span></div>
+        <p class="desc">Formulaire terrain de saisie de l'intervention de vérification (VAI), accessible depuis une demande affectée.</p>
+        <div class="tagline">Fonctionnalités</div>
+        <ul>
+          <li>Reprise d'une intervention existante par son identifiant.</li>
+          <li>Saisie des mesures, valeurs et tests de la vérification VAI.</li>
+          <li>Gestion des photos véhicule par section.</li>
+          <li>Enregistrement, clôture et retour automatique à la liste des demandes.</li>
+          <li>Formulaires spécialisés : installateur, vérificateur VAI, tests de vitesse.</li>
+        </ul>
+      </article>
+
+      <!-- 09 -->
+      <article class="card" id="page-messages" style="margin-bottom:16px">
+        <div class="card-head">
+          <h3 class="card-title" style="margin:0">Messages</h3>
+          <span class="card-route">/messages</span>
+        </div>
+        <div class="roles"><span class="role all">Tous les rôles métier (hors signature client)</span></div>
+        <p class="desc">Messagerie interne de type « boîte de réception » : conversations d'équipe, messages liés aux demandes et diffusions administratives.</p>
+        <div class="tagline">Fonctionnalités</div>
+        <ul>
+          <li>Liste des conversations avec dernier message, horodatage et compteur de non-lus.</li>
+          <li>Nouvelle conversation avec sélection de participants.</li>
+          <li>Fil de discussion et envoi de messages en temps réel (polling).</li>
+          <li>Conversation automatique par demande (participants déduits du dossier).</li>
+          <li>Diffusions (« Envoyer à tous ») pour les rôles autorisés.</li>
+          <li>Recherche, sélection multiple, suppression de conversations, nettoyage et « tout supprimer » (rôles autorisés).</li>
+          <li>Interface responsive : sidebar + fil, adaptée aux petits écrans.</li>
+        </ul>
+      </article>
+
+      <!-- 10 -->
+      <article class="card" id="page-clients" style="margin-bottom:16px">
+        <div class="card-head">
+          <h3 class="card-title" style="margin:0">Clients &amp; Véhicules</h3>
+          <span class="card-route">/clients</span>
+        </div>
+        <div class="roles"><span class="role admin">Admin</span><span class="role">ADV</span><span class="role rtc">RTC</span></div>
+        <p class="desc">Référentiel du parc : fiches clients, cartes grises, véhicules associés et historique des demandes. Interdit aux techniciens.</p>
+        <div class="tagline">Fonctionnalités</div>
+        <ul>
+          <li>KPI : total clients, parc véhicules, total demandes, clients avec véhicules.</li>
+          <li>Recherche par nom, ICE, CIN, contact, immatriculation, châssis.</li>
+          <li>Création et modification d'une fiche client (particulier ou entreprise).</li>
+          <li>Ajout / modification de véhicules et rattachement au client.</li>
+          <li>Consultation des photos documents (carte grise, carnet métrologique).</li>
+          <li>Accès à l'historique des demandes du client et à la création d'un nouveau dossier.</li>
+        </ul>
+      </article>
+
+      <!-- 11 -->
+      <article class="card" id="page-chrono" style="margin-bottom:16px">
+        <div class="card-head">
+          <h3 class="card-title" style="margin:0">Chronotachygraphes</h3>
+          <span class="card-route">/tachygraphes</span>
+        </div>
+        <div class="roles"><span class="role admin">Admin</span></div>
+        <p class="desc">Référentiel des appareils chronotachygraphes : marques, modèles, homologations, tensions et numéros de série.</p>
+        <div class="tagline">Fonctionnalités</div>
+        <ul>
+          <li>KPI : total appareils, marques référencées, appareils 24 V et 12 V.</li>
+          <li>Recherche par marque, modèle, n° de série ou homologation.</li>
+          <li>Filtre par tension.</li>
+          <li>Création et modification d'un appareil.</li>
+          <li>Référentiel alimentant l'assistant de nouvelle demande et le référentiel chrono des paramètres.</li>
+        </ul>
+      </article>
+
+      <!-- 12 -->
+      <article class="card" id="page-utilisateurs" style="margin-bottom:16px">
+        <div class="card-head">
+          <h3 class="card-title" style="margin:0">Utilisateurs</h3>
+          <span class="card-route">/utilisateurs</span>
+        </div>
+        <div class="roles"><span class="role admin">Admin</span></div>
+        <p class="desc">Gestion des comptes, des rôles, des signatures numériques et supervision des connexions actives.</p>
+        <div class="tagline">Fonctionnalités</div>
+        <ul>
+          <li>Onglet <strong>Comptes utilisateurs</strong> : KPI (total, actifs, inactifs, avec signature), recherche, filtre par rôle.</li>
+          <li>Création / modification / activation / désactivation d'un compte.</li>
+          <li>Attribution du rôle, du téléphone et des informations d'identification.</li>
+          <li>Réinitialisation du mot de passe par un administrateur.</li>
+          <li>Gestion de la signature numérique du compte.</li>
+          <li>Onglet <strong>Suivi en ligne</strong> : utilisateurs connectés, sessions actives, appareils, force-déconnexion.</li>
+          <li>Le compte super administrateur technique est masqué des listes.</li>
+        </ul>
+      </article>
+
+      <!-- 13 -->
+      <article class="card" id="page-profil" style="margin-bottom:16px">
+        <div class="card-head">
+          <h3 class="card-title" style="margin:0">Profil</h3>
+          <span class="card-route">/profil</span>
+        </div>
+        <div class="roles"><span class="role all">Tous les rôles connectés</span></div>
+        <p class="desc">Espace personnel de l'utilisateur : informations, mot de passe et signature.</p>
+        <div class="tagline">Fonctionnalités</div>
+        <ul>
+          <li>Modification du nom et du téléphone ; email modifiable uniquement par un administrateur.</li>
+          <li>Changement de mot de passe avec confirmation et vérification du mot de passe actuel.</li>
+          <li>Signature manuscrite sur canevas (tactile ou souris) avec effacement et enregistrement.</li>
+          <li>Suppression de la signature existante.</li>
+          <li>Affichage du rôle métier.</li>
+        </ul>
+      </article>
+
+      <!-- 14 -->
+      <article class="card" id="page-parametres" style="margin-bottom:16px">
+        <div class="card-head">
+          <h3 class="card-title" style="margin:0">Paramètres d'administration</h3>
+          <span class="card-route">/admin/parametres</span>
+        </div>
+        <div class="roles"><span class="role admin">Admin</span></div>
+        <p class="desc">Référentiels techniques et configuration des contrôles utilisés par les formulaires terrain.</p>
+        <div class="tagline">Onglets &amp; fonctionnalités</div>
+        <ul>
+          <li><strong>Questions</strong> : questions de contrôle, catégories, seuils VAI/VP, ordre d'affichage, réorganisation.</li>
+          <li><strong>Matériels</strong> : référentiel des matériels de contrôle (code AMH, description, seuils).</li>
+          <li><strong>Marques pneu</strong> : liste des marques utilisées dans les fiches d'intervention.</li>
+          <li><strong>Réf. chrono</strong> : marques, options et vitesses maximales des chronotachygraphes, avec réorganisation.</li>
+          <li><strong>Cache rapports</strong> : purge / réchauffage des caches de rapports PDF.</li>
+          <li>KPI cliquables en haut de page pour naviguer entre les onglets.</li>
+          <li>Actualisation globale des référentiels.</li>
+        </ul>
+      </article>
+
+      <!-- 15 -->
+      <article class="card" id="page-centre" style="margin-bottom:16px">
+        <div class="card-head">
+          <h3 class="card-title" style="margin:0">Configuration du centre</h3>
+          <span class="card-route">/configuration-centre</span>
+        </div>
+        <div class="roles"><span class="role super">Super admin</span></div>
+        <p class="desc">Identité légale et documentaire du centre agréé, injectée dans les certificats et rapports.</p>
+        <div class="tagline">Onglets &amp; fonctionnalités</div>
+        <ul>
+          <li><strong>Centre &amp; agrément</strong> : nom officiel, ville, marque d'identification (poinçon), numéro et date d'agrément ministériel.</li>
+          <li><strong>Logos &amp; identité visuelle</strong> : téléversement et gestion des logos officiels et badges de certification.</li>
+          <li><strong>Accréditation SEMAC</strong> : activation/désactivation et paramètres du bloc SEMAC des rapports.</li>
+          <li><strong>Références réglementaires</strong> : numéros de documents, révisions et libellés affichés sur les PDF.</li>
+          <li>Enregistrement global et rechargement depuis le serveur.</li>
+        </ul>
+      </article>
+
+      <!-- 16 -->
+      <article class="card" id="page-backup" style="margin-bottom:16px">
+        <div class="card-head">
+          <h3 class="card-title" style="margin:0">Sauvegardes système</h3>
+          <span class="card-route">/backup-admin</span>
+        </div>
+        <div class="roles"><span class="role super">Super admin</span></div>
+        <p class="desc">Sauvegarde complète et restauration : base de données, photos véhicules, signatures, logos et stockage privé.</p>
+        <div class="tagline">Onglets &amp; fonctionnalités</div>
+        <ul>
+          <li><strong>Planification &amp; stockage</strong> : backup automatique, fréquence, heure, expression Cron, rétention, préfixe, copie locale et dossier personnalisé.</li>
+          <li><strong>Cloud Google Drive</strong> : identifiants OAuth, test de connexion, test d'email, email de notification, téléversement Drive.</li>
+          <li><strong>Déclenchement manuel</strong> : sauvegarde complète ou locale uniquement.</li>
+          <li><strong>Historique &amp; fichiers</strong> : tableau des exécutions, métadonnées JSON, sortie console, téléchargement du ZIP, suppression.</li>
+          <li>Rotation mensuelle : seules les <strong>2 dernières sauvegardes du mois courant</strong> sont conservées ; les mois clôturés restent intacts indéfiniment.</li>
+          <li>Email envoyé <strong>uniquement en cas d'échec</strong> ; aucun email pour un succès.</li>
+          <li>Compte à rebours de la prochaine sauvegarde et indicateurs de santé.</li>
+        </ul>
+      </article>
+
+      <!-- 17 -->
+      <article class="card" id="page-licence" style="margin-bottom:16px">
+        <div class="card-head">
+          <h3 class="card-title" style="margin:0">Licence MAC &amp; paramètres terrain</h3>
+          <span class="card-route">/license/admin</span>
+        </div>
+        <div class="roles"><span class="role super">Super admin</span></div>
+        <p class="desc">Verrouillage matériel de l'installation et réglages de comportement de l'application sur le terrain.</p>
+        <div class="tagline">Fonctionnalités</div>
+        <ul>
+          <li>Adresse MAC cible et état d'activation du système.</li>
+          <li>Détection des interfaces réseau de la machine serveur et contrôle de correspondance.</li>
+          <li>Génération du sérial d'activation.</li>
+          <li>Activation / désactivation de la licence.</li>
+          <li>Routage automatique des demandes activable ou manuel.</li>
+          <li>Activation / désactivation des sons de notification.</li>
+          <li>Réglages terrain complémentaires (application mobile / contrôles).</li>
+        </ul>
+      </article>
+
+      <!-- 18 -->
+      <article class="card" id="page-ip" style="margin-bottom:16px">
+        <div class="card-head">
+          <h3 class="card-title" style="margin:0">IP autorisées &amp; supervision</h3>
+          <span class="card-route">/ip-whitelist</span>
+        </div>
+        <div class="roles"><span class="role super">Super admin</span></div>
+        <p class="desc">Surveillance en temps réel des sessions et contrôle des adresses IP et appareils autorisés.</p>
+        <div class="tagline">Fonctionnalités</div>
+        <ul>
+          <li>KPI : total comptes, utilisateurs en ligne, sessions actives.</li>
+          <li>Liste des utilisateurs connectés avec IP, appareil, dernière activité.</li>
+          <li>Force-déconnexion d'un utilisateur ou révocation de session.</li>
+          <li>Liste blanche d'adresses IP : ajout, modification, suppression, ajout en masse.</li>
+          <li>Découverte automatique des IP détectées et ajout rapide.</li>
+          <li>Gestion des appareils autorisés : autoriser, bloquer, supprimer, activer/désactiver le filtrage.</li>
+          <li>Rafraîchissement automatique toutes les 15 secondes et actualisation manuelle.</li>
+        </ul>
+      </article>
+
+      <!-- 19 -->
+      <article class="card" id="page-historique" style="margin-bottom:16px">
+        <div class="card-head">
+          <h3 class="card-title" style="margin:0">Historique &amp; audit des demandes</h3>
+          <span class="card-route">/demand_hystorique</span>
+        </div>
+        <div class="roles"><span class="role super">Super admin</span></div>
+        <p class="desc">Traçabilité intégrale des dossiers pour l'audit réglementaire (NM ISO/CEI 17020) : recherche multi-critères, journal des modifications, timeline et pièces jointes.</p>
+        <div class="tagline">Fonctionnalités</div>
+        <ul>
+          <li>Recherche par critère : numéro de demande, ODS, certificat, immatriculation, client, etc.</li>
+          <li>Résolution des correspondances multiples avec sélection du dossier.</li>
+          <li>Fiche complète : client, véhicule, chronotachygraphe, prestation, dates et statuts.</li>
+          <li>Timeline horodatée des changements de statut et actions utilisateurs.</li>
+          <li>Interventions et valeurs terrain : tests, mesures, questions/réponses et tentatives.</li>
+          <li>Liste et aperçu des photos documents liées au dossier.</li>
+          <li>Bouton « Copier synthèse » et accès direct au dossier dans la liste principale.</li>
+          <li>Restauration d'une demande supprimée (soft delete).</li>
+          <li>Bloc JSON complet pour audit technique, avec zoom d'images.</li>
+        </ul>
+      </article>
+
+      <!-- 20 -->
+      <article class="card" id="page-signature" style="margin-bottom:16px">
+        <div class="card-head">
+          <h3 class="card-title" style="margin:0">Espace signature client</h3>
+          <span class="card-route">/espace-signature</span>
+        </div>
+        <div class="roles"><span class="role client">Signature client</span></div>
+        <p class="desc">Interface simplifiée pour la tablette du centre : le client consulte l'ordre de service, accepte ou refuse, puis signe.</p>
+        <div class="tagline">Fonctionnalités</div>
+        <ul>
+          <li>Layout dédié sans menu latéral ni messagerie.</li>
+          <li>Panneau dépliable avec l'ordre de service officiel (EN-VER-02).</li>
+          <li>Choix <strong>Accepter</strong> / <strong>Refuser</strong> avec motif de refus facultatif.</li>
+          <li>Décision éventuellement pré-enregistrée par l'ADV : le client ne peut alors que signer.</li>
+          <li>Signature manuscrite sur canevas tactile, enregistrement et confirmation.</li>
+          <li>Messages d'erreur et état de chargement clairs.</li>
+        </ul>
+      </article>
+
+      <!-- 21 -->
+      <article class="card" id="page-signature-publique" style="margin-bottom:16px">
+        <div class="card-head">
+          <h3 class="card-title" style="margin:0">Signature publique de demande</h3>
+          <span class="card-route">/signature-client/:id</span>
+        </div>
+        <div class="roles"><span class="role all">Public (lien signé)</span></div>
+        <p class="desc">Page accessible sans compte via un lien signé, permettant au client de valider et signer une demande précise.</p>
+        <div class="tagline">Fonctionnalités</div>
+        <ul>
+          <li>Chargement sécurisé de la demande par son identifiant et jeton de signature.</li>
+          <li>Consultation de l'ordre de service (EN-VER-02) avant décision.</li>
+          <li>Acceptation ou refus avec motif.</li>
+          <li>Commentaire libre et signature manuscrite.</li>
+          <li>Enregistrement de la validation via l'API publique dédiée.</li>
+        </ul>
+      </article>
+    </section>
+
+    <!-- ================================================================
+         22 — WORKFLOW
+    ================================================================= -->
+    <section id="workflow">
+      <div class="section-head">
+        <h2><span class="idx">22</span>Workflow métier des demandes</h2>
+        <div class="hint">Du brouillon à la validation RTC et à la signature client</div>
+      </div>
+
+      <h3>Prestations gérées</h3>
+      <div class="grid">
+        <div class="card">
+          <div class="card-title">INST + VAI</div>
+          <p class="desc">Installation d'un chronotachygraphe suivie de la vérification d'aptitude à l'installation.</p>
+          <ul>
+            <li>Intervention d'installation + intervention VAI.</li>
+            <li>Documents : fiche d'installation, certificat d'installation, certificat provisoire, plaquette d'installation.</li>
+            <li>Collecte de la carte grise et du carnet métrologique.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <div class="card-title">VP</div>
+          <p class="desc">Vérification périodique d'un appareil déjà installé.</p>
+          <ul>
+            <li>Contrôle technique, tests de vitesse et conformité.</li>
+            <li>Documents : rapport de vérification, fiche d'intervention VP, certificat de vérification périodique, plaquette de contrôle VP.</li>
+            <li>Gestion des non-conformités et du refus client.</li>
+          </ul>
+        </div>
+      </div>
+
+      <h3>Assistant « Nouvelle demande » — 7 étapes</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Étape</th><th>Contenu</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>Information client</td><td>Recherche d'un client existant ou création ; identité, ICE/CIN, contacts, adresse.</td></tr>
+            <tr><td>2</td><td>Information véhicule</td><td>Immatriculation, marque, modèle, châssis, PTAC, kilométrage, propriétaire.</td></tr>
+            <tr><td>3</td><td>Information chronotachygraphe</td><td>Marque, modèle, n° de série, homologation, tension ; carnet métrologique (0 ou 2 photos).</td></tr>
+            <tr><td>4</td><td>Demande client</td><td>Prestation (INST+VAI ou VP) et pièces jointes (carte grise 0 ou 2 photos).</td></tr>
+            <tr><td>5</td><td>Étude de faisabilité</td><td>Ressources disponibles, contraintes techniques et décision de faisabilité.</td></tr>
+            <tr><td>6</td><td>Conditions contractuelles</td><td>Transmission du rapport, conditions, conflits d'intérêts éventuels.</td></tr>
+            <tr><td>7</td><td>Validation de la demande</td><td>Synthèse complète, vérification finale et création transactionnelle du dossier.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Cycle de vie &amp; statuts</h3>
+      <div class="timeline">
+        <div class="tl-item">
+          <strong>Brouillon</strong><span>création / reprise du dossier</span>
+          <p>Le dossier est préparé par l'ADV ou l'administrateur.</p>
+        </div>
+        <div class="tl-item">
+          <strong>En attente d'affectation</strong><span>en_attente_affectation</span>
+          <p>La demande est créée et attend un technicien (installation ou vérification).</p>
+        </div>
+        <div class="tl-item">
+          <strong>En cours</strong><span>en_cours</span>
+          <p>Le technicien réalise l'intervention, saisit les mesures et les photos.</p>
+        </div>
+        <div class="tl-item">
+          <strong>Suite ADV / attente action</strong><span>contrôle opérationnel</span>
+          <p>Intervention terminée : l'ADV vérifie, complète ou réaffecte si nécessaire.</p>
+        </div>
+        <div class="tl-item">
+          <strong>En attente de validation RTC</strong><span>en_attente_validation_rts</span>
+          <p>Le dossier est soumis au contrôle réglementaire (RTC / S-RTC).</p>
+        </div>
+        <div class="tl-item">
+          <strong>Validée</strong><span>validee</span>
+          <p>Validation RTC, numéros de rapport et de certificat attribués, documents officiels disponibles.</p>
+        </div>
+        <div class="tl-item">
+          <strong>Non conforme</strong><span>non_conforme</span>
+          <p>Le contrôle révèle une non-conformité ; un rapport de rejet peut être produit.</p>
+        </div>
+        <div class="tl-item">
+          <strong>Refus client</strong><span>refus_client</span>
+          <p>Le client refuse la réalisation ; motif enregistré et suivi par l'ADV.</p>
+        </div>
+      </div>
+
+      <h3>Interactions par rôle</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Acteur</th><th>Actions principales</th></tr></thead>
+          <tbody>
+            <tr><td>Admin / ADV</td><td>Créer, modifier, affecter, réaffecter, changer le type, corriger, envoyer à la RTC, consulter, exporter, supprimer.</td></tr>
+            <tr><td>Installateur</td><td>Prendre une demande assignée, saisir l'installation, les essais, les photos, terminer l'intervention.</td></tr>
+            <tr><td>Vérificateur</td><td>Prendre une demande assignée, saisir les mesures, tests de vitesse, conformité, photos, terminer.</td></tr>
+            <tr><td>RTC / S-RTC</td><td>Examiner les dossiers en attente, valider ou rejeter, consulter les documents réglementaires.</td></tr>
+            <tr><td>Signature client</td><td>Lire l'ordre de service, accepter/refuser, signer.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout ok">
+        <span class="ico">✅</span>
+        <div>
+          <strong>Validation RTC par commande :</strong> <code>php artisan demandes:valider-ods &lt;ods…&gt; --execute</code>.
+          La commande accepte plusieurs ODS (espaces, virgules ou points-virgules), exige un statut
+          <code>en_attente_validation_rts</code> et reproduit exactement le parcours manuel. Sans
+          <code>--execute</code>, elle simule sans écrire.
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         23 — DOCUMENTS
+    ================================================================= -->
+    <section id="documents">
+      <div class="section-head">
+        <h2><span class="idx">23</span>Documents générés &amp; pièces jointes</h2>
+        <div class="hint">PDF réglementaires, plaquettes HTML et photos documents</div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Document</th><th>Format</th><th>Usage</th></tr></thead>
+          <tbody>
+            <tr><td>Ordre de service (EN-VER-02)</td><td>PDF</td><td>Document contractuel remis / signé par le client.</td></tr>
+            <tr><td>Rapport de vérification</td><td>PDF</td><td>Rapport principal de contrôle (constantes L/W/K, kilométrage, résultats).</td></tr>
+            <tr><td>Fiche d'installation</td><td>PDF</td><td>Traçabilité de l'installation réalisée.</td></tr>
+            <tr><td>Fiche d'intervention VP</td><td>PDF</td><td>Relevé terrain de la vérification périodique.</td></tr>
+            <tr><td>Fiche d'intervention VAI</td><td>PDF</td><td>Relevé terrain de la vérification d'aptitude à l'installation.</td></tr>
+            <tr><td>Certificat d'installation provisoire</td><td>PDF</td><td>Document provisoire avant validation définitive.</td></tr>
+            <tr><td>Certificat d'installation</td><td>PDF</td><td>Certificat officiel après installation validée.</td></tr>
+            <tr><td>Certificat de vérification périodique</td><td>PDF</td><td>Certificat officiel après VP validée.</td></tr>
+            <tr><td>Plaquette de contrôle VP</td><td>HTML</td><td>Plaquette à imprimer / apposer sur le véhicule.</td></tr>
+            <tr><td>Plaquette d'installation</td><td>HTML</td><td>Plaquette d'installation à imprimer / apposer.</td></tr>
+            <tr><td>Rapport de demande rejetée</td><td>PDF</td><td>Notification officielle de refus / non-conformité.</td></tr>
+            <tr><td>Export Excel des demandes</td><td>XLSX</td><td>Export de la liste filtrée pour analyse ou archivage.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Photos documents (carte grise &amp; carnet métrologique)</h3>
+      <ul>
+        <li>Stockage par client dans <code>storage/app/public/photos/documents/clients/{client_id}/</code>, servis via <code>/storage/…</code>.</li>
+        <li>Maximum <strong>2 fichiers par type et par client</strong> ; les plus anciens sont remplacés automatiquement.</li>
+        <li>Ajout, remplacement et suppression possibles depuis l'assistant et le dialogue de corrections.</li>
+        <li>Aperçu intégré et visionneuse plein écran avec zoom.</li>
+      </ul>
+
+      <h3>Corrections de demande</h3>
+      <ul>
+        <li>Dialogue « Modifier la demande » réservé aux rôles habilités.</li>
+        <li>Correction des informations client, véhicule, chrono, prestation et documents.</li>
+        <li>Gestion des photos documents indépendante du type de prestation (règle métier validée).</li>
+        <li>Journalisation des modifications pour l'audit.</li>
+      </ul>
+    </section>
+
+    <!-- ================================================================
+         24 — NOUVEAUTÉS
+    ================================================================= -->
+    <section id="nouveautes">
+      <div class="section-head">
+        <h2><span class="idx">24</span>Nouveautés système (v2.0.1)</h2>
+        <div class="hint">Fonctionnalités récentes livrées avec la version courante</div>
+      </div>
+
+      <div class="grid">
+        <div class="card" style="border-top:4px solid var(--orange)">
+          <div class="card-head">
+            <div class="card-title">Mode application native</div>
+            <span class="pill pill-orange">v2.0.1</span>
+          </div>
+          <p class="desc">L'EXE et l'APK se comportent comme un vrai logiciel, plus comme un site web.</p>
+          <ul>
+            <li>Clic droit / appui long : menu contextuel supprimé.</li>
+            <li>Sélection et copie de texte bloquées hors champs de saisie.</li>
+            <li>Raccourcis de développement et de navigateur neutralisés.</li>
+            <li>Champs de formulaire et boutons « copier » internes préservés.</li>
+            <li>Actif uniquement dans le shell natif, jamais en navigateur ni en développement.</li>
+          </ul>
+        </div>
+
+        <div class="card" style="border-top:4px solid var(--blue)">
+          <div class="card-head">
+            <div class="card-title">Mise à jour automatique</div>
+            <span class="pill pill-blue">v2.0.1</span>
+          </div>
+          <p class="desc">Les applications détectent et installent les nouvelles versions publiées.</p>
+          <ul>
+            <li>Manifeste <code>latest.json</code> hébergé sur GitHub.</li>
+            <li>Comparaison de version au lancement.</li>
+            <li>Windows : paquet NSIS signé, vérification de signature, relance.</li>
+            <li>Android : APK téléchargé puis installeur système.</li>
+            <li>Dialogue de progression et gestion des erreurs.</li>
+          </ul>
+        </div>
+
+        <div class="card" style="border-top:4px solid var(--success)">
+          <div class="card-head">
+            <div class="card-title">Notifications Android natives</div>
+            <span class="pill pill-green">v2.0.1</span>
+          </div>
+          <p class="desc">Alertes reçues même lorsque l'application est en arrière-plan.</p>
+          <ul>
+            <li>Polling natif <code>AlarmManager</code> toutes les 60 secondes.</li>
+            <li>Redémarrage automatique après reboot du téléphone.</li>
+            <li>Son de notification embarqué dans l'APK.</li>
+            <li>Ouverture du dossier concerné au clic sur la notification.</li>
+            <li>Tous les rôles notifiés sauf <code>signature_client</code>.</li>
+            <li>Pas de doublon lorsque l'application est au premier plan.</li>
+          </ul>
+        </div>
+
+        <div class="card" style="border-top:4px solid #7c3aed">
+          <div class="card-head">
+            <div class="card-title">Sauvegardes à rotation mensuelle</div>
+            <span class="pill pill-grey">Système</span>
+          </div>
+          <p class="desc">Conservation prévisible et sans perte des archives historiques.</p>
+          <ul>
+            <li>2 dernières sauvegardes réussies conservées pour le mois courant.</li>
+            <li>Les mois clôturés ne sont jamais supprimés.</li>
+            <li>Bandeau de synthèse par mois dans l'historique.</li>
+            <li>Email d'alerte uniquement en cas d'échec.</li>
+            <li>Sauvegarde locale manuelle et sauvegarde cloud Google Drive.</li>
+          </ul>
+        </div>
+
+        <div class="card" style="border-top:4px solid #0891b2">
+          <div class="card-head">
+            <div class="card-title">Licence &amp; contrôle d'accès</div>
+            <span class="pill pill-grey">Sécurité</span>
+          </div>
+          <ul>
+            <li>Verrouillage par adresse MAC de la machine serveur.</li>
+            <li>Génération de sérial d'activation.</li>
+            <li>Liste blanche d'adresses IP.</li>
+            <li>Autorisation / blocage des appareils.</li>
+            <li>Supervision des sessions et force-déconnexion.</li>
+          </ul>
+        </div>
+
+        <div class="card" style="border-top:4px solid #b45309">
+          <div class="card-head">
+            <div class="card-title">Traçabilité &amp; audit</div>
+            <span class="pill pill-grey">Qualité</span>
+          </div>
+          <ul>
+            <li>Historique complet des demandes avec timeline.</li>
+            <li>Journal des modifications et acteurs.</li>
+            <li>Consultation des interventions et réponses aux questions.</li>
+            <li>Restauration des dossiers supprimés.</li>
+            <li>Export JSON pour audit technique.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="callout warn" style="margin-top:18px">
+        <span class="ico">⚠️</span>
+        <div>
+          <strong>Important :</strong> la détection de mise à jour n'a lieu qu'au lancement. Après
+          installation d'une nouvelle version, fermez puis rouvrez l'application pour que la suivante
+          soit détectée. Sur Android, autorisez « Installer des applications inconnues » pour
+          AMH Contrôle.
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         25 — SÉCURITÉ
+    ================================================================= -->
+    <section id="securite">
+      <div class="section-head">
+        <h2><span class="idx">25</span>Sécurité &amp; exploitation</h2>
+        <div class="hint">Ce qui protège l'accès et garantit la continuité</div>
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <div class="card-title">Chaîne de middlewares API</div>
+          <p class="desc">Chaque appel authentifié traverse, dans l'ordre :</p>
+          <ul>
+            <li><code>auth:sanctum</code> — jeton valide.</li>
+            <li><code>active.user</code> — compte non désactivé.</li>
+            <li><code>session.fresh</code> — session non expirée (30 min).</li>
+            <li><code>system.guard</code> — licence active.</li>
+            <li><code>super.scope</code> — périmètre du super admin.</li>
+            <li><code>signature.scope</code> — confinement du compte signature.</li>
+            <li><code>presence</code> — suivi de présence / auto-affectation.</li>
+            <li><code>token.activity</code> — mise à jour de l'activité du jeton.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <div class="card-title">Identité du super administrateur</div>
+          <ul>
+            <li>La base ne contient qu'un alias technique (<code>superadmin@amh.local</code>).</li>
+            <li>La vraie adresse est uniquement dans <code>.env</code> (<code>SUPER_ADMIN_EMAIL</code>).</li>
+            <li>La connexion traduit l'adresse réelle ; l'alias technique est refusé.</li>
+            <li>L'email du super admin n'est pas modifiable via l'API.</li>
+            <li>Le compte est masqué des listes d'utilisateurs.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <div class="card-title">Verrouillage de l'installation</div>
+          <ul>
+            <li>Licence liée à l'adresse MAC du serveur.</li>
+            <li>Détection des interfaces réseau sans processus externe.</li>
+            <li>Blocage des APIs lorsque la licence est inactive.</li>
+            <li>Liste blanche IP et appareils autorisés.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <div class="card-title">Continuité d'activité</div>
+          <ul>
+            <li>Sauvegarde automatique planifiable (quotidienne, hebdomadaire, Cron).</li>
+            <li>Archive ZIP complète : base, photos, signatures, logos, stockage privé.</li>
+            <li>Copie locale optionnelle et téléversement Google Drive.</li>
+            <li>Email d'échec pour reprise manuelle.</li>
+            <li>Restauration via téléchargement de l'archive.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <div class="card-title">Qualité &amp; intégrité</div>
+          <ul>
+            <li>Validation métier Yup côté formulaire et règles Laravel côté API.</li>
+            <li>Contraintes documentées dans <code>docs/AMH_LOGIC_REFERENCE.md</code>.</li>
+            <li>Tests backend PHPUnit (unitaires et fonctionnels).</li>
+            <li>Journal d'audit et historique des statuts.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <div class="card-title">Exploitation</div>
+          <ul>
+            <li>Serveur LAN : <code>php artisan serve:lan</code>.</li>
+            <li>Workers : queue, scheduler et logs via scripts dédiés.</li>
+            <li>File d'attente en base pour les traitements lourds.</li>
+            <li>Vérification de santé : endpoint <code>/up</code>.</li>
+            <li>Release : <code>npm run release -- &lt;version&gt; "&lt;notes&gt;"</code>.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         26 — ANNEXE
+    ================================================================= -->
+    <section id="annexe">
+      <div class="section-head">
+        <h2><span class="idx">26</span>Annexe technique</h2>
+        <div class="hint">Repères pour les développeurs et l'exploitation</div>
+      </div>
+
+      <h3>Table des routes front</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Page</th><th>Route</th><th>Accès</th></tr></thead>
+          <tbody>
+            <tr><td>Connexion</td><td><code>/connexion</code></td><td>Public</td></tr>
+            <tr><td>Signature publique</td><td><code>/signature-client/:id</code></td><td>Public (lien signé)</td></tr>
+            <tr><td>Tableau de bord</td><td><code>/tableau-de-bord</code></td><td>Authentifié</td></tr>
+            <tr><td>Demandes</td><td><code>/demandes</code></td><td>Authentifié</td></tr>
+            <tr><td>Demandes traitées</td><td><code>/demandes-traitees</code></td><td>Installateur, vérificateur</td></tr>
+            <tr><td>Édition intervention</td><td><code>/interventions/:id/edition</code></td><td>Techniciens</td></tr>
+            <tr><td>Messages</td><td><code>/messages</code></td><td>Authentifié</td></tr>
+            <tr><td>Clients &amp; véhicules</td><td><code>/clients</code> (alias <code>/vehicules</code>)</td><td>Sauf techniciens</td></tr>
+            <tr><td>Chronotachygraphes</td><td><code>/tachygraphes</code></td><td>Admin</td></tr>
+            <tr><td>Utilisateurs</td><td><code>/utilisateurs</code></td><td>Admin</td></tr>
+            <tr><td>Profil</td><td><code>/profil</code></td><td>Authentifié</td></tr>
+            <tr><td>Paramètres admin</td><td><code>/admin/parametres</code></td><td>Admin</td></tr>
+            <tr><td>Configuration centre</td><td><code>/configuration-centre</code></td><td>Super admin</td></tr>
+            <tr><td>Sauvegardes</td><td><code>/backup-admin</code></td><td>Super admin</td></tr>
+            <tr><td>Licence MAC</td><td><code>/license/admin</code></td><td>Super admin</td></tr>
+            <tr><td>IP autorisées</td><td><code>/ip-whitelist</code></td><td>Super admin</td></tr>
+            <tr><td>Historique demandes</td><td><code>/demand_hystorique</code></td><td>Super admin</td></tr>
+            <tr><td>Espace signature</td><td><code>/espace-signature</code></td><td>Signature client</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Fichiers clés du projet</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Rôle</th><th>Chemin</th></tr></thead>
+          <tbody>
+            <tr><td>Routes API</td><td><code>backend/routes/api.php</code></td></tr>
+            <tr><td>Contrôleur demandes (workflow, PDF)</td><td><code>backend/app/Http/Controllers/Api/DemandeController.php</code></td></tr>
+            <tr><td>Authentification</td><td><code>backend/app/Http/Controllers/Api/AuthController.php</code></td></tr>
+            <tr><td>Photos documents</td><td><code>backend/app/Http/Controllers/Api/PhotoDocumentController.php</code></td></tr>
+            <tr><td>Client HTTP front</td><td><code>front/src/api/http.js</code></td></tr>
+            <tr><td>Routeur &amp; garde de rôles</td><td><code>front/src/router/index.js</code></td></tr>
+            <tr><td>Layout principal</td><td><code>front/src/layouts/MainLayout.vue</code></td></tr>
+            <tr><td>Assistant nouvelle demande</td><td><code>front/src/components/demande/DemandeWizard.vue</code></td></tr>
+            <tr><td>Garde-fou application native</td><td><code>front/src/utils/nativeAppGuard.js</code></td></tr>
+            <tr><td>Mise à jour applicative</td><td><code>front/src/composables/useAppUpdate.js</code></td></tr>
+            <tr><td>Notifications Android natives</td><td><code>front/android/app/src/main/java/com/amh/project/</code></td></tr>
+            <tr><td>Référence métier figée</td><td><code>docs/AMH_LOGIC_REFERENCE.md</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Commandes utiles</h3>
+      <pre><code># Backend
+php artisan migrate
+php artisan db:seed
+php artisan test
+php artisan serve:lan
+php artisan optimize:clear
+php artisan demandes:valider-ods 0019/26 --execute
+
+# Frontend
+npm run dev
+npx vitest run
+npm run build
+npm run release -- 2.0.2 "notes de version"</code></pre>
+
+      <h3>Comptes de démonstration (environnement de test)</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Compte</th><th>Rôle</th><th>Mot de passe</th></tr></thead>
+          <tbody>
+            <tr><td><code>installateur1@amh.ma</code></td><td>Installateur</td><td><code>password</code></td></tr>
+            <tr><td><code>verificateur1@amh.ma</code></td><td>Vérificateur</td><td><code>password</code></td></tr>
+            <tr><td><code>rtc1@amh.ma</code></td><td>RTC</td><td><code>password</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout danger">
+        <span class="ico">🔒</span>
+        <div>Ces comptes sont destinés aux environnements de démonstration / recette. Ne pas les utiliser en production et ne pas diffuser ce document à l'extérieur du centre.</div>
+      </div>
+
+      <h3>Artefacts de release</h3>
+      <ul>
+        <li><strong>Windows</strong> : <code>front/src-tauri/target/release/bundle/nsis/AMH-Contrôle_&lt;version&gt;_x64-setup.exe</code></li>
+        <li><strong>Android</strong> : <code>front/android/app/build/outputs/apk/debug/AMH-Controle_&lt;version&gt;.apk</code></li>
+        <li><strong>Manifeste</strong> : <code>front/src-tauri/latest.json</code> (signatures Windows et Android)</li>
+        <li><strong>Publication</strong> : dépôt <code>amh-controle-releases</code>, dossier <code>v&lt;version&gt;/</code></li>
+      </ul>
+    </section>
+
+    <footer class="footer">
+      <div>AMH Contrôle — Documentation fonctionnelle interne · Version 2.0.1</div>
+      <div>Dernière mise à jour : 30/11/2026 · Généré depuis le code source du dépôt</div>
+    </footer>
+  </main>
+</div>
+
+<script>
+  // Menu mobile
+  const sidebar = document.getElementById('sidebar');
+  const menuBtn = document.getElementById('menuBtn');
+  menuBtn.addEventListener('click', () => sidebar.classList.toggle('open'));
+  sidebar.addEventListener('click', (e) => {
+    if (e.target.tagName === 'A' && window.innerWidth <= 980) sidebar.classList.remove('open');
+  });
+
+  // Filtre du menu des pages
+  const navSearch = document.getElementById('navSearch');
+  const pagesNav = document.getElementById('pagesNav');
+  navSearch.addEventListener('input', () => {
+    const q = navSearch.value.trim().toLowerCase();
+    pagesNav.querySelectorAll('li').forEach((li) => {
+      const label = li.textContent.toLowerCase();
+      li.style.display = !q || label.includes(q) ? '' : 'none';
+    });
+  });
+
+  // Surlignage du lien actif au défilement
+  const links = Array.from(document.querySelectorAll('.side-nav a[href^="#"]'));
+  const targets = links
+    .map((a) => document.querySelector(a.getAttribute('href')))
+    .filter(Boolean);
+
+  const setActive = () => {
+    let current = targets[0];
+    const offset = 90;
+    for (const t of targets) {
+      if (t.getBoundingClientRect().top <= offset) current = t;
+    }
+    links.forEach((a) => {
+      a.classList.toggle('active', current && a.getAttribute('href') === '#' + current.id);
+    });
+  };
+  window.addEventListener('scroll', setActive, { passive: true });
+  setActive();
+</script>
+</body>
+</html>
