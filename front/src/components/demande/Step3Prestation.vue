@@ -195,8 +195,33 @@ watch(
 const INSTALLATEUR_OPT = { label: 'Installateur', value: 'installateur' }
 const VERIFICATEUR_OPT = { label: 'Vérificateur', value: 'verificateur' }
 
+function normalizeTypeCode(code) {
+  const c = String(code ?? '').toLowerCase().trim()
+  if (c === 'installation' || c === 'inst+vai' || c === 'installation+vai') return 'installation'
+  if (c === 'vp') return 'vp'
+  if (c === 'vai') return 'vai'
+  return c
+}
+
+function typeLabelForChoice(choice) {
+  const code = choice === 'vp' ? 'vp' : 'installation'
+  const rows = props.demandeTypes || []
+  const row =
+    rows.find((t) => t?.actif && normalizeTypeCode(t.code) === code) ||
+    rows.find((t) => normalizeTypeCode(t.code) === code)
+  // Affichage demandé : colonne code de demande_types
+  return row?.code || row?.libelle || (choice === 'vp' ? 'VP' : 'Installation + VAI')
+}
+
 /** Options affichées : masquer « VAI seul » (parcours frontal uniquement — API / schéma inchangés). */
-const prestationOptions = PRESTATION_CHOICE_OPTIONS.filter((o) => o.value !== 'vai')
+const prestationOptions = computed(() =>
+  PRESTATION_CHOICE_OPTIONS
+    .filter((o) => o.value !== 'vai')
+    .map((o) => ({
+      ...o,
+      label: typeLabelForChoice(o.value),
+    })),
+)
 
 /** Retire un ancien choix « vai » (brouillon) : option non plus proposée. */
 function clearHiddenVaiChoice() {
@@ -235,11 +260,15 @@ function onPrestationChoice(choice) {
 }
 
 function typeIdForCode(code) {
-  const row = props.demandeTypes.find((t) => t.code === code)
+  const target = normalizeTypeCode(code)
+  const rows = props.demandeTypes || []
+  const row =
+    rows.find((t) => t?.actif && normalizeTypeCode(t.code) === target) ||
+    rows.find((t) => normalizeTypeCode(t.code) === target)
   if (row?.id != null) return Number(row.id)
-  const defaultRow = DEFAULT_DEMANDE_TYPES.find((t) => t.code === code)
+  const defaultRow = DEFAULT_DEMANDE_TYPES.find((t) => normalizeTypeCode(t.code) === target)
   if (defaultRow?.id != null) return Number(defaultRow.id)
-  return code === 'installation' ? 1 : (code === 'vp' ? 3 : null)
+  return target === 'installation' ? 1 : (target === 'vp' ? 3 : null)
 }
 
 function syncFromPrestationChoice(choice) {

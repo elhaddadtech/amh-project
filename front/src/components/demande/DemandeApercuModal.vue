@@ -912,7 +912,7 @@
           color="primary"
           label="Confirmer"
           :loading="changeTypeSubmitting"
-          :disable="!changeTypeSelected || changeTypeSelected === currentTypeDemandeId"
+          :disable="!changeTypeSelected || String(changeTypeSelected) === String(currentTypeDemandeId ?? '')"
           @click="submitChangeType"
         />
       </q-card-actions>
@@ -1107,20 +1107,46 @@ const demandePrestationLabel = computed(() => formatDemandePrestationLabel(detai
 const currentTypeDemandeId = computed(() => detail.value?.demande_type?.id ?? null)
 
 const demandeTypesAvailable = ref([])
+function normalizeDemandeTypeCode(code) {
+  const c = String(code ?? '').toLowerCase().trim()
+  if (c === 'installation' || c === 'inst+vai' || c === 'installation+vai') return 'installation'
+  if (c === 'vp') return 'vp'
+  if (c === 'vai') return 'vai'
+  return c
+}
+
+function demandeTypeDisplayLabel(t) {
+  // Affichage demandé : colonne code de demande_types (fallback libelle/id)
+  return t?.code || t?.libelle || String(t?.id ?? '')
+}
+
 const changeTypeOptions = computed(() => {
-  const currentCode = String(detail.value?.demande_type?.code ?? '').toLowerCase()
+  const currentCode = normalizeDemandeTypeCode(detail.value?.demande_type?.code)
+  const currentId = currentTypeDemandeId.value ?? detail.value?.type_demande_id ?? null
   const isValidee = detail.value?.statut === 'validee'
-  return demandeTypesAvailable.value
-    .filter((t) => t.actif)
-    .map((t) => {
-      const tCode = String(t.code ?? '').toLowerCase()
-      const disabled = currentCode === 'vp' && tCode === 'installation' && isValidee
-      return {
-        label: disabled ? `${t.libelle || t.code} (demande déjà validée)` : t.libelle || t.code,
-        value: t.id,
-        disable: disabled,
-      }
-    })
+  const activeTypes = (demandeTypesAvailable.value || []).filter((t) => t.actif)
+
+  // Garder le type actuel dans la liste même s'il est inactif (sinon impossible de le présélectionner)
+  const currentRow = (demandeTypesAvailable.value || []).find((t) =>
+    (currentId != null && String(t.id) === String(currentId)) ||
+    (currentCode && normalizeDemandeTypeCode(t.code) === currentCode),
+  )
+  const types = (currentRow && !activeTypes.some((t) => String(t.id) === String(currentRow.id)))
+    ? [currentRow, ...activeTypes]
+    : activeTypes
+
+  return types.map((t) => {
+    const tCode = normalizeDemandeTypeCode(t.code)
+    const disabled = currentCode === 'vp' && tCode === 'installation' && isValidee
+    // Source: demande_types (actif=1) — affichage colonne code
+    const label = demandeTypeDisplayLabel(t)
+    return {
+      label: disabled ? `${label} (demande déjà validée)` : label,
+      value: t.id,
+      code: t.code,
+      disable: disabled,
+    }
+  })
 })
 
 async function loadDemandeTypesForChange() {
@@ -1140,13 +1166,19 @@ async function loadDemandeTypesForChange() {
 
 async function openChangeTypeDialog() {
   await loadDemandeTypesForChange()
-  changeTypeSelected.value = currentTypeDemandeId.value
+  const currentId = currentTypeDemandeId.value ?? detail.value?.type_demande_id ?? null
+  const currentCode = normalizeDemandeTypeCode(detail.value?.demande_type?.code)
+  const match =
+    (demandeTypesAvailable.value || []).find((t) => currentId != null && String(t.id) === String(currentId)) ||
+    (demandeTypesAvailable.value || []).find((t) => currentCode !== '' && normalizeDemandeTypeCode(t.code) === currentCode)
+  // Utiliser exactement la valeur de l'option (même type) pour que q-option-group présélectionne
+  changeTypeSelected.value = match ? match.id : (currentId ?? null)
   changeTypeDialogOpen.value = true
 }
 
 async function submitChangeType() {
   if (!changeTypeSelected.value || !detail.value?.id) return
-  if (changeTypeSelected.value === currentTypeDemandeId.value) return
+  if (String(changeTypeSelected.value) === String(currentTypeDemandeId.value ?? '')) return
 
   changeTypeSubmitting.value = true
   try {
