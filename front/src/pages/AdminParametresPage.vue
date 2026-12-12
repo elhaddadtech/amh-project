@@ -247,9 +247,9 @@
                       </div>
                       <div class="col">
                         <div class="text-body2 text-weight-medium">{{ x.question_text }}</div>
-                        <div class="text-caption text-grey-6 q-mt-xs">
-                          <q-icon name="label" size="12px" class="q-mr-xs" />
-                          {{ x.type_reponse }}
+                        <div class="text-caption text-grey-6 q-mt-xs row items-center q-gutter-x-sm">
+                          <span><q-icon name="label" size="12px" class="q-mr-xs" />{{ x.type_reponse }}</span>
+                          <q-badge v-if="isSuperAdminQuestions" outline :color="(x.type || 'refus') === 'nok' ? 'orange-8' : 'negative'" :label="(x.type || 'refus') === 'nok' ? 'NOK' : 'Refus'" />
                         </div>
                       </div>
                       <q-chip
@@ -772,6 +772,21 @@
     />
     <q-input v-model="qForm.question_text" type="textarea" outlined dense label="Texte" class="q-mb-sm" />
     <q-select v-model="qForm.type_reponse" :options="['ok_nok', 'valeur', 'texte', 'select']" outlined dense label="Type réponse" class="q-mb-sm" />
+    <q-select
+      v-if="isSuperAdminQuestions"
+      v-model="qForm.type"
+      :options="[
+        { label: 'Refus (classement Refus)', value: 'refus' },
+        { label: 'NOK (classement Non conforme)', value: 'nok' },
+      ]"
+      emit-value
+      map-options
+      outlined
+      dense
+      label="Type de non-conformité"
+      class="q-mb-sm"
+      hint="Visible superadmin uniquement : détermine le classement quand la réponse est non conforme."
+    />
     <q-input v-model.number="qForm.ordre" type="number" outlined dense label="Ordre" class="q-mb-sm" />
     <q-toggle
       v-model="qForm.actif"
@@ -846,6 +861,7 @@ import http from '../api/http'
 import { useNotificationStore } from '../stores/notification'
 import { useChronoReferencesStore } from '../stores/chronoReferences'
 import { useDataRefreshListener } from '../composables/useDataRefreshListener'
+import { useAuthStore } from '../stores/auth'
 import LazyModalLoader from '../components/ui/LazyModalLoader.vue'
 
 const ModalForm = defineAsyncComponent({
@@ -857,7 +873,14 @@ const ModalForm = defineAsyncComponent({
 
 const notify = useNotificationStore()
 const chronoRefsStore = useChronoReferencesStore()
+const authStore = useAuthStore()
 const $q = useQuasar()
+
+const isSuperAdminQuestions = computed(() => {
+  const email = String(authStore.user?.email || '').trim().toLowerCase()
+  const role = String(authStore.user?.role || '').trim().toLowerCase()
+  return role === 'super_admin' || email === 'a.elhaddad@uca.ac.ma'
+})
 
 const chronoManage = computed(() => ({
   marques: chronoRefsStore.adminMarques,
@@ -1155,6 +1178,9 @@ async function loadQuestions() {
   try {
     const { data } = await http.get('/admin/questions')
     questions.value = asList(data)
+  } catch (e) {
+    notify.error(e?.response?.data?.message || 'Impossible de charger les questions.')
+    questions.value = []
   } finally {
     loadingQuestions.value = false
   }
@@ -1178,6 +1204,9 @@ async function loadMateriels() {
   try {
     const { data } = await http.get('/admin/materiels-controle')
     materiels.value = asList(data)
+  } catch (e) {
+    notify.error(e?.response?.data?.message || 'Impossible de charger les matériels.')
+    materiels.value = []
   } finally {
     loadingMateriels.value = false
   }
@@ -1472,7 +1501,11 @@ async function delVmax(row) {
 watch(
   () => tab.value,
   (t) => {
-    if (t === 'chrono') loadChronoManage()
+    if (t === 'chrono') {
+      loadChronoManage().catch((e) => {
+        console.error('loadChronoManage error', e)
+      })
+    }
   },
 )
 
@@ -1498,6 +1531,7 @@ function openQ(row) {
   if (row) {
     qForm.value = {
       ...row,
+      type: row?.type === 'nok' ? 'nok' : 'refus',
       categorie: String(row.categorie || '').toUpperCase(),
       actif: !(row?.actif === false || row?.actif === 0 || row?.actif === '0'),
     }
@@ -1689,11 +1723,18 @@ async function delM(x) {
 }
 
 async function refreshAdminData() {
-  await Promise.all([loadQuestions(), loadMateriels(), loadMarquesPneu()])
-  if (tab.value === 'chrono') await loadChronoManage()
+  try {
+    await Promise.all([loadQuestions(), loadMateriels(), loadMarquesPneu()])
+    if (tab.value === 'chrono') await loadChronoManage()
+  } catch (e) {
+    console.error('AdminParametres refresh error', e)
+    notify.error('Impossible de charger les paramètres admin.')
+  }
 }
 
-onMounted(refreshAdminData)
+onMounted(() => {
+  void refreshAdminData()
+})
 useDataRefreshListener(refreshAdminData)
 </script>
 

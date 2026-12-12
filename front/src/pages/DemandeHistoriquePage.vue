@@ -769,14 +769,14 @@
         <div class="proof-photos-grid">
           <div
             v-for="ph in photosDocuments"
-            :key="ph.id"
+            :key="photoKey(ph)"
             class="proof-photo-item"
             @click="openPhoto($event, ph)"
           >
             <div class="proof-photo-wrapper">
               <q-img
-                v-if="photoBlobUrls[ph.id]"
-                :src="photoBlobUrls[ph.id]"
+                v-if="photoBlobUrls[photoKey(ph)]"
+                :src="photoBlobUrls[photoKey(ph)]"
                 :alt="photoLabel(ph)"
                 fit="cover"
                 class="proof-photo-img"
@@ -787,7 +787,7 @@
                   <span class="overlay-text">Agrandir</span>
                 </div>
               </q-img>
-              <div v-else-if="nonImagePhotoIds.has(ph.id)" class="proof-file-placeholder column flex-center">
+              <div v-else-if="nonImagePhotoIds.has(photoKey(ph))" class="proof-file-placeholder column flex-center">
                 <q-icon :name="photoFileIcon(ph)" size="36px" color="primary" />
                 <div class="file-ext-pill q-mt-xs">{{ photoFileExt(ph) || 'FICHIER' }}</div>
                 <div class="text-caption text-grey-7 q-mt-xs">Cliquer pour ouvrir</div>
@@ -805,9 +805,25 @@
 
             <div class="proof-photo-caption">
               <div class="caption-title" :title="photoLabel(ph)">{{ photoLabel(ph) }}</div>
-              <div class="caption-action">
-                <q-icon name="visibility" size="13px" class="q-mr-xs" />
-                <span>Visualiser</span>
+              <div class="row items-center justify-between q-mt-xs">
+                <div class="caption-action">
+                  <q-icon name="visibility" size="13px" class="q-mr-xs" />
+                  <span>Visualiser</span>
+                </div>
+                <q-btn
+                  flat
+                  dense
+                  round
+                  size="sm"
+                  color="primary"
+                  icon="download"
+                  aria-label="Télécharger l'image"
+                  :disable="loadingPhotoKeys.has(photoKey(ph)) || (!photoBlobUrls[photoKey(ph)] && ph?.id == null && !ph?.url)"
+                  :loading="downloadingPhotoKey === photoKey(ph)"
+                  @click.stop="downloadPhoto(ph)"
+                >
+                  <q-tooltip>Télécharger l'image</q-tooltip>
+                </q-btn>
               </div>
             </div>
           </div>
@@ -1054,6 +1070,19 @@
           @pointermove.stop
           @wheel.stop
         >
+          <q-btn
+            v-if="viewer.photo || viewer.src"
+            round
+            dense
+            color="white"
+            text-color="dark"
+            icon="download"
+            aria-label="Télécharger l'image"
+            :loading="viewer.photo ? downloadingPhotoKey === photoKey(viewer.photo) : false"
+            @click.stop="downloadViewerPhoto"
+          >
+            <q-tooltip>Télécharger l'image</q-tooltip>
+          </q-btn>
           <q-btn round dense color="white" text-color="dark" icon="zoom_in" @click.stop="zoomStep(1.25)">
             <q-tooltip>Zoom avant (+)</q-tooltip>
           </q-btn>
@@ -1080,6 +1109,7 @@ import { useRoute, useRouter } from 'vue-router'
 import http, { getApiErrorMessage } from '../api/http'
 import { useAuthStore } from '../stores/auth'
 import { withNativeCopyAllowed } from '../utils/nativeAppGuard'
+import { downloadPhotoFile } from '../utils/downloadPhotoFile'
 
 const $q = useQuasar()
 
@@ -1515,30 +1545,38 @@ const photosDocuments = computed(() => {
 
 const photoBlobUrls = ref({})
 const nonImagePhotoIds = ref(new Set())
+const loadingPhotoKeys = ref(new Set())
+const downloadingPhotoKey = ref('')
 let photoBlobGen = 0
+
+function photoKey(ph) {
+  const isVehicule = ph?.intervention_id != null || Boolean(ph?.type_photo)
+  return `${isVehicule ? 'veh' : 'doc'}-${ph?.id ?? ''}`
+}
 
 function photoLabel(ph) {
   return ph.description || ph.type_document || ph.type_photo || 'Fichier'
 }
 
 function photoFileExt(ph) {
-  const src = String(ph.url || '')
+  const src = String(ph?.chemin_fichier || ph?.url || '')
   const m = src.match(/\.([a-z0-9]{2,5})(?:\?|$)/i)
   return m ? m[1].toUpperCase() : ''
 }
 
 function photoFileIcon(ph) {
-  return /\.pdf(?:\?|$)/i.test(String(ph.url || '')) ? 'picture_as_pdf' : 'insert_drive_file'
+  return /\.pdf(?:\?|$)/i.test(String(ph?.chemin_fichier || ph?.url || '')) ? 'picture_as_pdf' : 'insert_drive_file'
 }
 
 function onPhotoImgError(ph) {
-  if (!photoBlobUrls.value[ph.id]) return
-  const url = photoBlobUrls.value[ph.id]
-  delete photoBlobUrls.value[ph.id]
+  const key = photoKey(ph)
+  if (!photoBlobUrls.value[key]) return
+  const url = photoBlobUrls.value[key]
+  delete photoBlobUrls.value[key]
   photoBlobUrls.value = { ...photoBlobUrls.value }
   if (url.startsWith('blob:')) URL.revokeObjectURL(url)
   const next = new Set(nonImagePhotoIds.value)
-  next.add(ph.id)
+  next.add(key)
   nonImagePhotoIds.value = next
 }
 
@@ -1550,6 +1588,7 @@ function revokePhotoBlobs() {
   })
   photoBlobUrls.value = {}
   nonImagePhotoIds.value = new Set()
+  loadingPhotoKeys.value = new Set()
 }
 
 async function loadPhotoBlobs() {
@@ -1559,10 +1598,13 @@ async function loadPhotoBlobs() {
   revokePhotoBlobs()
   const map = {}
   const files = new Set()
+  loadingPhotoKeys.value = new Set(all.map((ph) => photoKey(ph)))
   await Promise.all(
     all.map(async (ph) => {
+      const key = photoKey(ph)
       try {
-        const endpoint = ph.type_photo
+        const isVehicule = ph?.intervention_id != null || Boolean(ph?.type_photo)
+        const endpoint = isVehicule
           ? `/photos-vehicule/${ph.id}/fichier`
           : `/photos-documents/${ph.id}/fichier`
         const { data } = await http.get(endpoint, {
@@ -1576,24 +1618,31 @@ async function loadPhotoBlobs() {
         // On tente l'affichage image dès qu'il y a des octets, même sans Content-Type fiable ;
         // le <img> @error basculera la carte en mode « fichier » si ce n'est pas une image.
         if (size > 0 && (mime.startsWith('image/') || mime === '' || mime === 'application/octet-stream')) {
-          map[ph.id] = URL.createObjectURL(new Blob([data], { type: mime.startsWith('image/') ? mime : 'image/jpeg' }))
+          map[key] = URL.createObjectURL(new Blob([data], { type: mime.startsWith('image/') ? mime : 'image/jpeg' }))
         } else {
-          files.add(ph.id)
+          files.add(key)
         }
       } catch {
         // fichier inaccessible -> affiche une carte fichier au lieu d'un chargement infini
-        if (gen === photoBlobGen) files.add(ph.id)
+        if (gen === photoBlobGen) files.add(key)
+      } finally {
+        if (gen === photoBlobGen && loadingPhotoKeys.value.has(key)) {
+          const nextLoading = new Set(loadingPhotoKeys.value)
+          nextLoading.delete(key)
+          loadingPhotoKeys.value = nextLoading
+        }
       }
     }),
   )
   if (gen === photoBlobGen) {
     photoBlobUrls.value = map
     nonImagePhotoIds.value = files
+    loadingPhotoKeys.value = new Set()
   }
 }
 
 /** Visionneuse intégrée : zoom +/-, molette, déplacement — sans quitter la page. */
-const viewer = reactive({ open: false, src: '', scale: 1, tx: 0, ty: 0 })
+const viewer = reactive({ open: false, src: '', photo: null, scale: 1, tx: 0, ty: 0 })
 let viewerDrag = null
 
 const viewerImgStyle = computed(() => ({
@@ -1611,12 +1660,45 @@ function resetViewerTransform() {
 }
 
 function openPhoto(event, ph) {
-  const blobSrc = photoBlobUrls.value[ph.id]
+  const blobSrc = photoBlobUrls.value[photoKey(ph)]
   if (!blobSrc) return // fichier non-image ou inaccessible : lien natif (nouvel onglet)
   event.preventDefault()
   viewer.src = blobSrc
+  viewer.photo = ph
   resetViewerTransform()
   viewer.open = true
+}
+
+async function downloadPhoto(ph) {
+  if (!ph) return
+  const key = photoKey(ph)
+  if (downloadingPhotoKey.value === key) return
+  downloadingPhotoKey.value = key
+  try {
+    await downloadPhotoFile(ph, {
+      url: photoBlobUrls.value[key] || ph?.url || '',
+      filename: photoLabel(ph) || `photo-${ph.id}`,
+    })
+  } catch (e) {
+    console.error('Download history photo failed', e)
+    $q.notify({ type: 'negative', message: 'Impossible de télécharger cette image.' })
+  } finally {
+    if (downloadingPhotoKey.value === key) {
+      downloadingPhotoKey.value = ''
+    }
+  }
+}
+
+function downloadViewerPhoto() {
+  if (viewer.photo) {
+    downloadPhoto(viewer.photo)
+    return
+  }
+  if (viewer.src) {
+    downloadPhotoFile(null, { url: viewer.src, filename: 'photo' }).catch((e) => {
+      console.error('Download viewer photo failed', e)
+    })
+  }
 }
 
 function zoomStep(factor) {
@@ -2947,8 +3029,9 @@ function interventionSections(iv) {
 .proof-photo-caption {
   padding: 10px 12px;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
   background: #ffffff;
   border-top: 1px solid #f1f5f9;
 }
@@ -2960,7 +3043,8 @@ function interventionSections(iv) {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  flex: 1;
+  min-width: 0;
+  width: 100%;
 }
 
 .caption-action {

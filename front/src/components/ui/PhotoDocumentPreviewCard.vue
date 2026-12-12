@@ -22,7 +22,20 @@
             Aperçu indisponible
           </div>
         </template>
-        <div class="absolute-top-right q-pa-xs">
+        <div class="absolute-top-right q-pa-xs row q-gutter-xs">
+          <q-btn
+            round
+            dense
+            flat
+            icon="download"
+            color="white"
+            class="photo-doc-preview__fs-btn"
+            aria-label="Télécharger l'image"
+            :loading="downloading"
+            @click.stop="onDownload"
+          >
+            <q-tooltip>Télécharger l'image</q-tooltip>
+          </q-btn>
           <q-btn
             round
             dense
@@ -65,6 +78,7 @@
 <script setup>
 import { ref } from 'vue'
 import PhotoFullscreenViewer from './PhotoFullscreenViewer.vue'
+import { downloadPhotoFile } from '../../utils/downloadPhotoFile'
 
 const props = defineProps({
   previewUrl: { type: String, default: '' },
@@ -74,10 +88,26 @@ const props = defineProps({
 })
 
 const viewerOpen = ref(false)
+const downloading = ref(false)
 
 function openViewer() {
   if (!props.previewUrl) return
   viewerOpen.value = true
+}
+
+async function onDownload() {
+  if (!props.previewUrl || downloading.value) return
+  downloading.value = true
+  try {
+    await downloadPhotoFile(null, {
+      url: props.previewUrl,
+      filename: props.viewerTitle || 'document',
+    })
+  } catch (e) {
+    console.error('Download photo failed', e)
+  } finally {
+    downloading.value = false
+  }
 }
 </script>
 

@@ -161,7 +161,23 @@
                         class="bg-grey-3"
                         style="cursor: zoom-in"
                         @click="openCarteViewer(doc)"
-                      />
+                      >
+                        <div class="absolute-top-right q-pa-xs">
+                          <q-btn
+                            round
+                            dense
+                            flat
+                            size="sm"
+                            icon="download"
+                            color="white"
+                            style="background: rgba(0, 0, 0, 0.45)"
+                            aria-label="Télécharger l'image"
+                            @click.stop="downloadCarteDoc(doc)"
+                          >
+                            <q-tooltip>Télécharger l'image</q-tooltip>
+                          </q-btn>
+                        </div>
+                      </q-img>
                       <div v-else class="carte-thumb-placeholder bg-grey-3 flex flex-center" style="height: 50px">
                         <q-spinner color="primary" size="20px" />
                       </div>
@@ -219,6 +235,7 @@ import http from '../../api/http'
 import { formatManualDateFrInput, manualDateFieldDisplay, parseManualDateFrToIso } from '../../utils/manualDateFr'
 import PhotoPairUploader from '../ui/PhotoPairUploader.vue'
 import PhotoFullscreenViewer from '../ui/PhotoFullscreenViewer.vue'
+import { downloadPhotoFile } from '../../utils/downloadPhotoFile'
 
 const authStore = useAuthStore()
 const { values } = useFormContext()
@@ -253,6 +270,16 @@ function openCarteViewer(doc) {
   viewerUrl.value = url
   viewerTitle.value = doc.description || `Carte grise #${doc.id}`
   viewerOpen.value = true
+}
+
+async function downloadCarteDoc(doc) {
+  const url = cartePreviewById.value[doc.id]
+  if (!url) return
+  try {
+    await downloadPhotoFile(doc, { url, filename: doc.description || `carte-grise-${doc.id}` })
+  } catch (e) {
+    console.error('Download carte grise failed', e)
+  }
 }
 
 /** URLs blob : le endpoint fichier exige Bearer ; `<img>` ne l’envoie pas sans ce chargement axios. */

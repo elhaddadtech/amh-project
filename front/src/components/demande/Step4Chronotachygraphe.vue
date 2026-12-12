@@ -243,7 +243,23 @@
                           class="bg-grey-3"
                           style="cursor: zoom-in"
                           @click="openCarnetViewer(doc)"
-                        />
+                        >
+                          <div class="absolute-top-right q-pa-xs">
+                            <q-btn
+                              round
+                              dense
+                              flat
+                              size="sm"
+                              icon="download"
+                              color="white"
+                              style="background: rgba(0, 0, 0, 0.45)"
+                              aria-label="Télécharger l'image"
+                              @click.stop="downloadCarnetDoc(doc)"
+                            >
+                              <q-tooltip>Télécharger l'image</q-tooltip>
+                            </q-btn>
+                          </div>
+                        </q-img>
                         <div v-else class="carte-thumb-placeholder bg-grey-3 flex flex-center" style="height: 50px">
                           <q-spinner color="primary" size="20px" />
                         </div>
@@ -285,6 +301,7 @@ import {
 import http from '../../api/http'
 import PhotoPairUploader from '../ui/PhotoPairUploader.vue'
 import PhotoFullscreenViewer from '../ui/PhotoFullscreenViewer.vue'
+import { downloadPhotoFile } from '../../utils/downloadPhotoFile'
 import { useAuthStore } from '../../stores/auth'
 import {
   getChronoMarquesList,
@@ -341,6 +358,16 @@ function openCarnetViewer(doc) {
   viewerUrl.value = url
   viewerTitle.value = doc.description || `Carnet métrologique #${doc.id}`
   viewerOpen.value = true
+}
+
+async function downloadCarnetDoc(doc) {
+  const url = carnetPreviewById.value[doc.id]
+  if (!url) return
+  try {
+    await downloadPhotoFile(doc, { url, filename: doc.description || `carnet-metrologique-${doc.id}` })
+  } catch (e) {
+    console.error('Download carnet failed', e)
+  }
 }
 
 /** Voir Step2Vehicule : Bearer requis pour le fichier ; pas d’Authorization sur `<img>`. */

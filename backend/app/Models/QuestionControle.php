@@ -15,6 +15,7 @@ class QuestionControle extends Model
 
     protected $fillable = [
         'categorie',
+        'type',
         'question_text',
         'type_reponse',
         'options_select',

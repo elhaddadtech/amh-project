@@ -33,31 +33,21 @@ class QuestionControleController extends Controller
 
         $data = $request->validate([
             'categorie' => ['required', 'string', 'max:50'],
+            'type' => ['nullable', Rule::in(['refus', 'nok'])],
             'question_text' => ['required', 'string'],
             'type_reponse' => ['required', Rule::in(['ok_nok', 'valeur', 'texte', 'select'])],
             'options_select' => ['nullable', 'array'],
             'seuil_vai' => ['nullable', 'numeric'],
             'seuil_vp' => ['nullable', 'numeric'],
-            'ordre' => ['sometimes', 'integer', 'min:0'],
-            'obligatoire' => ['sometimes', 'boolean'],
-            'actif' => ['sometimes', 'boolean'],
+            'ordre' => ['nullable', 'integer', 'min:0'],
+            'obligatoire' => ['boolean'],
+            'actif' => ['boolean'],
         ]);
 
         $data['created_by'] = $request->user()->id;
-        if (! isset($data['ordre'])) {
-            $data['ordre'] = (int) (QuestionControle::query()->where('categorie', $data['categorie'])->max('ordre') ?? 0) + 1;
-        }
+        $data['type'] = $data['type'] ?? 'refus';
 
-        $q = QuestionControle::query()->create($data);
-
-        return response()->json($q, 201);
-    }
-
-    public function show(Request $request, QuestionControle $question): JsonResponse
-    {
-        $this->authorize('view', $question);
-
-        return response()->json($question);
+        return response()->json(QuestionControle::query()->create($data), 201);
     }
 
     public function update(Request $request, QuestionControle $question): JsonResponse
@@ -65,15 +55,16 @@ class QuestionControleController extends Controller
         $this->authorize('update', $question);
 
         $data = $request->validate([
-            'categorie' => ['sometimes', 'string', 'max:50'],
-            'question_text' => ['sometimes', 'string'],
-            'type_reponse' => ['sometimes', Rule::in(['ok_nok', 'valeur', 'texte', 'select'])],
+            'categorie' => ['sometimes', 'required', 'string', 'max:50'],
+            'type' => ['nullable', Rule::in(['refus', 'nok'])],
+            'question_text' => ['sometimes', 'required', 'string'],
+            'type_reponse' => ['sometimes', 'required', Rule::in(['ok_nok', 'valeur', 'texte', 'select'])],
             'options_select' => ['nullable', 'array'],
             'seuil_vai' => ['nullable', 'numeric'],
             'seuil_vp' => ['nullable', 'numeric'],
-            'ordre' => ['sometimes', 'integer', 'min:0'],
-            'obligatoire' => ['sometimes', 'boolean'],
-            'actif' => ['sometimes', 'boolean'],
+            'ordre' => ['nullable', 'integer', 'min:0'],
+            'obligatoire' => ['boolean'],
+            'actif' => ['boolean'],
         ]);
 
         $question->update($data);
@@ -81,21 +72,12 @@ class QuestionControleController extends Controller
         return response()->json($question->fresh());
     }
 
-    public function destroy(Request $request, QuestionControle $question): JsonResponse
-    {
-        $this->authorize('delete', $question);
-
-        $question->delete();
-
-        return response()->json(['message' => 'Question supprimée.']);
-    }
-
     public function reorder(Request $request): JsonResponse
     {
-        $this->authorize('reorder', QuestionControle::class);
+        $this->authorize('update', QuestionControle::class);
 
         $data = $request->validate([
-            'ids' => ['required', 'array', 'min:1'],
+            'ids' => ['required', 'array'],
             'ids.*' => ['integer', 'exists:questions_controle,id'],
         ]);
 
@@ -103,6 +85,14 @@ class QuestionControleController extends Controller
             QuestionControle::query()->whereKey($id)->update(['ordre' => $index + 1]);
         }
 
-        return response()->json(['message' => 'Ordre mis à jour.']);
+        return response()->json(['ok' => true]);
+    }
+
+    public function destroy(QuestionControle $question): JsonResponse
+    {
+        $this->authorize('delete', $question);
+        $question->delete();
+
+        return response()->json(['message' => 'Question supprimée.']);
     }
 }

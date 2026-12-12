@@ -1381,6 +1381,7 @@ function sectionPhotosForDisplay(section) {
   const fromDemande = carnetMetrologiqueDocuments.value.map((doc) => ({
     id: `demande-${doc.id}`,
     url: doc.url,
+    chemin_fichier: doc.chemin_fichier || doc.cheminFichier || '',
     description: `${doc.description || 'Carnet métrologique'} (fiche demande)`,
     type_photo: 'carnet_metrologique',
   }))

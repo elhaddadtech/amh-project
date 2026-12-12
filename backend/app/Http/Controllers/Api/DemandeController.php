@@ -199,11 +199,15 @@ class DemandeController extends Controller {
     $countRefusRequest->setUserResolver(fn() => $request->user());
     $countNcRequest = Request::create($request->path(), 'GET', array_merge($countBase, ['tab' => 'non_conformes']));
     $countNcRequest->setUserResolver(fn() => $request->user());
+    $countNokRequest = Request::create($request->path(), 'GET', array_merge($countBase, ['tab' => 'nok']));
+    $countNokRequest->setUserResolver(fn() => $request->user());
 
     $countRefusQuery = Demande::query();
     $this->applyDemandeIndexFilters($countRefusQuery, $countRefusRequest);
     $countNcQuery = Demande::query();
     $this->applyDemandeIndexFilters($countNcQuery, $countNcRequest);
+    $countNokQuery = Demande::query();
+    $this->applyDemandeIndexFilters($countNokQuery, $countNokRequest);
 
     $countSignaleesRequest = Request::create($request->path(), 'GET', array_merge($countBase, ['tab' => 'signalees_reaffectation']));
     $countSignaleesRequest->setUserResolver(fn() => $request->user());
@@ -219,6 +223,7 @@ class DemandeController extends Controller {
       /* Onglet « Refus client » masqué pour les techniciens : ne pas confondre avec leurs rejets terrain. */
       'rejetees_count'                => $isTechOnly ? 0 : $countRefusQuery->count(),
       'non_conformes_count'           => $countNcQuery->count(),
+      'nok_count'                     => $countNokQuery->count(),
       'signalees_reaffectation_count' => ($isTechOnly || !$canVoirSignalees) ? 0 : $countSignaleesQuery->count(),
       'attente_action_dv_count'       => ($isTechOnly || !$canVoirSignalees) ? 0 : $countAttenteDvQuery->count(),
     ];
@@ -311,6 +316,10 @@ class DemandeController extends Controller {
       $query->whereRejetNonConforme();
     }
 
+    if ($tab === 'nok' && !$isTechOnly) {
+      $query->whereRejetNok();
+    }
+
     if ($tab === 'signalees_reaffectation') {
       if ($isTechOnly || !$user->hasRole(['admin', 'dv'])) {
         $query->whereRaw('1 = 0');
@@ -352,7 +361,17 @@ class DemandeController extends Controller {
     if ($statut && $excludeRejeteeFromMix && $statut === 'rejetee') {
       $statut = null;
     }
-    if ($statut) {
+    if ($statut === 'nok') {
+      $query->whereRejetNok();
+      $statut = null;
+    } elseif ($statut === 'non_conforme') {
+      // Legacy/UI label "non_conforme" maps to refus bucket (rejet_categorie=non_conforme)
+      $query->whereRejetNonConforme();
+      $statut = null;
+    } elseif ($statut === 'refus_client') {
+      $query->whereRejetRefusClient();
+      $statut = null;
+    } elseif ($statut) {
       $query->where('statut', $statut);
     }
 

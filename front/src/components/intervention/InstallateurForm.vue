@@ -334,6 +334,19 @@
                   <div class="text-caption ellipsis">{{ photo.name }}</div>
                 </q-card-section>
                 <q-card-actions align="right" class="q-pt-none q-px-sm q-pb-sm">
+                  <q-btn
+                    flat
+                    dense
+                    round
+                    size="sm"
+                    color="primary"
+                    icon="download"
+                    aria-label="Télécharger l'image"
+                    :disable="!photo?.url"
+                    @click.stop="downloadInstallerPhoto(photo)"
+                  >
+                    <q-tooltip>Télécharger l'image</q-tooltip>
+                  </q-btn>
                   <q-btn flat dense color="warning" icon="delete" label="Supprimer" @click="removeSelectedPhoto(index)" />
                 </q-card-actions>
               </q-card>
@@ -354,6 +367,20 @@
                 <div class="text-caption ellipsis">{{ photo.description || photo.type_photo || `Photo #${photo.id}` }}</div>
               </q-card-section>
               <q-card-actions align="right" class="q-pt-none q-px-sm q-pb-sm">
+                <q-btn
+                  flat
+                  dense
+                  round
+                  size="sm"
+                  color="primary"
+                  icon="download"
+                  aria-label="Télécharger l'image"
+                  :disable="!photo?.url && photo?.id == null"
+                  :loading="downloadingPhotoId === String(photo.id ?? '')"
+                  @click.stop="downloadInstallerPhoto(photo)"
+                >
+                  <q-tooltip>Télécharger l'image</q-tooltip>
+                </q-btn>
                 <q-btn flat dense color="negative" icon="delete" label="Supprimer" :loading="deletingPhotoIds.includes(photo.id)" @click="deleteVehiclePhoto(photo)" />
               </q-card-actions>
             </q-card>
@@ -458,6 +485,7 @@ import {
 import { formatDecimalField, normalizeControleDisqueKmForApi } from '../../utils/decimalInput'
 import { computeLmFromLdLgMm, formatLmFromLdLgDisplay } from '../../utils/metrologieLm'
 import PhotoFullscreenViewer from '../ui/PhotoFullscreenViewer.vue'
+import { downloadPhotoFile } from '../../utils/downloadPhotoFile'
 
 const props = defineProps({
   interventionId: { type: [Number, String], required: true },
@@ -498,6 +526,7 @@ const selectedPhotoPreviews = ref([])
 const viewerOpen = ref(false)
 const viewerUrl = ref('')
 const viewerTitle = ref('')
+const downloadingPhotoId = ref('')
 
 function openPreviewViewer(photo) {
   if (!photo?.url) return
@@ -511,6 +540,22 @@ function openSavedPhotoViewer(photo) {
   viewerUrl.value = photo.url
   viewerTitle.value = photo.description || photo.type_photo || `Photo #${photo.id}`
   viewerOpen.value = true
+}
+
+async function downloadInstallerPhoto(photo) {
+  const key = String(photo?.id ?? '')
+  if (key && downloadingPhotoId.value === key) return
+  if (key) downloadingPhotoId.value = key
+  try {
+    await downloadPhotoFile(photo)
+  } catch (e) {
+    console.error('Download installer photo failed', e)
+    toast.error('Impossible de télécharger cette image.')
+  } finally {
+    if (downloadingPhotoId.value === key) {
+      downloadingPhotoId.value = ''
+    }
+  }
 }
 const deletingPhotoIds = ref([])
 const photosUploading = ref(false)

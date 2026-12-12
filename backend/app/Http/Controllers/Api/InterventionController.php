@@ -994,9 +994,10 @@ class InterventionController extends Controller {
       return response()->json(['message' => 'Cette demande ne peut plus être rejetée depuis le terrain.'], 422);
     }
 
-    if (!$intervention->hasBlockingNonConformity()) {
+    $rejetCategorie = $intervention->blockingRejetCategory();
+    if ($rejetCategorie === null) {
       return response()->json([
-        'message' => 'Aucune non-conformité bloquante détectée. Indiquez NOK / Non conforme sur un contrôle obligatoire, ou terminez l’intervention normalement.',
+        'message' => "Aucune non-conformité bloquante détectée. Indiquez NOK / Non conforme sur un contrôle obligatoire, ou terminez l'intervention normalement.",
       ], 422);
     }
 
@@ -1005,10 +1006,10 @@ class InterventionController extends Controller {
       return response()->json(['message' => $photoError], 422);
     }
 
-    $result = DB::transaction(function () use ($request, $intervention, $demande, $data) {
+    $result = DB::transaction(function () use ($request, $intervention, $demande, $data, $rejetCategorie) {
       $old                      = $demande->statut;
       $demande->statut          = 'rejetee';
-      $demande->rejet_categorie = 'non_conforme';
+      $demande->rejet_categorie = $rejetCategorie;
       $demande->assigned_to     = null;
       $demande->save();
 
@@ -1022,12 +1023,16 @@ class InterventionController extends Controller {
         'rejete_par'              => $request->user()->id,
       ]);
 
+      $commentaire = $rejetCategorie === 'nok'
+        ? 'Rejet pour non-conformité (NOK, terrain, intervention ' . $intervention->id . ')'
+        : 'Rejet pour non-conformité (refus, terrain, intervention ' . $intervention->id . ')';
+
       HistoriqueDemande::query()->create([
         'demande_id'     => $demande->id,
         'ancien_statut'  => $old,
         'nouveau_statut' => $demande->statut,
         'utilisateur_id' => $request->user()->id,
-        'commentaire'    => 'Rejet pour non-conformité (terrain, intervention ' . $intervention->id . ')',
+        'commentaire'    => $commentaire,
       ]);
 
       $demande->load(['demandeType', 'client', 'vehicule', 'chronotachygraphe', 'creator', 'assignedUser']);

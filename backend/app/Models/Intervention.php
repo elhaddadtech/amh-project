@@ -100,6 +100,18 @@ class Intervention extends Model
      */
     public function hasBlockingNonConformity(): bool
     {
+        return $this->blockingRejetCategory() !== null;
+    }
+
+    /**
+     * Catégorie de rejet terrain déduite des non-conformités bloquantes.
+     * - question obligatoire NOK de type "nok"   => "nok" (Non conforme)
+     * - question obligatoire NOK de type "refus" => "non_conforme" (Refus / bucket existant)
+     * - autre non-conformité bloquante           => "non_conforme"
+     * Retourne null si aucune non-conformité bloquante.
+     */
+    public function blockingRejetCategory(): ?string
+    {
         $this->loadMissing([
             'conditionsPrealable',
             'plombagesControle',
@@ -109,13 +121,7 @@ class Intervention extends Model
             'reponsesQuestions.question',
         ]);
 
-        $cp = $this->conditionsPrealable;
-        if ($cp !== null) {
-            if ($cp->vehicule_a_vide === false || $cp->vehicule_en_bon_etat === false) {
-                return true;
-            }
-        }
-
+        $questionCategory = null;
         foreach ($this->reponsesQuestions as $rep) {
             $q = $rep->question;
             if ($q === null) {
@@ -123,15 +129,32 @@ class Intervention extends Model
             }
             $oblig = (bool) ($q->obligatoire ?? true);
             if ($oblig && $rep->reponse_ok_nok === false) {
-                return true;
+                $type = strtolower(trim((string) ($q->type ?? 'refus')));
+                // "refus" question type => Refus bucket (backend non_conforme). "nok" => Non conforme bucket.
+                if ($type === 'nok') {
+                    $questionCategory = 'nok';
+                } elseif ($questionCategory === null) {
+                    $questionCategory = 'non_conforme';
+                }
             }
+        }
+
+        $cp = $this->conditionsPrealable;
+        if ($cp !== null) {
+            if ($cp->vehicule_a_vide === false || $cp->vehicule_en_bon_etat === false) {
+                return $questionCategory ?? 'non_conforme';
+            }
+        }
+
+        if ($questionCategory !== null) {
+            return $questionCategory;
         }
 
         $pl = $this->plombagesControle;
         if ($pl !== null) {
             foreach (['plombage_tachygraphe', 'plombage_capteur', 'plombage_connexions', 'plaque_installation_presente', 'plaque_installation_plombee'] as $k) {
                 if ($pl->{$k} === false) {
-                    return true;
+                    return 'non_conforme';
                 }
             }
         }
@@ -139,13 +162,13 @@ class Intervention extends Model
         $cd = $this->controleDisque;
         if ($cd !== null) {
             if ($cd->horloge_conforme === false || $cd->distance_conforme === false) {
-                return true;
+                return 'non_conforme';
             }
             $tests = $cd->tests_activite;
             if (is_array($tests)) {
                 foreach ($tests as $row) {
                     if (is_array($row) && array_key_exists('conforme', $row) && $row['conforme'] === false) {
-                        return true;
+                        return 'non_conforme';
                     }
                 }
             }
@@ -153,14 +176,14 @@ class Intervention extends Model
 
         $em = $this->essaisMetrologique;
         if ($em !== null && $em->compatible_etalonnage === false) {
-            return true;
+            return 'non_conforme';
         }
 
         $t1 = $this->test1000m;
         if ($t1 !== null && $t1->conforme === false) {
-            return true;
+            return 'non_conforme';
         }
 
-        return false;
+        return null;
     }
 }

@@ -35,7 +35,13 @@
               fit="cover"
               style="cursor: zoom-in"
               @click="openViewer(previewUrls[idx - 1], `Photo ${idx}`)"
-            />
+            >
+              <div class="absolute-top-right q-pa-xs">
+                <q-btn round dense flat size="sm" icon="download" color="white" style="background: rgba(0,0,0,.45)" aria-label="Télécharger l'image" @click.stop="downloadPreview(idx - 1, `Photo ${idx}`)">
+                  <q-tooltip>Télécharger l'image</q-tooltip>
+                </q-btn>
+              </div>
+            </q-img>
             <q-btn flat dense round icon="delete" size="sm" color="negative" @click="setAt(idx - 1, null)">
               <q-tooltip>Retirer cette photo</q-tooltip>
             </q-btn>
@@ -53,6 +59,7 @@ import { useQuasar } from 'quasar'
 import { Capacitor } from '@capacitor/core'
 import { Camera, CameraResultType, CameraSource } from '@capacitor/camera'
 import PhotoFullscreenViewer from './PhotoFullscreenViewer.vue'
+import { downloadPhotoFile } from '../../utils/downloadPhotoFile'
 
 const props = defineProps({
   /** Ex. « Carte grise », « Carnet métrologique » */
@@ -86,6 +93,16 @@ function openViewer(url, title) {
   viewerUrl.value = url
   viewerTitle.value = title || 'Photo'
   viewerOpen.value = true
+}
+
+async function downloadPreview(index, title) {
+  const url = previewUrls.value[index]
+  if (!url) return
+  try {
+    await downloadPhotoFile(null, { url, filename: title || `photo-${index + 1}` })
+  } catch (e) {
+    console.error('Download preview failed', e)
+  }
 }
 
 function normalizePair(v) {

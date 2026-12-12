@@ -37,6 +37,7 @@ class RestrictSuperAdminScope
             'api/super-admin/ip-whitelist/discover',
             'api/super-admin/ip-whitelist/bulk-store',
             'api/super-admin/notification-sound',
+            'api/super-admin/questions',
             'api/super-admin/authorized-devices',
             'api/super-admin/authorized-devices/toggle',
             'api/super-admin/authorized-devices/authorize-uuid',
@@ -50,6 +51,7 @@ class RestrictSuperAdminScope
             || str_starts_with($path, 'api/super-admin/centre-assets/')
             || str_starts_with($path, 'api/super-admin/backup-runs/')
             || str_starts_with($path, 'api/super-admin/ip-whitelist/')
+            || str_starts_with($path, 'api/super-admin/questions/')
             || str_starts_with($path, 'api/super-admin/authorized-devices')
             || str_starts_with($path, 'api/monitoring/')
         ) {

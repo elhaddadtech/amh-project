@@ -10,6 +10,18 @@
     <q-card class="photo-fs-viewer column no-wrap">
       <q-toolbar class="photo-fs-viewer__toolbar">
         <q-toolbar-title class="ellipsis">{{ title || 'Photo' }}</q-toolbar-title>
+        <q-btn
+          v-if="src"
+          flat
+          round
+          dense
+          icon="download"
+          aria-label="Télécharger l'image"
+          :loading="downloading"
+          @click="onDownload"
+        >
+          <q-tooltip>Télécharger l'image</q-tooltip>
+        </q-btn>
         <q-btn flat round dense icon="remove" aria-label="Zoom arrière" @click="zoomOut" />
         <q-btn flat dense no-caps class="photo-fs-viewer__zoom-label" :label="`${Math.round(scale * 100)}%`" @click="resetView" />
         <q-btn flat round dense icon="add" aria-label="Zoom avant" @click="zoomIn" />
@@ -55,11 +67,13 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
+import { downloadPhotoFile } from '../../utils/downloadPhotoFile'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
   src: { type: String, default: '' },
   title: { type: String, default: '' },
+  downloadFilename: { type: String, default: '' },
 })
 
 const emit = defineEmits(['update:modelValue'])
@@ -72,6 +86,7 @@ const viewportRef = ref(null)
 const scale = ref(1)
 const panX = ref(0)
 const panY = ref(0)
+const downloading = ref(false)
 
 const dragging = ref(false)
 let lastPointerX = 0
@@ -97,6 +112,21 @@ function resetView() {
 
 function close() {
   emit('update:modelValue', false)
+}
+
+async function onDownload() {
+  if (!props.src || downloading.value) return
+  downloading.value = true
+  try {
+    await downloadPhotoFile(null, {
+      url: props.src,
+      filename: props.downloadFilename || props.title || 'photo',
+    })
+  } catch (e) {
+    console.error('Download image failed', e)
+  } finally {
+    downloading.value = false
+  }
 }
 
 function zoomIn() {

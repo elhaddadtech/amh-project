@@ -58,7 +58,7 @@
                 {{ doc.description || 'Sans légende' }}
               </div>
               <div class="text-caption text-grey-6">ID {{ doc.id }}</div>
-              <div class="row q-gutter-xs q-mt-xs no-wrap">
+              <div class="row q-gutter-xs q-mt-xs no-wrap items-center">
                 <q-file
                   dense
                   outlined
@@ -71,6 +71,18 @@
                 <q-btn
                   flat
                   dense
+                  round
+                  color="primary"
+                  icon="download"
+                  :disable="!blobPreviewUrl(doc.id)"
+                  @click="downloadDoc(doc)"
+                >
+                  <q-tooltip>Télécharger l'image</q-tooltip>
+                </q-btn>
+                <q-btn
+                  flat
+                  dense
+                  round
                   color="negative"
                   icon="delete"
                   :disable="!demandeId || uploading"
@@ -107,6 +119,7 @@
 import { ref, watch, onBeforeUnmount } from 'vue'
 import http from '../../api/http'
 import PhotoFullscreenViewer from '../ui/PhotoFullscreenViewer.vue'
+import { downloadPhotoFile } from '../../utils/downloadPhotoFile'
 
 const props = defineProps({
   title: { type: String, required: true },
@@ -207,6 +220,16 @@ function previewErrorMsg(id) {
 
 function emitReplace(replaceId, file) {
   emit('replace-or-add', { typeDocument: props.typeDocument, replaceId, file })
+}
+
+async function downloadDoc(doc) {
+  const url = blobPreviewUrl(doc.id)
+  if (!url) return
+  try {
+    await downloadPhotoFile(doc, { url, filename: doc.description || `document-${doc.id}` })
+  } catch (e) {
+    console.error('Download document failed', e)
+  }
 }
 </script>
 

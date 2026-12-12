@@ -9,14 +9,22 @@
     />
     <q-linear-progress v-if="progress > 0 && progress < 100" :value="progress / 100" class="q-mt-sm" />
     <div v-if="preview" class="q-mt-sm row items-center q-gutter-sm">
-      <q-img :src="preview" style="max-width: 160px; max-height: 120px; border-radius: 8px" />
+      <div style="position: relative; max-width: 160px;">
+        <q-img :src="preview" style="max-width: 160px; max-height: 120px; border-radius: 8px; cursor: zoom-in" @click="viewerOpen = true" />
+        <q-btn round dense flat size="sm" icon="download" color="white" aria-label="Télécharger l'image" style="position:absolute; top:4px; right:4px; background: rgba(0,0,0,.45)" @click.stop="downloadPreview">
+          <q-tooltip>Télécharger l'image</q-tooltip>
+        </q-btn>
+      </div>
       <q-btn flat dense icon="delete" color="negative" @click="clear" />
     </div>
+    <PhotoFullscreenViewer v-model="viewerOpen" :src="preview" :title="label" />
   </div>
 </template>
 
 <script setup>
 import { ref, watch } from 'vue'
+import PhotoFullscreenViewer from './PhotoFullscreenViewer.vue'
+import { downloadPhotoFile } from '../../utils/downloadPhotoFile'
 
 const props = defineProps({
   label: { type: String, default: 'Photo' },

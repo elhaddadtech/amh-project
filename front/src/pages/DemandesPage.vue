@@ -40,7 +40,7 @@
     <q-tab name="vp" label="VP" />
     <q-tab v-if="isRtsRole" name="attente_validation" label="Attente validation" />
     <q-tab v-if="isRtsRole" name="validees" label="Validées" />
-    <q-tab v-if="!isTechRole && !isRtsRole" name="rejetees">
+    <q-tab v-if="!isTechRole && !isRtsRole" name="refus_client">
       <div class="demandes-page__tab-with-badge row items-center no-wrap q-gutter-xs">
         <span>Refus client</span>
         <q-icon
@@ -54,11 +54,25 @@
         </q-icon>
       </div>
     </q-tab>
+    <q-tab v-if="!isRtsRole" name="refus">
+      <div class="demandes-page__tab-with-badge row items-center no-wrap q-gutter-xs">
+        <span>Refus</span>
+        <q-icon
+          v-if="notifNcNew && nonConformesCount > 0"
+          name="notifications_active"
+          color="warning"
+          size="18px"
+          class="demandes-page__tab-notif-icon"
+        >
+          <q-tooltip>Nouvelles demandes depuis votre dernière visite de cet onglet</q-tooltip>
+        </q-icon>
+      </div>
+    </q-tab>
     <q-tab v-if="!isRtsRole" name="non_conformes">
       <div class="demandes-page__tab-with-badge row items-center no-wrap q-gutter-xs">
         <span>Non conforme</span>
         <q-icon
-          v-if="notifNcNew && nonConformesCount > 0"
+          v-if="notifNokNew && nokCount > 0"
           name="notifications_active"
           color="warning"
           size="18px"
@@ -872,6 +886,7 @@ const { rejeteesCount, nonConformesCount, signaleesReaffectationCount, attenteAc
 
 const notifRefusNew = ref(false)
 const notifNcNew = ref(false)
+const notifNokNew = ref(false)
 const notifAttenteDvNew = ref(false)
 
 function normalizeDemandeTab(tabName) {
@@ -963,8 +978,9 @@ const statutOptions = [
   { label: 'En cours', value: 'en_cours' },
   { label: 'En attente validation RTC', value: 'en_attente_validation_rts' },
   { label: 'Validée', value: 'validee' },
-  { label: 'Non Conforme', value: 'non_conforme' },
-  { label: 'Rejetée par le client', value: 'refus_client' },
+  { label: 'Refus (non conforme)', value: 'non_conforme' },
+  { label: 'Non conforme (NOK)', value: 'nok' },
+  { label: 'Refus client', value: 'refus_client' },
 ]
 
 const searchTypeOptions = [
@@ -1064,17 +1080,25 @@ function onSearchTypeChange() {
 
 function applyTabNotifSync() {
   const voirDv = canVoirSignaleesReaffectation.value
-  const { notifRefus, notifNc, notifAttenteDv } = syncDemandesTabNewIndicators({
+  // Map current UI tab names to the indicator buckets:
+  // - refus_client tab uses backend "rejetees" count bucket (refus client)
+  // - refus tab uses backend "non_conformes" count bucket (dashboard "Refus")
+  const indicatorTab = tab.value === 'refus_client'
+    ? 'rejetees'
+    : (tab.value === 'refus' ? 'non_conformes' : (tab.value === 'non_conformes' ? 'nok' : tab.value))
+  const { notifRefus, notifNc, notifNok, notifAttenteDv } = syncDemandesTabNewIndicators({
     userId: authStore.user?.id ?? null,
-    activeTab: tab.value,
+    activeTab: indicatorTab,
     isTechOnly: isTechRole.value,
     voirAttenteActionDv: voirDv,
     rejeteesCount: demandeStore.rejeteesCount,
     nonConformesCount: demandeStore.nonConformesCount,
+    nokCount: demandeStore.nokCount,
     attenteActionDvCount: demandeStore.attenteActionDvCount,
   })
   notifRefusNew.value = notifRefus
   notifNcNew.value = notifNc
+  notifNokNew.value = notifNok
   notifAttenteDvNew.value = notifAttenteDv
 }
 
@@ -1084,22 +1108,35 @@ function buildListFilterParams() {
   const qApi = search.length >= 2 ? search : null
   const isTech = isTechRole.value
   const normalizedTab = normalizeDemandeTab(tab.value)
+  const isRefusClientTab = !isTech && normalizedTab === 'refus_client'
+  const isRefusTab = !isTech && normalizedTab === 'refus'
+  const isNonConformeTab = !isTech && normalizedTab === 'non_conformes'
   const isNonConformeFilter = !isTech && statut.value === 'non_conforme'
+  const isNokFilter = !isTech && statut.value === 'nok'
   const isRefusClientFilter = !isTech && statut.value === 'refus_client'
   const isRtsAttenteValidationTab = isRtsRole.value && normalizedTab === 'attente_validation'
   const isRtsValideesTab = isRtsRole.value && normalizedTab === 'validees'
-  const apiTab = isNonConformeFilter ? 'non_conformes' : (
-    isRefusClientFilter ? 'rejetees' : (
-      isRtsAttenteValidationTab || isRtsValideesTab ? 'toutes' : normalizedTab
-    )
-  )
+
+  // Dashboard/Demandes sync:
+  // - "Refus client" => backend refus client bucket (tab=rejetees / rejet_categorie=refus_client)
+  // - "Refus"        => backend refus bucket (tab=non_conformes / rejet_categorie=non_conforme)
+  // - "Non conforme" => backend NOK bucket (tab=nok / rejet_categorie=nok), driven by question type "nok"
+  // Statut dropdown keeps legacy filtering behavior for non_conforme/refus_client and adds nok.
+  const apiTab = isRefusTab || isNonConformeFilter
+    ? 'non_conformes'
+    : (isRefusClientTab || isRefusClientFilter
+        ? 'rejetees'
+        : ((isNonConformeTab || isNokFilter)
+            ? 'nok'
+            : (isRtsAttenteValidationTab || isRtsValideesTab ? 'toutes' : normalizedTab)))
+
   const apiStatut = isTech
     ? null
-    : (isNonConformeFilter || isRefusClientFilter
-        ? null
-        : (isRtsAttenteValidationTab
-            ? 'en_attente_validation_rts'
-            : (isRtsValideesTab ? 'validee' : statut.value)))
+    : (isRtsAttenteValidationTab
+        ? 'en_attente_validation_rts'
+        : (isRtsValideesTab
+            ? 'validee'
+            : ((isRefusTab || isRefusClientTab || isNonConformeTab || isNonConformeFilter || isNokFilter || isRefusClientFilter) ? 'rejetee' : (statut.value || null))))
 
   const dr = dateRange.value
   const dateFrom = dr && typeof dr === 'object' ? (dr.from || undefined) : (typeof dr === 'string' && dr ? dr : undefined)
@@ -1437,9 +1474,11 @@ watch(tab, async (newTab, oldTab) => {
   tabViewCache[cacheKeyForView(oldTab)] = snapshotView()
   pagination.value.page = 1
   demandeStore.setFilters({ tab: newTab })
-  /* Refus client / Non conforme : toujours recharger l’API (évite un cache « Toutes » affiché par erreur). */
+  /* Refus / Refus client / Non conforme / onglets RTC-DV : toujours recharger l’API (évite un cache « Toutes » affiché par erreur). */
   const tabNeedsFreshList =
     newTab === 'rejetees' ||
+    newTab === 'refus' ||
+    newTab === 'refus_client' ||
     newTab === 'non_conformes' ||
     newTab === 'attente_validation' ||
     newTab === 'validees' ||

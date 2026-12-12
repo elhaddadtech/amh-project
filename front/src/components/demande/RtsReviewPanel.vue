@@ -190,6 +190,31 @@
                         }}
                       </div>
                     </q-card-section>
+                    <q-card-actions align="right" class="rts-photo-card__actions">
+                      <q-btn
+                        flat
+                        dense
+                        round
+                        size="sm"
+                        color="primary"
+                        icon="download"
+                        aria-label="Télécharger l'image"
+                        :disable="photo.loading || (!photo.url && photo.id == null)"
+                        :loading="isDownloadingPhoto(photo)"
+                        @click.stop="downloadReviewPhoto(photo)"
+                      >
+                        <q-tooltip>Télécharger l'image</q-tooltip>
+                      </q-btn>
+                      <q-btn
+                        flat
+                        dense
+                        color="primary"
+                        icon="fullscreen"
+                        label="Plein écran"
+                        :disable="!photo.url"
+                        @click="openPhotoViewer(photo)"
+                      />
+                    </q-card-actions>
                   </q-card>
                 </div>
               </div>
@@ -397,6 +422,31 @@
                             {{ photo.description || `Plaquette chrono #${photo.id}` }}
                           </div>
                         </q-card-section>
+                        <q-card-actions align="right" class="rts-photo-card__actions">
+                          <q-btn
+                            flat
+                            dense
+                            round
+                            size="sm"
+                            color="primary"
+                            icon="download"
+                            aria-label="Télécharger l'image"
+                            :disable="photo.loading || (!photo.url && photo.id == null)"
+                            :loading="isDownloadingPhoto(photo)"
+                            @click.stop="downloadReviewPhoto(photo)"
+                          >
+                            <q-tooltip>Télécharger l'image</q-tooltip>
+                          </q-btn>
+                          <q-btn
+                            flat
+                            dense
+                            color="primary"
+                            icon="fullscreen"
+                            label="Plein écran"
+                            :disable="!photo.url"
+                            @click="openPhotoViewer(photo)"
+                          />
+                        </q-card-actions>
                       </q-card>
                     </div>
                   </div>
@@ -441,6 +491,31 @@
                             {{ photo.description || `Plaquette installation #${photo.id}` }}
                           </div>
                         </q-card-section>
+                        <q-card-actions align="right" class="rts-photo-card__actions">
+                          <q-btn
+                            flat
+                            dense
+                            round
+                            size="sm"
+                            color="primary"
+                            icon="download"
+                            aria-label="Télécharger l'image"
+                            :disable="photo.loading || (!photo.url && photo.id == null)"
+                            :loading="isDownloadingPhoto(photo)"
+                            @click.stop="downloadReviewPhoto(photo)"
+                          >
+                            <q-tooltip>Télécharger l'image</q-tooltip>
+                          </q-btn>
+                          <q-btn
+                            flat
+                            dense
+                            color="primary"
+                            icon="fullscreen"
+                            label="Plein écran"
+                            :disable="!photo.url"
+                            @click="openPhotoViewer(photo)"
+                          />
+                        </q-card-actions>
                       </q-card>
                     </div>
                   </div>
@@ -524,6 +599,20 @@
                         <div class="text-caption text-grey-6">ID photo: {{ photo.id }}</div>
                       </q-card-section>
                       <q-card-actions align="right" class="rts-photo-card__actions">
+                        <q-btn
+                          flat
+                          dense
+                          round
+                          size="sm"
+                          color="primary"
+                          icon="download"
+                          aria-label="Télécharger l'image"
+                          :disable="!photo?.url && photo?.id == null"
+                          :loading="isDownloadingPhoto(photo)"
+                          @click.stop="downloadReviewPhoto(photo)"
+                        >
+                          <q-tooltip>Télécharger l'image</q-tooltip>
+                        </q-btn>
                         <q-btn flat dense color="primary" icon="fullscreen" label="Plein écran" @click="openPhotoViewer(photo)" />
                       </q-card-actions>
                     </q-card>
@@ -633,6 +722,7 @@ import {
 } from '../../utils/vaiVerifierPhotoSections'
 import { DOC_CARNET_METROLOGIQUE } from '../../utils/demandePhotosDocuments'
 import PhotoFullscreenViewer from '../ui/PhotoFullscreenViewer.vue'
+import { downloadPhotoFile } from '../../utils/downloadPhotoFile'
 
 const DOC_CARTE_GRISE = 'carte_grise_vehicule'
 const DOC_CARNET = DOC_CARNET_METROLOGIQUE
@@ -652,6 +742,7 @@ const detailsModalOpen = ref(false)
 const detailsStep = ref(1)
 const photoViewerOpen = ref(false)
 const selectedPhoto = ref(null)
+const downloadingPhotoKey = ref('')
 const conflictUnavailableDialogOpen = ref(false)
 const conflictUnavailableRoleLabel = ref('—')
 const documentBlobUrls = ref({})
@@ -750,6 +841,30 @@ function openPhotoViewer(photo) {
   if (!photo?.url) return
   selectedPhoto.value = photo
   photoViewerOpen.value = true
+}
+
+function photoDownloadKey(photo) {
+  return `${photo?.type_document || photo?.type_photo || 'photo'}-${photo?.id ?? ''}`
+}
+
+function isDownloadingPhoto(photo) {
+  return downloadingPhotoKey.value !== '' && downloadingPhotoKey.value === photoDownloadKey(photo)
+}
+
+async function downloadReviewPhoto(photo) {
+  const key = photoDownloadKey(photo)
+  if (downloadingPhotoKey.value === key) return
+  downloadingPhotoKey.value = key
+  try {
+    await downloadPhotoFile(photo)
+  } catch (e) {
+    console.error('Download review photo failed', e)
+    notify.error('Impossible de télécharger cette image.')
+  } finally {
+    if (downloadingPhotoKey.value === key) {
+      downloadingPhotoKey.value = ''
+    }
+  }
 }
 
 function revokeDocumentBlobUrls() {
@@ -1309,6 +1424,8 @@ function mapVerifierInterventionPhoto(photo, typePhoto, fallbackLabel) {
   const baseLabel = photo?.description || `${fallbackLabel} #${photo?.id ?? ''}`
   return {
     id: photo?.id != null ? `intervention-${photo.id}` : `intervention-${photo?.chemin_fichier ?? 'photo'}`,
+    intervention_id: interventionId ?? null,
+    chemin_fichier: photo?.chemin_fichier || photo?.cheminFichier || '',
     url: photo?.url || null,
     loading: false,
     error: photo?.url ? '' : 'Aperçu indisponible',
@@ -1807,10 +1924,12 @@ function getDocumentPhotosByType(typeDocument) {
     .filter((doc) => docType(doc) === typeDocument)
     .map((doc, index) => ({
       id: doc?.id ?? `${typeDocument}-${index}`,
+      chemin_fichier: doc?.chemin_fichier || doc?.cheminFichier || '',
       url: docUrl(doc),
       loading: doc?.id != null ? !!documentPreviewLoading.value[doc.id] : false,
       error: doc?.id != null ? documentPreviewErrors.value[doc.id] || '' : '',
       description: doc?.description || doc?.nom || doc?.name || '',
+      type_document: doc?.type_document || doc?.typeDocument || '',
       type_photo: doc?.type_document || doc?.typeDocument || '',
     }))
     .sort((a, b) => Number(a.id || 0) - Number(b.id || 0))

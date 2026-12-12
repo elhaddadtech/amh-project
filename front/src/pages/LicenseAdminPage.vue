@@ -177,6 +177,7 @@
         </q-tab>
         <q-tab name="terrain" icon="tune" label="Paramètres Opérationnels & Terrain" class="license-tab" />
         <q-tab name="audio" icon="audiotrack" label="Alertes Sonores" class="license-tab" />
+        <q-tab v-if="isSuperAdminQuestions" name="questions" icon="quiz" label="Questions" class="license-tab" />
       </q-tabs>
     </div>
 
@@ -624,17 +625,140 @@
           </q-card>
         </div>
       </q-tab-panel>
+
+      <!-- ========================================== -->
+      <!-- ONGLET 4 : QUESTIONS (superadmin)          -->
+      <!-- ========================================== -->
+      <q-tab-panel v-if="isSuperAdminQuestions" name="questions" class="q-pa-none">
+        <div class="column q-gutter-y-md">
+          <q-card flat bordered class="config-card">
+            <q-card-section class="config-card-header row items-center justify-between">
+              <div class="row items-center q-gutter-x-sm">
+                <div class="header-icon-wrap bg-blue-1 text-primary">
+                  <q-icon name="quiz" size="20px" />
+                </div>
+                <div>
+                  <div class="text-subtitle1 text-weight-bold">Questions de controle</div>
+                  <div class="text-caption text-grey-6">
+                    Modifier le type de classement des questions (Refus / NOK). Visible uniquement pour le superadmin.
+                  </div>
+                </div>
+              </div>
+              <q-btn flat round icon="refresh" color="primary" :loading="loadingQuestions" @click="loadQuestions">
+                <q-tooltip>Recharger les questions</q-tooltip>
+              </q-btn>
+            </q-card-section>
+            <q-separator />
+            <q-card-section class="q-pa-md">
+              <div v-if="loadingQuestions" class="row justify-center q-py-lg">
+                <q-spinner color="primary" size="32px" />
+              </div>
+              <div v-else class="column q-gutter-y-md">
+                <div v-for="group in questionsGrouped" :key="group.key" class="question-group-block">
+                  <div class="row items-center q-gutter-sm q-mb-sm">
+                    <q-badge color="primary" outline class="q-px-sm q-py-xs text-weight-bold">{{ group.label }}</q-badge>
+                    <span class="text-caption text-grey-7">{{ group.items.length }} question(s)</span>
+                  </div>
+                  <q-markup-table flat bordered dense separator="horizontal">
+                    <thead>
+                      <tr>
+                        <th class="text-left" style="width: 72px;">Ordre</th>
+                        <th class="text-left">Question</th>
+                        <th class="text-left" style="width: 110px;">Reponse</th>
+                        <th class="text-left" style="min-width: 220px;">Type</th>
+                        <th class="text-right" style="width: 130px;">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr v-for="q in group.items" :key="q.id">
+                        <td class="text-left text-grey-8">{{ q.ordre ?? '-' }}</td>
+                        <td class="text-left" style="max-width: 560px; white-space: normal;">{{ q.question_text || '-' }}</td>
+                        <td class="text-left">{{ q.type_reponse || '-' }}</td>
+                        <td class="text-left" style="min-width: 220px;">
+                          <q-select
+                            v-model="q.type"
+                            :options="questionTypeOptions"
+                            emit-value
+                            map-options
+                            dense
+                            outlined
+                            :disable="savingQuestionId === q.id"
+                          />
+                        </td>
+                        <td class="text-right">
+                          <q-btn
+                            dense
+                            unelevated
+                            color="primary"
+                            no-caps
+                            label="Enregistrer"
+                            :loading="savingQuestionId === q.id"
+                            @click="saveQuestionType(q)"
+                          />
+                        </td>
+                      </tr>
+                    </tbody>
+                  </q-markup-table>
+                </div>
+                <div v-if="!questions.length" class="text-center text-grey-7 q-pa-md">Aucune question trouvee.</div>
+              </div>
+            </q-card-section>
+          </q-card>
+        </div>
+      </q-tab-panel>
     </q-tab-panels>
   </q-page>
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import http from '../api/http'
+import { useAuthStore } from '../stores/auth'
 
 const $q = useQuasar()
+const authStore = useAuthStore()
 const activeTab = ref('mac')
+
+const isSuperAdminQuestions = computed(() => {
+  const email = String(authStore.user?.email || '').trim().toLowerCase()
+  const role = String(authStore.user?.role || '').trim().toLowerCase()
+  return role === 'super_admin' || email === 'a.elhaddad@uca.ac.ma'
+})
+
+const questions = ref([])
+const loadingQuestions = ref(false)
+const savingQuestionId = ref(null)
+const questionTypeOptions = [
+  { label: 'Refus (classement Refus)', value: 'refus' },
+  { label: 'NOK (classement Non conforme)', value: 'nok' },
+]
+
+const QUESTION_CATEGORY_ORDER = ['INSTALLATION', 'VAI', 'VP', 'RTC']
+function questionCategoryLabel(slug) {
+  const key = String(slug || '').trim().toUpperCase()
+  const labels = { INSTALLATION: 'Installation', VAI: 'VAI', VP: 'VP', RTC: 'RTC' }
+  return labels[key] || key || 'Autre'
+}
+const questionsGrouped = computed(() => {
+  const map = new Map()
+  for (const q of questions.value) {
+    const key = String(q?.categorie || '').trim().toUpperCase() || 'AUTRE'
+    if (!map.has(key)) map.set(key, [])
+    map.get(key).push(q)
+  }
+  const keys = [...map.keys()].sort((a, b) => {
+    const ia = QUESTION_CATEGORY_ORDER.indexOf(a)
+    const ib = QUESTION_CATEGORY_ORDER.indexOf(b)
+    if (ia !== -1 || ib !== -1) return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib)
+    return a.localeCompare(b)
+  })
+  return keys.map((key) => ({
+    key,
+    label: questionCategoryLabel(key),
+    items: [...map.get(key)].sort((a, b) => (Number(a?.ordre) || 0) - (Number(b?.ordre) || 0) || (Number(a?.id) || 0) - (Number(b?.id) || 0)),
+  }))
+})
 const loading = ref(false)
 const saving = ref(false)
 const generatingSerial = ref(false)
@@ -670,7 +794,9 @@ function useDetectedMac(mac) {
 }
 
 async function refreshAll() {
-  await Promise.all([load(), loadTerrainSettings(), loadSoundInfo()])
+  const tasks = [load(), loadTerrainSettings(), loadSoundInfo()]
+  if (isSuperAdminQuestions.value) tasks.push(loadQuestions())
+  await Promise.all(tasks)
   $q.notify({ type: 'info', message: 'Paramètres rechargés avec succès.' })
 }
 
@@ -824,6 +950,58 @@ async function loadSoundInfo() {
   }
 }
 
+async function loadQuestions() {
+  if (!isSuperAdminQuestions.value) return
+  loadingQuestions.value = true
+  try {
+    const { data } = await http.get('/super-admin/questions')
+    questions.value = (Array.isArray(data) ? data : []).map((q) => ({
+      ...q,
+      type: q?.type === 'nok' ? 'nok' : 'refus',
+    }))
+  } catch (error) {
+    $q.notify({ type: 'negative', message: error?.response?.data?.message || 'Chargement des questions impossible.' })
+  } finally {
+    loadingQuestions.value = false
+  }
+}
+
+async function saveQuestionType(question) {
+  if (!question?.id || !isSuperAdminQuestions.value) return
+  savingQuestionId.value = question.id
+  try {
+    const payload = { type: question.type === 'nok' ? 'nok' : 'refus' }
+    const { data } = await http.put(`/super-admin/questions/${question.id}`, payload)
+    const updated = data && typeof data === 'object' ? data : payload
+    questions.value = questions.value.map((q) =>
+      q.id === question.id ? { ...q, ...updated, type: updated.type === 'nok' ? 'nok' : 'refus' } : q,
+    )
+    $q.notify({ type: 'positive', message: 'Type de question mis a jour.' })
+  } catch (error) {
+    $q.notify({ type: 'negative', message: error?.response?.data?.message || 'Mise a jour impossible.' })
+  } finally {
+    savingQuestionId.value = null
+  }
+}
+
+watch(
+  () => activeTab.value,
+  (tab) => {
+    if (tab === 'questions' && isSuperAdminQuestions.value && !questions.value.length && !loadingQuestions.value) {
+      loadQuestions().catch(() => {})
+    }
+  },
+)
+
+watch(
+  () => isSuperAdminQuestions.value,
+  (ok) => {
+    if (ok && activeTab.value === 'questions' && !questions.value.length && !loadingQuestions.value) {
+      loadQuestions().catch(() => {})
+    }
+  },
+)
+
 async function uploadSound() {
   if (!soundFile.value) return
   uploadingSound.value = true
@@ -863,6 +1041,9 @@ onMounted(() => {
   load().catch(() => {})
   loadTerrainSettings().catch(() => {})
   loadSoundInfo().catch(() => {})
+  if (isSuperAdminQuestions.value) {
+    loadQuestions().catch(() => {})
+  }
 })
 </script>
 

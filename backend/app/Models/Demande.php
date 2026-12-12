@@ -797,6 +797,17 @@ class Demande extends Model
     }
 
     /** Rejet pour non-conformité terrain, décision RTC, etc. (tout sauf refus client assistant). */
+        /** Rejet "Non conforme" (question type nok / classification terrain non conforme). */
+    public function isRejetNok(): bool
+    {
+        if ($this->statut !== 'rejetee') {
+            return false;
+        }
+        $code = $this->rejet_categorie !== null ? trim((string) $this->rejet_categorie) : '';
+        return $code === 'nok';
+    }
+
+    /** Rejet pour refus/non-conformité terrain (bucket "Refus" dashboard), hors refus client. */
     public function isRejetNonConforme(): bool
     {
         if ($this->statut !== 'rejetee') {
@@ -812,7 +823,7 @@ class Demande extends Model
         );
     }
 
-    public function scopeWhereRejetRefusClient(Builder $query): Builder
+public function scopeWhereRejetRefusClient(Builder $query): Builder
     {
         $sansCategorie = function (Builder $q): void {
             $q->whereNull('rejet_categorie')->orWhere('rejet_categorie', '');
@@ -855,8 +866,13 @@ class Demande extends Model
                 });
         })->where(function (Builder $w) {
             $w->whereNull('rejet_categorie')
-                ->orWhere('rejet_categorie', '!=', 'refus_client');
+                ->orWhereNotIn('rejet_categorie', ['refus_client', 'nok']);
         });
+    }
+
+    public function scopeWhereRejetNok(Builder $query): Builder
+    {
+        return $query->where('statut', 'rejetee')->where('rejet_categorie', 'nok');
     }
 
     /**

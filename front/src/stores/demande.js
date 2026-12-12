@@ -7,6 +7,7 @@ export const useDemandeStore = defineStore('demande', {
     meta: null,
     rejeteesCount: 0,
     nonConformesCount: 0,
+    nokCount: 0,
     signaleesReaffectationCount: 0,
     attenteActionDvCount: 0,
     current: null,
@@ -43,6 +44,7 @@ export const useDemandeStore = defineStore('demande', {
         this.meta = data.meta ?? null
         this.rejeteesCount = typeof data.rejetees_count === 'number' ? data.rejetees_count : 0
         this.nonConformesCount = typeof data.non_conformes_count === 'number' ? data.non_conformes_count : 0
+        this.nokCount = typeof data.nok_count === 'number' ? data.nok_count : 0
         this.signaleesReaffectationCount =
           typeof data.signalees_reaffectation_count === 'number' ? data.signalees_reaffectation_count : 0
         this.attenteActionDvCount =

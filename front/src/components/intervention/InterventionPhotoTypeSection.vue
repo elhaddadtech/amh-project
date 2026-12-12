@@ -52,6 +52,20 @@
           </q-card-section>
           <q-card-actions align="right" class="q-pt-none">
             <q-btn
+              flat
+              dense
+              round
+              size="sm"
+              color="primary"
+              icon="download"
+              aria-label="Télécharger l'image"
+              :disable="!photo?.url && photo?.id == null"
+              :loading="downloadingPhotoKey === photoDownloadKey(photo)"
+              @click.stop="downloadPhoto(photo)"
+            >
+              <q-tooltip>Télécharger l'image</q-tooltip>
+            </q-btn>
+            <q-btn
               v-if="!readonlyPhotoIds.includes(photo.id)"
               flat
               dense
@@ -77,6 +91,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import PhotoFullscreenViewer from '../ui/PhotoFullscreenViewer.vue'
+import { downloadPhotoFile } from '../../utils/downloadPhotoFile'
 
 const props = defineProps({
   title: { type: String, required: true },
@@ -112,12 +127,32 @@ function onFilesPicked(value) {
 const viewerOpen = ref(false)
 const viewerUrl = ref('')
 const viewerTitle = ref('')
+const downloadingPhotoKey = ref('')
+
+function photoDownloadKey(photo) {
+  return `${photo?.type_photo || 'photo'}-${photo?.id ?? ''}`
+}
 
 function openViewer(photo) {
   if (!photo?.url) return
   viewerUrl.value = photo.url
   viewerTitle.value = photo.description || photo.type_photo || `Photo #${photo.id}`
   viewerOpen.value = true
+}
+
+async function downloadPhoto(photo) {
+  const key = photoDownloadKey(photo)
+  if (downloadingPhotoKey.value === key) return
+  downloadingPhotoKey.value = key
+  try {
+    await downloadPhotoFile(photo)
+  } catch (e) {
+    console.error('Download verifier photo failed', e)
+  } finally {
+    if (downloadingPhotoKey.value === key) {
+      downloadingPhotoKey.value = ''
+    }
+  }
 }
 </script>
 

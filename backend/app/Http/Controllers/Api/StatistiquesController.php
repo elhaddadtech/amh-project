@@ -57,7 +57,8 @@ class StatistiquesController extends Controller
             ->count();
 
         $refusClientDemandes = $this->dvDemandeQuery()->whereRejetRefusClient()->count();
-        $nonConformeDemandes = $this->dvDemandeQuery()->whereRejetNonConforme()->count();
+        $refusDemandes = $this->dvDemandeQuery()->whereRejetNonConforme()->count();
+        $nonConformeDemandes = $this->dvDemandeQuery()->whereRejetNok()->count();
 
         $clientsTotal = Client::query()->count();
         $clientsAvecRefusClient = $this->dvDemandeQuery()
@@ -173,7 +174,11 @@ class StatistiquesController extends Controller
             'prestations' => $bucketsPrestation,
             'rejets' => [
                 'refus_client' => $refusClientDemandes,
-                'non_conforme' => $nonConformeDemandes,
+                // "Refus" dashboard bucket (backend non_conforme/rejet_categorie=non_conforme)
+                'refus' => $refusDemandes,
+                'non_conforme' => $refusDemandes,
+                // "Non conforme" (NOK) bucket (rejet_categorie=nok)
+                'nok' => $nonConformeDemandes,
             ],
             'clients' => [
                 'total' => $clientsTotal,

@@ -19,21 +19,21 @@ class QuestionControlePolicy
 
     public function create(User $user): bool
     {
-        return $user->active && $user->hasRole('admin');
+        return $user->active && $user->hasRole(['admin', 'super_admin']);
     }
 
     public function update(User $user, QuestionControle $questionControle): bool
     {
-        return $user->active && $user->hasRole('admin');
+        return $user->active && $user->hasRole(['admin', 'super_admin']);
     }
 
     public function delete(User $user, QuestionControle $questionControle): bool
     {
-        return $user->active && $user->hasRole('admin');
+        return $user->active && $user->hasRole(['admin', 'super_admin']);
     }
 
     public function reorder(User $user): bool
     {
-        return $user->active && $user->hasRole('admin');
+        return $user->active && $user->hasRole(['admin', 'super_admin']);
     }
 }

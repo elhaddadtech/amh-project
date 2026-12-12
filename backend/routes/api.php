@@ -174,6 +174,8 @@ Route::middleware(['auth:sanctum', 'active.user', 'device.guard', 'session.fresh
         Route::put('license', [LicenseAdminController::class, 'upsert']);
         Route::post('license/generate-serial', [LicenseAdminController::class, 'generateSerial']);
         Route::get('detected-ip', [LicenseAdminController::class, 'detectedIp']);
+        Route::get('questions', [QuestionControleController::class, 'index']);
+        Route::put('questions/{question}', [QuestionControleController::class, 'update']);
 
         Route::get('app-settings/terrain', [AppTerrainSettingController::class, 'show']);
         Route::put('app-settings/terrain', [AppTerrainSettingController::class, 'update']);
