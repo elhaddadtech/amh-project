@@ -3937,21 +3937,10 @@ class DemandeController extends Controller {
     $emInst    = $instIv?->essaisMetrologique;
     $verifMeta = is_array($verifIv?->metadata_vai) ? $verifIv->metadata_vai : [];
 
-    // W / K : champs corrigés / moyens — Installateur d'abord, puis Vérificateur.
-    $w = $emInst?->w_moyen ?? $emInst?->w_cor ?? $emInst?->w_ins ?? $emVerif?->w_moyen ?? $emVerif?->w_cor;
-    $k = $emInst?->k_cor ?? $emInst?->k_ins ?? $emVerif?->k_cor ?? $emVerif?->k_ins;
-
-    // L : Installateur d'abord (cor/moyen/ins), puis méta vérificateur, puis essais vérificateur.
+    /* Règle l, w, k : toujours les valeurs saisies par le rôle Installateur. */
+    $w = $emInst?->w_moyen ?? $emInst?->w_cor ?? $emInst?->w_ins;
+    $k = $emInst?->k_cor ?? $emInst?->k_ins;
     $l = $emInst?->l_cor_mm ?? $emInst?->l_moyen_mm ?? $emInst?->l_ins_mm;
-    if ($l === null && isset($verifMeta['metrologie_l']) && is_numeric($verifMeta['metrologie_l'])) {
-      $l = (float) $verifMeta['metrologie_l'];
-    } elseif ($l === null && $emVerif?->l_moyen_mm !== null) {
-      $l = (float) $emVerif->l_moyen_mm;
-    } elseif ($l === null) {
-      $ld = $emVerif?->l_ins_mm !== null ? (float) $emVerif->l_ins_mm : null;
-      $lg = $emVerif?->l_cor_mm !== null ? (float) $emVerif->l_cor_mm : null;
-      $l  = $this->resolveLmAfficheMm($ld, $lg);
-    }
 
     $cp = $verifIv?->conditionsPrealable ?? $instIv?->conditionsPrealable;
 

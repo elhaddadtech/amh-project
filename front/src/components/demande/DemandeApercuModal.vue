@@ -1043,6 +1043,7 @@ import {
   canDeclinerAffectationTechnicien,
   canAnnulerAffectationManager,
 } from '../../utils/demandeAssignWorkflow'
+import { test1000mEstConforme } from '../../utils/demandeListDisplay'
 
 const DemandeChatPanel = defineAsyncComponent(() => import('./DemandeChatPanel.vue'))
 
@@ -1496,7 +1497,13 @@ function tryOpenPlaquetteControleVp() {
 }
 
 function tryOpenPlaquetteInstallation() {
-  if (!detail.value || !demandeSupportsPlaquetteInstallation(detail.value) || isDemandeNonConforme(detail.value)) return
+  if (
+    !detail.value
+    || !demandeSupportsPlaquetteInstallation(detail.value)
+    || isDemandeNonConforme(detail.value)
+    || !test1000mEstConforme(detail.value)
+  )
+    return
   plaquetteInstallOpen.value = true
 }
 

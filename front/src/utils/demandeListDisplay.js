@@ -163,6 +163,29 @@ export function isDemandeNonConforme(row) {
   )
 }
 
+/** Vérification Test 1000m : conformité vitesse ET conformité distance. */
+export function test1000mEstConforme(row) {
+  if (!row) return false
+  const codes = getRowPrestationCodes(row)
+  if (!codes.includes('vai')) return false
+  // On récupère l'intervention VAI de la demande
+  const interventions = Array.isArray(row?.interventions) ? row.interventions : []
+  const verifIv = interventions.find(
+    (iv) => String(iv?.type_intervention || '').toLowerCase() === 'vai'
+  )
+  if (!verifIv) return false
+  const test1000 = verifIv?.test1000m
+  if (!test1000) return false
+  const vitesseOk = Boolean(test1000?.conforme) && test1000?.conforme === true
+  if (!vitesseOk) return false
+  // Distance : l'écart distance % doit être conforme (≤ 4% ou ≤ 2% selon prestation)
+  const ed = parseDecimalInput(test1000?.ecart_distance_pct)
+  const min = effectiveTestsVitessePlageVp.value ? -4 : -2
+  const max = effectiveTestsVitessePlageVp.value ? 4 : 2
+  const distanceOk = ed !== null && ed >= min && ed <= max
+  return distanceOk
+}
+
 /** Fiche VP utilisable : VP seule et (validée RTC ou non-conformité terrain). */
 export function demandeFicheInterventionVpAccessible(row) {
   if (!demandeSupportsFicheInterventionVp(row)) return false

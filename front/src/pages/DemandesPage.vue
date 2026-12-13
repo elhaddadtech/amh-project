@@ -1469,7 +1469,13 @@ function onPlaquetteModalClose(open) {
 
 function openPlaquetteInstallation(id) {
   const row = rows.value.find((r) => String(r.id) === String(id))
-  if (!row || !demandeSupportsPlaquetteInstallation(row) || isDemandeNonConforme(row)) return
+  if (
+    !row
+    || !demandeSupportsPlaquetteInstallation(row)
+    || isDemandeNonConforme(row)
+    || !test1000mEstConforme(row)
+  )
+    return
   plaquetteInstallDemandeId.value = id
   plaquetteInstallModalOpen.value = true
 }
