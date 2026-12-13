@@ -157,11 +157,22 @@ Ce document enregistre les décisions métier et techniques validées pour **év
 ## Validation RTC par N° ODS (commande d'exploitation)
 
 - **Commande** : `php artisan demandes:valider-ods <ods...> [--user=rtc1@amh.ma] [--execute]` (`backend/app/Console/Commands/ValiderOdsDemandesCommand.php`). Plusieurs ODS peuvent être passés séparés par un espace, une virgule ou un point-virgule, au format `0019/26` ou `0019/2026`.
-- **Recherche** : accepte indifféremment `numero_demande` (libellé « N° ODS » dans la liste) et `numero_ordre_service` (libellé « N° ODS (ordre de service) » dans l'historique/export). Chaque ODS doit correspondre à **exactement une** demande active ; sinon la commande échoue sans rien modifier.
+- **Recherche** : accepte indifféremment `numero_demande` (libellé « N° Demande » dans la liste) et `numero_ordre_service` (libellé « N° ODS » dans la liste, « N° ODS (ordre de service) » dans l'historique/export). Chaque ODS doit correspondre à **exactement une** demande active ; sinon la commande échoue sans rien modifier.
 - **Validateur** : par défaut `rtc1@amh.ma` (compte `rts` actif). Il est possible de changer avec `--user=`. La commande refuse un compte inactif ou sans rôle `admin` / `rts` / `sous_rts`.
 - **Garde-fou** : seules les demandes au statut `en_attente_validation_rts` sont validables. Une demande déjà `validee` est signalée et laissée inchangée ; tout autre statut fait échouer la commande. Il n'existe pas de `--force` : le chemin reste identique à la policy `validateRts`.
 - **Effets** : la commande appelle le contrôleur `DemandeController::valider()` avec le validateur impersonné. Elle reproduit donc exactement le endpoint manuel : `markAsValideeByRts()` (statut, `date_fin_traitement`, historique, numéros RV/CERT), suppression des notifications précédentes, notifications `validated`, synchronisation de la conversation d'équipe et job de réchauffage des rapports.
 - **Transaction** : toutes les demandes demandées sont traitées dans une seule transaction avec `lockForUpdate()` ; une erreur sur l'une annule les autres. Sans `--execute`, la commande est une simulation qui n'écrit rien.
+
+---
+
+## Classement des rejets : Refus client / Refus / Non conforme (NOK)
+
+- **Colonne de référence** : `demandes.rejet_categorie` (string(32), nullable) avec trois valeurs métier : `refus_client`, `non_conforme` (bucket « Refus »), `nok` (bucket « Non conforme »).
+- **Source du classement** : `Intervention::blockingRejetCategory()` (parité avec `InterventionController::rejeterNonConforme`). Une question **obligatoire** répondue NOK déclenche un rejet ; son `questions_controle.type` décide du bucket : `nok` → `nok`, sinon (`refus`, défaut) → `non_conforme`. En cas de mélange, `nok` gagne.
+- **Type de question** : `questions_controle.type` ∈ `refus` | `nok`, défaut `refus`. Modifiable uniquement par le superadmin (`/license/admin`, onglet Questions, groupées par catégorie avec l'ordre) — endpoints `GET/PUT /api/super-admin/questions`.
+- **Dashboard / liste** : cartes « Refus client » = `refus_client`, « Refus » = `non_conforme`, « Non conforme » = `nok` (`StatistiquesController` → `rejets.refus_client` / `rejets.refus` / `rejets.nok` ; `rejets.non_conforme` reste un alias de `refus`). Onglet Demandes : « Refus client » → `tab=rejetees`, « Refus » → `tab=non_conformes`, « Non conforme » → `tab=nok`.
+- **Documents** : `isDemandeNonConforme()` (front) considère `non_conforme` **et** `nok` comme bloquants pour le rapport de vérification et la plaquette ; les fiches d'intervention VP/VAI restent accessibles.
+- **Reclassement des données existantes** : `php artisan demandes:reclasser-refus [--dry-run] [--apply] [--demande=ID ...]`. Dry-run par défaut ; ne traite que `statut=rejetee` + `rejet_categorie=non_conforme` et ne se base que sur les réponses NOK déjà enregistrées (aucune écriture sur les questions). Écrit une ligne d'historisation par changement.
 
 ---
 

@@ -3,7 +3,7 @@
 import { formatDocumentNumeroAnneeCourte } from './documentNumeroDisplay'
 
 /**
- * N° ODS affiché pour une demande.
+ * N° Demande affiché pour une demande (n° interne, ex. « 1114/26 »).
  * Une trace historique éventuellement renseignée dans les métadonnées du wizard
  * (démonstration « avant correctifs » : numéro saisi avant la première demande)
  * prend le pas sur le numéro courant — l'identifiant en base reste unique.
@@ -13,6 +13,17 @@ export function demandeNumeroOdsAffiche(demande) {
   const numero = String(trace ?? demande?.numero_demande ?? '').trim()
   if (!numero || numero === '—') return '—'
   return formatDocumentNumeroAnneeCourte(numero)
+}
+
+/**
+ * N° ODS (ordre de service) affiché dans la liste des demandes.
+ * C'est le numéro officiel `numero_ordre_service` (et non le n° interne de la demande) ;
+ * repli sur `demandeNumeroOdsAffiche()` uniquement si l'ordre de service n'est pas renseigné.
+ */
+export function demandeNumeroOrdreServiceAffiche(demande) {
+  const ods = String(demande?.numero_ordre_service ?? '').trim()
+  if (!ods || ods === '—') return demandeNumeroOdsAffiche(demande)
+  return formatDocumentNumeroAnneeCourte(ods)
 }
 
 export function formatDateFr(value) {
@@ -143,7 +154,13 @@ export function isDemandeNonConforme(row) {
   const categorie = String(row?.rejet_categorie || '').trim().toLowerCase()
   const statutLabel = String(row?.statut_label || '').trim().toLowerCase()
   const motifPreview = String(row?.motif_rejet_preview || '').trim().toLowerCase()
-  return categorie === 'non_conforme' || statutLabel.includes('non conforme') || motifPreview.includes('non conforme')
+  // Refus terrain (non_conforme) et Non conforme/NOK (nok) bloquent tous les deux les documents de validation.
+  return (
+    categorie === 'non_conforme'
+    || categorie === 'nok'
+    || statutLabel.includes('non conforme')
+    || motifPreview.includes('non conforme')
+  )
 }
 
 /** Fiche VP utilisable : VP seule et (validée RTC ou non-conformité terrain). */
@@ -374,7 +391,8 @@ export function etapeAffichage(row) {
 
   if (statut === 'rejetee') {
     if (row.rejet_categorie === 'refus_client') return 'Refus client'
-    if (row.rejet_categorie === 'non_conforme') return 'Non conforme'
+    if (row.rejet_categorie === 'nok') return 'Non conforme'
+    if (row.rejet_categorie === 'non_conforme') return 'Refus'
     return 'Rejetée'
   }
 

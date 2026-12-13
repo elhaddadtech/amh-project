@@ -25,14 +25,12 @@
             />
           </div>
           <div class="text-caption demande-apercu-sub q-mt-xs">
-            <span class="text-weight-medium">N° ODS</span> : {{ demandeNumeroOdsAffiche(detail) }}
+            <span class="text-weight-medium">N° ODS</span> : {{ demandeNumeroOrdreServiceAffiche(detail) }}
+            <span class="q-mx-sm">·</span>
+            <span class="text-weight-medium">N° Demande</span> : {{ demandeNumeroOdsAffiche(detail) }}
             <template v-if="certificatNumeroFormatted">
               <span class="q-mx-sm">·</span>
               <span class="text-weight-medium">N° Certificat</span> : {{ certificatNumeroFormatted }}
-            </template>
-            <template v-if="canViewOrdreService && detail?.numero_ordre_service">
-              <span class="q-mx-sm">·</span>
-              <span class="text-weight-medium">Ordre de service</span> : {{ formatDocumentNumeroAnneeCourte(detail.numero_ordre_service) }}
             </template>
           </div>
         </div>
@@ -103,7 +101,11 @@
             <div class="demande-apercu-installer-kv rounded-borders q-mb-lg">
               <div class="demande-apercu-installer-kv__item">
                 <span class="demande-apercu-installer-kv__label">N° ODS</span>
-                <span class="demande-apercu-installer-kv__value">{{ formatDocumentNumeroAnneeCourte(detail.numero_demande) }}</span>
+                <span class="demande-apercu-installer-kv__value">{{ demandeNumeroOrdreServiceAffiche(detail) }}</span>
+              </div>
+              <div class="demande-apercu-installer-kv__item">
+                <span class="demande-apercu-installer-kv__label">N° Demande</span>
+                <span class="demande-apercu-installer-kv__value">{{ demandeNumeroOdsAffiche(detail) }}</span>
               </div>
               <div class="demande-apercu-installer-kv__item">
                 <span class="demande-apercu-installer-kv__label">Propriétaire</span>
@@ -1019,6 +1021,7 @@ import {
   formatDemandePrestationLabel,
   displayUpperText,
   demandeNumeroOdsAffiche,
+  demandeNumeroOrdreServiceAffiche,
 } from '../../utils/demandeListDisplay'
 import {
   getDemandeDataIssues,

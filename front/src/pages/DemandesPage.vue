@@ -215,7 +215,7 @@
             >
               <q-tooltip>Affecter un technicien</q-tooltip>
             </q-icon>
-            <span class="text-weight-medium">{{ formatDocumentNumeroAnneeCourte(props.row.numero_demande) }}</span>
+            <span class="text-weight-medium">{{ demandeNumeroOrdreServiceAffiche(props.row) }}</span>
           </div>
         </q-td>
       </template>
@@ -801,7 +801,7 @@ import {
   demandeSupportsPlaquetteInstallation,
   isDemandeNonConforme,
   isNonAffectee,
-  demandeNumeroOdsAffiche,
+  demandeNumeroOrdreServiceAffiche,
 } from '../utils/demandeListDisplay'
 import { syncDemandesTabNewIndicators } from '../utils/demandeTabNewIndicators'
 import { downloadDemandesExcel } from '../utils/demandeExportExcel'
@@ -994,7 +994,7 @@ const searchTypeOptions = [
 ]
 
 const fullColumns = [
-  { name: 'ods', label: 'N° ODS', field: (r) => demandeNumeroOdsAffiche(r), align: 'left' },
+  { name: 'ods', label: 'N° ODS', field: (r) => demandeNumeroOrdreServiceAffiche(r), align: 'left' },
   { name: 'certificat', label: 'N° Certificat', field: (r) => certificatColonneListe(r), align: 'left' },
   { name: 'date', label: 'Date', field: 'date_demande', align: 'left' },
   { name: 'immatr', label: 'Immatr', field: (r) => displayUpperText(r.vehicule?.immatriculation), align: 'left' },
@@ -1007,7 +1007,7 @@ const fullColumns = [
 ]
 
 const techColumns = computed(() => [
-  { name: 'ods', label: 'N° ODS', field: (r) => demandeNumeroOdsAffiche(r), align: 'left' },
+  { name: 'ods', label: 'N° ODS', field: (r) => demandeNumeroOrdreServiceAffiche(r), align: 'left' },
   { name: 'certificat', label: 'N° Certificat', field: (r) => certificatColonneListe(r), align: 'left' },
   { name: 'date', label: 'Date', field: 'date_demande', align: 'left' },
   { name: 'immatr', label: 'Immatr', field: (r) => displayUpperText(r.vehicule?.immatriculation), align: 'left' },
