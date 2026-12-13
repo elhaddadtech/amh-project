@@ -15,6 +15,18 @@
           flat
           round
           dense
+          icon="print"
+          aria-label="Imprimer l'image"
+          :loading="printing"
+          @click="onPrint"
+        >
+          <q-tooltip>Imprimer l'image</q-tooltip>
+        </q-btn>
+        <q-btn
+          v-if="src"
+          flat
+          round
+          dense
           icon="download"
           aria-label="Télécharger l'image"
           :loading="downloading"
@@ -68,6 +80,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { downloadPhotoFile } from '../../utils/downloadPhotoFile'
+import { printPhotoFile } from '../../utils/printPhotoFile'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -87,6 +100,7 @@ const scale = ref(1)
 const panX = ref(0)
 const panY = ref(0)
 const downloading = ref(false)
+const printing = ref(false)
 
 const dragging = ref(false)
 let lastPointerX = 0
@@ -126,6 +140,21 @@ async function onDownload() {
     console.error('Download image failed', e)
   } finally {
     downloading.value = false
+  }
+}
+
+async function onPrint() {
+  if (!props.src || printing.value) return
+  printing.value = true
+  try {
+    await printPhotoFile(null, {
+      url: props.src,
+      title: props.downloadFilename || props.title || 'Photo',
+    })
+  } catch (e) {
+    console.error('Print image failed', e)
+  } finally {
+    printing.value = false
   }
 }
 

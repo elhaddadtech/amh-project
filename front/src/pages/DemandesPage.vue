@@ -40,7 +40,7 @@
     <q-tab name="vp" label="VP" />
     <q-tab v-if="isRtsRole" name="attente_validation" label="Attente validation" />
     <q-tab v-if="isRtsRole" name="validees" label="Validées" />
-    <q-tab v-if="!isTechRole && !isRtsRole" name="refus_client">
+    <q-tab v-if="!isTechRole" name="refus_client">
       <div class="demandes-page__tab-with-badge row items-center no-wrap q-gutter-xs">
         <span>Refus client</span>
         <q-icon
@@ -54,7 +54,7 @@
         </q-icon>
       </div>
     </q-tab>
-    <q-tab v-if="!isRtsRole" name="refus">
+    <q-tab name="refus">
       <div class="demandes-page__tab-with-badge row items-center no-wrap q-gutter-xs">
         <span>Refus</span>
         <q-icon
@@ -68,7 +68,7 @@
         </q-icon>
       </div>
     </q-tab>
-    <q-tab v-if="!isRtsRole" name="non_conformes">
+    <q-tab name="non_conformes">
       <div class="demandes-page__tab-with-badge row items-center no-wrap q-gutter-xs">
         <span>Non conforme</span>
         <q-icon
@@ -141,7 +141,7 @@
         </template>
       </q-input>
       <q-select
-        v-if="!isRtsRole && !isTechRole"
+        v-if="!isTechRole"
         v-model="statut"
         class="col-12 col-md-2"
         dense
@@ -376,14 +376,14 @@
                 dense
                 flat
                 round
-                :color="props.row?.statut === 'validee' ? 'grey-7' : 'primary'"
-                :icon="props.row?.statut === 'validee' ? 'visibility' : 'fact_check'"
+                :color="rtsRowCanAudit(props.row) && props.row?.statut !== 'validee' ? 'primary' : 'grey-7'"
+                :icon="rtsRowCanAudit(props.row) && props.row?.statut !== 'validee' ? 'fact_check' : 'visibility'"
                 class="demandes-table__action-btn"
-                :aria-label="props.row?.statut === 'validee' ? 'Voir la demande' : 'Vérifier la demande'"
+                :aria-label="rtsRowCanAudit(props.row) && props.row?.statut !== 'validee' ? 'Vérifier la demande' : 'Voir la demande'"
                 @click.stop="openPrimaryAction(props.row.id)"
               >
                 <q-tooltip anchor="center left" self="center right">
-                  {{ props.row?.statut === 'validee' ? 'Voir la demande' : 'Vérifier la demande' }}
+                  {{ rtsRowCanAudit(props.row) && props.row?.statut !== 'validee' ? 'Vérifier la demande' : 'Voir la demande' }}
                 </q-tooltip>
               </q-btn>
               <q-btn
@@ -894,13 +894,13 @@ function normalizeDemandeTab(tabName) {
   return tabName
 }
 
-const tab = ref(isRtsRole.value ? 'attente_validation' : 'toutes')
+const tab = ref('toutes')
 const q = ref('')
 const searchType = ref('proprietaire')
 const statut = ref(null)
 const dateRange = ref(null)
 
-const defaultTabName = computed(() => (isRtsRole.value ? 'attente_validation' : 'toutes'))
+const defaultTabName = computed(() => 'toutes')
 
 const hasActiveFilters = computed(() => {
   const isCustomTab = !isTechRole.value && tab.value !== defaultTabName.value
@@ -1292,19 +1292,34 @@ function openPrimaryAction(id) {
   if (!id) return
   if (isRtsRole.value) {
     const row = rows.value.find((r) => String(r.id) === String(id))
-    if (row && !rowAssignedToMe(row)) {
-      /* Routage auto : préempter une demande en attente de validation RTC avant l'audit. */
-      claimDemandeBeforeOpen(id, () => {
-        rtsAuditDemandeId.value = id
-        rtsAuditOpen.value = true
-      })
+    if (row && rtsRowCanAudit(row)) {
+      if (!rowAssignedToMe(row)) {
+        /* Routage auto : préempter une demande en attente de validation RTC avant l'audit. */
+        claimDemandeBeforeOpen(id, () => {
+          rtsAuditDemandeId.value = id
+          rtsAuditOpen.value = true
+        })
+        return
+      }
+      rtsAuditDemandeId.value = id
+      rtsAuditOpen.value = true
       return
     }
-    rtsAuditDemandeId.value = id
-    rtsAuditOpen.value = true
+    /* Hors file RTC (demande d'un autre RTC ou statut hors validation) : consultation seule. */
+    openTraitement(id)
     return
   }
   openTraitement(id)
+}
+
+/**
+ * Le RTC peut ouvrir l'audit de validation (et non la simple consultation) quand la
+ * demande est dans sa file : en attente de validation et libre, ou déjà affectée à lui.
+ */
+function rtsRowCanAudit(row) {
+  if (!row) return false
+  if (rowAssignedToMe(row)) return true
+  return String(row?.statut || '') === 'en_attente_validation_rts' && row?.assigned_to == null
 }
 
 function rowAssignedToMe(row) {

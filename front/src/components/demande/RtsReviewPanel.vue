@@ -197,6 +197,20 @@
                         round
                         size="sm"
                         color="primary"
+                        icon="print"
+                        aria-label="Imprimer l'image"
+                        :disable="photo.loading || (!photo.url && photo.id == null)"
+                        :loading="printingPhotoKey === photoDownloadKey(photo)"
+                        @click.stop="printReviewPhoto(photo)"
+                      >
+                        <q-tooltip>Imprimer l'image</q-tooltip>
+                      </q-btn>
+                      <q-btn
+                        flat
+                        dense
+                        round
+                        size="sm"
+                        color="primary"
                         icon="download"
                         aria-label="Télécharger l'image"
                         :disable="photo.loading || (!photo.url && photo.id == null)"
@@ -429,6 +443,20 @@
                             round
                             size="sm"
                             color="primary"
+                            icon="print"
+                            aria-label="Imprimer l'image"
+                            :disable="photo.loading || (!photo.url && photo.id == null)"
+                            :loading="printingPhotoKey === photoDownloadKey(photo)"
+                            @click.stop="printReviewPhoto(photo)"
+                          >
+                            <q-tooltip>Imprimer l'image</q-tooltip>
+                          </q-btn>
+                          <q-btn
+                            flat
+                            dense
+                            round
+                            size="sm"
+                            color="primary"
                             icon="download"
                             aria-label="Télécharger l'image"
                             :disable="photo.loading || (!photo.url && photo.id == null)"
@@ -492,6 +520,20 @@
                           </div>
                         </q-card-section>
                         <q-card-actions align="right" class="rts-photo-card__actions">
+                          <q-btn
+                            flat
+                            dense
+                            round
+                            size="sm"
+                            color="primary"
+                            icon="print"
+                            aria-label="Imprimer l'image"
+                            :disable="photo.loading || (!photo.url && photo.id == null)"
+                            :loading="printingPhotoKey === photoDownloadKey(photo)"
+                            @click.stop="printReviewPhoto(photo)"
+                          >
+                            <q-tooltip>Imprimer l'image</q-tooltip>
+                          </q-btn>
                           <q-btn
                             flat
                             dense
@@ -599,6 +641,20 @@
                         <div class="text-caption text-grey-6">ID photo: {{ photo.id }}</div>
                       </q-card-section>
                       <q-card-actions align="right" class="rts-photo-card__actions">
+                        <q-btn
+                          flat
+                          dense
+                          round
+                          size="sm"
+                          color="primary"
+                          icon="print"
+                          aria-label="Imprimer l'image"
+                          :disable="!photo?.url && photo?.id == null"
+                          :loading="printingPhotoKey === photoDownloadKey(photo)"
+                          @click.stop="printReviewPhoto(photo)"
+                        >
+                          <q-tooltip>Imprimer l'image</q-tooltip>
+                        </q-btn>
                         <q-btn
                           flat
                           dense
@@ -723,6 +779,7 @@ import {
 import { DOC_CARNET_METROLOGIQUE } from '../../utils/demandePhotosDocuments'
 import PhotoFullscreenViewer from '../ui/PhotoFullscreenViewer.vue'
 import { downloadPhotoFile } from '../../utils/downloadPhotoFile'
+import { printPhotoFile } from '../../utils/printPhotoFile'
 
 const DOC_CARTE_GRISE = 'carte_grise_vehicule'
 const DOC_CARNET = DOC_CARNET_METROLOGIQUE
@@ -743,6 +800,7 @@ const detailsStep = ref(1)
 const photoViewerOpen = ref(false)
 const selectedPhoto = ref(null)
 const downloadingPhotoKey = ref('')
+const printingPhotoKey = ref('')
 const conflictUnavailableDialogOpen = ref(false)
 const conflictUnavailableRoleLabel = ref('—')
 const documentBlobUrls = ref({})
@@ -863,6 +921,22 @@ async function downloadReviewPhoto(photo) {
   } finally {
     if (downloadingPhotoKey.value === key) {
       downloadingPhotoKey.value = ''
+    }
+  }
+}
+
+async function printReviewPhoto(photo) {
+  const key = photoDownloadKey(photo)
+  if (printingPhotoKey.value === key) return
+  printingPhotoKey.value = key
+  try {
+    await printPhotoFile(photo)
+  } catch (e) {
+    console.error('Print review photo failed', e)
+    notify.error("Impossible d'imprimer cette image.")
+  } finally {
+    if (printingPhotoKey.value === key) {
+      printingPhotoKey.value = ''
     }
   }
 }

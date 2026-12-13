@@ -287,19 +287,8 @@ class DemandeController extends Controller {
       }
     }
 
-    /* RTC / S-RTC : uniquement les demandes qui leur sont assignées
-     * (l'ADV/administrateur affecte le RTC avant la soumission à validation).
-     * L'onglet « Toutes » liste donc leurs propres demandes, pas tout le parc.
-     * Avec le routage auto, les demandes réclamables (en_attente_validation_rts,
-     * assigned_to null) apparaissent dans la file partagée. */
-    if ($user->hasRole(['rts', 'sous_rts']) && !$user->hasRole(['admin', 'dv'])) {
-      $query->where(function (Builder $q) use ($user, $claimableIds): void {
-        $q->where('assigned_to', $user->id);
-        if ($claimableIds !== []) {
-          $q->orWhereIn('id', $claimableIds);
-        }
-      });
-    }
+    /* RTC / S-RTC : aucune restriction d'affectation — même visibilité que l'ADV
+     * sur la page Demandes (demande métier explicite). */
 
     /* Rejetées : visibles dans « Toutes » (et onglet dédié) ; exclues des onglets par type de prestation. */
     $excludeRejeteeFromMix = in_array($tab, ['installation_vai', 'vp'], true)

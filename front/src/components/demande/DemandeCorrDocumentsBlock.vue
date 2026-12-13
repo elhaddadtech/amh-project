@@ -73,6 +73,17 @@
                   dense
                   round
                   color="primary"
+                  icon="print"
+                  :disable="!blobPreviewUrl(doc.id)"
+                  @click="printDoc(doc)"
+                >
+                  <q-tooltip>Imprimer l'image</q-tooltip>
+                </q-btn>
+                <q-btn
+                  flat
+                  dense
+                  round
+                  color="primary"
                   icon="download"
                   :disable="!blobPreviewUrl(doc.id)"
                   @click="downloadDoc(doc)"
@@ -120,6 +131,7 @@ import { ref, watch, onBeforeUnmount } from 'vue'
 import http from '../../api/http'
 import PhotoFullscreenViewer from '../ui/PhotoFullscreenViewer.vue'
 import { downloadPhotoFile } from '../../utils/downloadPhotoFile'
+import { printPhotoFile } from '../../utils/printPhotoFile'
 
 const props = defineProps({
   title: { type: String, required: true },
@@ -229,6 +241,16 @@ async function downloadDoc(doc) {
     await downloadPhotoFile(doc, { url, filename: doc.description || `document-${doc.id}` })
   } catch (e) {
     console.error('Download document failed', e)
+  }
+}
+
+async function printDoc(doc) {
+  const url = blobPreviewUrl(doc.id)
+  if (!url) return
+  try {
+    await printPhotoFile(doc, { url, title: doc.description || `document-${doc.id}` })
+  } catch (e) {
+    console.error('Print document failed', e)
   }
 }
 </script>

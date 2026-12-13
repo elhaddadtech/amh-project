@@ -57,6 +57,20 @@
               round
               size="sm"
               color="primary"
+              icon="print"
+              aria-label="Imprimer l'image"
+              :disable="!photo?.url && photo?.id == null"
+              :loading="printingPhotoKey === photoDownloadKey(photo)"
+              @click.stop="printPhoto(photo)"
+            >
+              <q-tooltip>Imprimer l'image</q-tooltip>
+            </q-btn>
+            <q-btn
+              flat
+              dense
+              round
+              size="sm"
+              color="primary"
               icon="download"
               aria-label="Télécharger l'image"
               :disable="!photo?.url && photo?.id == null"
@@ -92,6 +106,7 @@
 import { computed, ref } from 'vue'
 import PhotoFullscreenViewer from '../ui/PhotoFullscreenViewer.vue'
 import { downloadPhotoFile } from '../../utils/downloadPhotoFile'
+import { printPhotoFile } from '../../utils/printPhotoFile'
 
 const props = defineProps({
   title: { type: String, required: true },
@@ -128,6 +143,7 @@ const viewerOpen = ref(false)
 const viewerUrl = ref('')
 const viewerTitle = ref('')
 const downloadingPhotoKey = ref('')
+const printingPhotoKey = ref('')
 
 function photoDownloadKey(photo) {
   return `${photo?.type_photo || 'photo'}-${photo?.id ?? ''}`
@@ -148,9 +164,20 @@ async function downloadPhoto(photo) {
     await downloadPhotoFile(photo)
   } catch (e) {
     console.error('Download verifier photo failed', e)
+  }
+}
+
+async function printPhoto(photo) {
+  const key = photoDownloadKey(photo)
+  if (printingPhotoKey.value === key) return
+  printingPhotoKey.value = key
+  try {
+    await printPhotoFile(photo)
+  } catch (e) {
+    console.error('Print verifier photo failed', e)
   } finally {
-    if (downloadingPhotoKey.value === key) {
-      downloadingPhotoKey.value = ''
+    if (printingPhotoKey.value === key) {
+      printingPhotoKey.value = ''
     }
   }
 }

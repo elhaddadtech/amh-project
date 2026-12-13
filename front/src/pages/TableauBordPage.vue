@@ -11,7 +11,7 @@
     <!-- Contenu principal -->
     <template v-else>
       <!-- ========== SECTION ADV / ADMIN ========== -->
-      <div v-if="authStore.hasRole(['admin', 'dv']) && dvData" class="dashboard-content">
+      <div v-if="authStore.hasRole(['admin', 'dv', 'rts', 'sous_rts']) && dvData" class="dashboard-content">
         <section class="dashboard-hero">
           <div class="dashboard-hero__title">Bonjour, {{ currentUserName }} 👋</div>
           <div class="dashboard-hero__subtitle">Aujourd'hui: {{ todayFr }}</div>
@@ -807,7 +807,7 @@ function onFilterModeChange() {
 }
 
 async function fetchEvolutionData() {
-  if (!authStore.hasRole(['admin', 'dv'])) return
+  if (!authStore.hasRole(['admin', 'dv', 'rts', 'sous_rts'])) return
   evolutionLoading.value = true
   try {
     const params = {}
@@ -841,7 +841,7 @@ async function load(opts = {}) {
   try {
     const promises = []
 
-    if (authStore.hasRole(['admin', 'dv'])) {
+    if (authStore.hasRole(['admin', 'dv', 'rts', 'sous_rts'])) {
       const params = {}
       if (evolutionFilterMode.value === 'month') {
         params.mois = `${selectedYear.value}-${selectedMonth.value}`

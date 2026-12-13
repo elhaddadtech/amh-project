@@ -176,4 +176,13 @@ Ce document enregistre les décisions métier et techniques validées pour **év
 
 ---
 
+## Visibilité RTC / S-RTC (demande métier)
+
+- **Tableau de bord** : les rôles `rts` et `sous_rts` chargent et affichent le même bloc que l'ADV (`/api/statistiques/dv`, autorisé à `admin`, `dv`, `rts`, `sous_rts`). La section « En attente de validation RTC » (`/api/statistiques/rts`) reste affichée en plus.
+- **Page Demandes** : plus de restriction `assigned_to` — le RTC voit tout le parc comme l'ADV (onglets Toutes / Inst+VAI / VP / Refus client / Refus / Non conforme + ses onglets Attente validation / Validées), avec le filtre Statut. L'onglet « Toutes » du RTC n'applique pas le filtre « aujourd'hui » (`DemandeController::applyDemandeIndexFilters`).
+- **Actions** : le RTC ouvre l'audit de validation uniquement pour une demande en attente libre (préemption via `prendre`) ou déjà affectée à lui ; toute autre demande s'ouvre en consultation seule (`DemandeApercuModal`), sans réaffectation ni revalidation.
+- **Création** : le bouton « Nouvelle demande » reste réservé à `admin` / `dv`.
+
+---
+
 *Dernière mise à jour : référence figée sur demande utilisateur — toute évolution ultérieure doit être explicite et reflétée ici.*

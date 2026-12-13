@@ -32,7 +32,8 @@ class StatistiquesController extends Controller
 
     public function dv(Request $request): JsonResponse
     {
-        if (! $request->user()->hasRole(['admin', 'dv'])) {
+        /* RTC / S-RTC : même tableau de bord que l'ADV (demande métier explicite). */
+        if (! $request->user()->hasRole(['admin', 'dv', 'rts', 'sous_rts'])) {
             abort(403);
         }
 

@@ -11,6 +11,9 @@
     <div v-if="preview" class="q-mt-sm row items-center q-gutter-sm">
       <div style="position: relative; max-width: 160px;">
         <q-img :src="preview" style="max-width: 160px; max-height: 120px; border-radius: 8px; cursor: zoom-in" @click="viewerOpen = true" />
+        <q-btn round dense flat size="sm" icon="print" color="white" aria-label="Imprimer l'image" style="position:absolute; top:4px; right:32px; background: rgba(0,0,0,.45)" @click.stop="printPreview">
+          <q-tooltip>Imprimer l'image</q-tooltip>
+        </q-btn>
         <q-btn round dense flat size="sm" icon="download" color="white" aria-label="Télécharger l'image" style="position:absolute; top:4px; right:4px; background: rgba(0,0,0,.45)" @click.stop="downloadPreview">
           <q-tooltip>Télécharger l'image</q-tooltip>
         </q-btn>
@@ -25,6 +28,7 @@
 import { ref, watch } from 'vue'
 import PhotoFullscreenViewer from './PhotoFullscreenViewer.vue'
 import { downloadPhotoFile } from '../../utils/downloadPhotoFile'
+import { printPhotoFile } from '../../utils/printPhotoFile'
 
 const props = defineProps({
   label: { type: String, default: 'Photo' },

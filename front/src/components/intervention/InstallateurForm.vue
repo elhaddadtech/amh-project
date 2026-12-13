@@ -340,6 +340,19 @@
                     round
                     size="sm"
                     color="primary"
+                    icon="print"
+                    aria-label="Imprimer l'image"
+                    :disable="!photo?.url"
+                    @click.stop="printInstallerPhoto(photo)"
+                  >
+                    <q-tooltip>Imprimer l'image</q-tooltip>
+                  </q-btn>
+                  <q-btn
+                    flat
+                    dense
+                    round
+                    size="sm"
+                    color="primary"
                     icon="download"
                     aria-label="Télécharger l'image"
                     :disable="!photo?.url"
@@ -367,6 +380,19 @@
                 <div class="text-caption ellipsis">{{ photo.description || photo.type_photo || `Photo #${photo.id}` }}</div>
               </q-card-section>
               <q-card-actions align="right" class="q-pt-none q-px-sm q-pb-sm">
+                <q-btn
+                  flat
+                  dense
+                  round
+                  size="sm"
+                  color="primary"
+                  icon="print"
+                  aria-label="Imprimer l'image"
+                  :disable="!photo?.url && photo?.id == null"
+                  @click.stop="printInstallerPhoto(photo)"
+                >
+                  <q-tooltip>Imprimer l'image</q-tooltip>
+                </q-btn>
                 <q-btn
                   flat
                   dense
@@ -486,6 +512,7 @@ import { formatDecimalField, normalizeControleDisqueKmForApi } from '../../utils
 import { computeLmFromLdLgMm, formatLmFromLdLgDisplay } from '../../utils/metrologieLm'
 import PhotoFullscreenViewer from '../ui/PhotoFullscreenViewer.vue'
 import { downloadPhotoFile } from '../../utils/downloadPhotoFile'
+import { printPhotoFile } from '../../utils/printPhotoFile'
 
 const props = defineProps({
   interventionId: { type: [Number, String], required: true },
@@ -555,6 +582,14 @@ async function downloadInstallerPhoto(photo) {
     if (downloadingPhotoId.value === key) {
       downloadingPhotoId.value = ''
     }
+  }
+}
+async function printInstallerPhoto(photo) {
+  try {
+    await printPhotoFile(photo)
+  } catch (e) {
+    console.error('Print installer photo failed', e)
+    toast.error("Impossible d'imprimer cette image.")
   }
 }
 const deletingPhotoIds = ref([])

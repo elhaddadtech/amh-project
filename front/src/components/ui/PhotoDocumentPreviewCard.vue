@@ -27,6 +27,19 @@
             round
             dense
             flat
+            icon="print"
+            color="white"
+            class="photo-doc-preview__fs-btn"
+            aria-label="Imprimer l'image"
+            :loading="printing"
+            @click.stop="onPrint"
+          >
+            <q-tooltip>Imprimer l'image</q-tooltip>
+          </q-btn>
+          <q-btn
+            round
+            dense
+            flat
             icon="download"
             color="white"
             class="photo-doc-preview__fs-btn"
@@ -79,6 +92,7 @@
 import { ref } from 'vue'
 import PhotoFullscreenViewer from './PhotoFullscreenViewer.vue'
 import { downloadPhotoFile } from '../../utils/downloadPhotoFile'
+import { printPhotoFile } from '../../utils/printPhotoFile'
 
 const props = defineProps({
   previewUrl: { type: String, default: '' },
@@ -89,6 +103,7 @@ const props = defineProps({
 
 const viewerOpen = ref(false)
 const downloading = ref(false)
+const printing = ref(false)
 
 function openViewer() {
   if (!props.previewUrl) return
@@ -107,6 +122,21 @@ async function onDownload() {
     console.error('Download photo failed', e)
   } finally {
     downloading.value = false
+  }
+}
+
+async function onPrint() {
+  if (!props.previewUrl || printing.value) return
+  printing.value = true
+  try {
+    await printPhotoFile(null, {
+      url: props.previewUrl,
+      title: props.viewerTitle || 'document',
+    })
+  } catch (e) {
+    console.error('Print photo failed', e)
+  } finally {
+    printing.value = false
   }
 }
 </script>

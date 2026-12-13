@@ -37,6 +37,9 @@
               @click="openViewer(previewUrls[idx - 1], `Photo ${idx}`)"
             >
               <div class="absolute-top-right q-pa-xs">
+                <q-btn round dense flat size="sm" icon="print" color="white" style="background: rgba(0,0,0,.45)" aria-label="Imprimer l'image" @click.stop="printPreview(idx - 1, `Photo ${idx}`)">
+                  <q-tooltip>Imprimer l'image</q-tooltip>
+                </q-btn>
                 <q-btn round dense flat size="sm" icon="download" color="white" style="background: rgba(0,0,0,.45)" aria-label="Télécharger l'image" @click.stop="downloadPreview(idx - 1, `Photo ${idx}`)">
                   <q-tooltip>Télécharger l'image</q-tooltip>
                 </q-btn>
@@ -60,6 +63,7 @@ import { Capacitor } from '@capacitor/core'
 import { Camera, CameraResultType, CameraSource } from '@capacitor/camera'
 import PhotoFullscreenViewer from './PhotoFullscreenViewer.vue'
 import { downloadPhotoFile } from '../../utils/downloadPhotoFile'
+import { printPhotoFile } from '../../utils/printPhotoFile'
 
 const props = defineProps({
   /** Ex. « Carte grise », « Carnet métrologique » */
@@ -102,6 +106,16 @@ async function downloadPreview(index, title) {
     await downloadPhotoFile(null, { url, filename: title || `photo-${index + 1}` })
   } catch (e) {
     console.error('Download preview failed', e)
+  }
+}
+
+async function printPreview(index, title) {
+  const url = previewUrls.value[index]
+  if (!url) return
+  try {
+    await printPhotoFile(null, { url, title: title || `photo-${index + 1}` })
+  } catch (e) {
+    console.error('Print preview failed', e)
   }
 }
 

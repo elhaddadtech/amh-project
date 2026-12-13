@@ -250,6 +250,19 @@
                               dense
                               flat
                               size="sm"
+                              icon="print"
+                              color="white"
+                              style="background: rgba(0, 0, 0, 0.45)"
+                              aria-label="Imprimer l'image"
+                              @click.stop="printCarnetDoc(doc)"
+                            >
+                              <q-tooltip>Imprimer l'image</q-tooltip>
+                            </q-btn>
+                            <q-btn
+                              round
+                              dense
+                              flat
+                              size="sm"
                               icon="download"
                               color="white"
                               style="background: rgba(0, 0, 0, 0.45)"
@@ -302,6 +315,7 @@ import http from '../../api/http'
 import PhotoPairUploader from '../ui/PhotoPairUploader.vue'
 import PhotoFullscreenViewer from '../ui/PhotoFullscreenViewer.vue'
 import { downloadPhotoFile } from '../../utils/downloadPhotoFile'
+import { printPhotoFile } from '../../utils/printPhotoFile'
 import { useAuthStore } from '../../stores/auth'
 import {
   getChronoMarquesList,
@@ -367,6 +381,16 @@ async function downloadCarnetDoc(doc) {
     await downloadPhotoFile(doc, { url, filename: doc.description || `carnet-metrologique-${doc.id}` })
   } catch (e) {
     console.error('Download carnet failed', e)
+  }
+}
+
+async function printCarnetDoc(doc) {
+  const url = carnetPreviewById.value[doc.id]
+  if (!url) return
+  try {
+    await printPhotoFile(doc, { url, title: doc.description || `carnet-metrologique-${doc.id}` })
+  } catch (e) {
+    console.error('Print carnet failed', e)
   }
 }
 

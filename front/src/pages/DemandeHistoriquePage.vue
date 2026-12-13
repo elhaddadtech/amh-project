@@ -816,6 +816,20 @@
                   round
                   size="sm"
                   color="primary"
+                  icon="print"
+                  aria-label="Imprimer l'image"
+                  :disable="loadingPhotoKeys.has(photoKey(ph)) || (!photoBlobUrls[photoKey(ph)] && ph?.id == null && !ph?.url)"
+                  :loading="printingPhotoKey === photoKey(ph)"
+                  @click.stop="printPhoto(ph)"
+                >
+                  <q-tooltip>Imprimer l'image</q-tooltip>
+                </q-btn>
+                <q-btn
+                  flat
+                  dense
+                  round
+                  size="sm"
+                  color="primary"
                   icon="download"
                   aria-label="Télécharger l'image"
                   :disable="loadingPhotoKeys.has(photoKey(ph)) || (!photoBlobUrls[photoKey(ph)] && ph?.id == null && !ph?.url)"
@@ -1070,6 +1084,19 @@
           @pointermove.stop
           @wheel.stop
         >
+          <q-btn
+            v-if="viewer.photo || viewer.src"
+            round
+            dense
+            color="white"
+            text-color="dark"
+            icon="print"
+            aria-label="Imprimer l'image"
+            :loading="viewer.photo ? printingPhotoKey === photoKey(viewer.photo) : printingViewerPhoto"
+            @click.stop="printViewerPhoto"
+          >
+            <q-tooltip>Imprimer l'image</q-tooltip>
+          </q-btn>
           <q-btn
             v-if="viewer.photo || viewer.src"
             round
@@ -1547,6 +1574,7 @@ const photoBlobUrls = ref({})
 const nonImagePhotoIds = ref(new Set())
 const loadingPhotoKeys = ref(new Set())
 const downloadingPhotoKey = ref('')
+const printingPhotoKey = ref('')  // <-- nouvelle clé d'impression
 let photoBlobGen = 0
 
 function photoKey(ph) {
@@ -1685,6 +1713,26 @@ async function downloadPhoto(ph) {
   } finally {
     if (downloadingPhotoKey.value === key) {
       downloadingPhotoKey.value = ''
+    }
+  }
+}
+
+async function printPhoto(ph) {
+  if (!ph) return
+  const key = photoKey(ph)
+  if (printingPhotoKey.value === key) return
+  printingPhotoKey.value = key
+  try {
+    await printPhotoFile(ph, {
+      url: photoBlobUrls.value[key] || ph?.url || '',
+      filename: photoLabel(ph) || `photo-${ph.id}`,
+    })
+  } catch (e) {
+    console.error('Print history photo failed', e)
+    $q.notify({ type: 'negative', message: 'Impossible d\'imprimer cette image.' })
+  } finally {
+    if (printingPhotoKey.value === key) {
+      printingPhotoKey.value = ''
     }
   }
 }

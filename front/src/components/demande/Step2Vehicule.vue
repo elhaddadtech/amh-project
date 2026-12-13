@@ -168,6 +168,19 @@
                             dense
                             flat
                             size="sm"
+                            icon="print"
+                            color="white"
+                            style="background: rgba(0, 0, 0, 0.45)"
+                            aria-label="Imprimer l'image"
+                            @click.stop="printCarteDoc(doc)"
+                          >
+                            <q-tooltip>Imprimer l'image</q-tooltip>
+                          </q-btn>
+                          <q-btn
+                            round
+                            dense
+                            flat
+                            size="sm"
                             icon="download"
                             color="white"
                             style="background: rgba(0, 0, 0, 0.45)"
@@ -236,6 +249,7 @@ import { formatManualDateFrInput, manualDateFieldDisplay, parseManualDateFrToIso
 import PhotoPairUploader from '../ui/PhotoPairUploader.vue'
 import PhotoFullscreenViewer from '../ui/PhotoFullscreenViewer.vue'
 import { downloadPhotoFile } from '../../utils/downloadPhotoFile'
+import { printPhotoFile } from '../../utils/printPhotoFile'
 
 const authStore = useAuthStore()
 const { values } = useFormContext()
@@ -279,6 +293,16 @@ async function downloadCarteDoc(doc) {
     await downloadPhotoFile(doc, { url, filename: doc.description || `carte-grise-${doc.id}` })
   } catch (e) {
     console.error('Download carte grise failed', e)
+  }
+}
+
+async function printCarteDoc(doc) {
+  const url = cartePreviewById.value[doc.id]
+  if (!url) return
+  try {
+    await printPhotoFile(doc, { url, title: doc.description || `carte-grise-${doc.id}` })
+  } catch (e) {
+    console.error('Print carte grise failed', e)
   }
 }
 
