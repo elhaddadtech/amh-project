@@ -328,6 +328,7 @@ function interventionTechName(row, types) {
 export function assignePourRole(row, role) {
   if (!row) return ''
   const statutEtape = role === 'installateur' ? installationColonne(row) : verificationColonne(row)
+  // N/A : aucun technicien pour cette prestation ; En attente : aucun technicien encore affecté.
   if (statutEtape === 'N/A' || statutEtape === 'En attente') return ''
   const u = row.assigned_user
   if (u && String(u.role || '').toLowerCase() === role) return String(u.nom || '')
