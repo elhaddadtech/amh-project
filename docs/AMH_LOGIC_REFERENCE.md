@@ -66,6 +66,11 @@ Ce document enregistre les décisions métier et techniques validées pour **év
 - **Chrono existant** : carnet **0 ou 2** photos (pas une seule).
 - **Carte grise** avec véhicule existant : même logique **0 ou 2** pour un remplacement optionnel.
 
+### Étape véhicule / Propriétaire (`Step2Vehicule.vue`)
+
+- Le champ **Propriétaire du véhicule** est un sélecteur intelligent (`q-select` avec `use-input`) : les options sont **uniquement les `proprietaire` des véhicules** du pool du store `client` (`ensureWizardPoolLoaded`, partagé avec l'étape client - pas de double fetch). Les noms des clients ne sont **pas** proposés.
+- Saisie libre : si le texte tapé ne correspond à aucun client existant, `new-value-mode="add-unique"` + `@new-value` enregistre la nouvelle valeur (via `onNewProprietaireValue`, valeur normalisée par `sentenceCase`).
+
 ---
 
 ## Dialogue « Modifier la demande » (`DemandeCorrectionsDialog.vue`)
@@ -179,8 +184,10 @@ Ce document enregistre les décisions métier et techniques validées pour **év
 ## Visibilité RTC / S-RTC (demande métier)
 
 - **Tableau de bord** : les rôles `rts` et `sous_rts` chargent et affichent le même bloc que l'ADV (`/api/statistiques/dv`, autorisé à `admin`, `dv`, `rts`, `sous_rts`). La section « En attente de validation RTC » (`/api/statistiques/rts`) reste affichée en plus.
-- **Page Demandes** : plus de restriction `assigned_to` — le RTC voit tout le parc comme l'ADV (onglets Toutes / Inst+VAI / VP / Refus client / Refus / Non conforme + ses onglets Attente validation / Validées), avec le filtre Statut. L'onglet « Toutes » du RTC n'applique pas le filtre « aujourd'hui » (`DemandeController::applyDemandeIndexFilters`).
-- **Actions** : le RTC ouvre l'audit de validation uniquement pour une demande en attente libre (préemption via `prendre`) ou déjà affectée à lui ; toute autre demande s'ouvre en consultation seule (`DemandeApercuModal`), sans réaffectation ni revalidation.
+- **Page Demandes** : plus de restriction `assigned_to` — le RTC voit tout le parc comme l'ADV, avec **exactement les mêmes onglets** (Toutes / Inst+VAI / VP / Refus client / Refus / Non conforme), le filtre Statut, et sans les onglets ADV « Suite ADV » / « Réaffectation (ADV) ». Comme l'ADV, l'onglet « Toutes » sans recherche, statut ni période n'affiche que **les demandes du jour** (`applyDemandeIndexFilters`).
+- **Priorité RTC** : dans la liste, les demandes `en_attente_validation_rts` sont **toujours en tête** (tri `CASE` avant le tri ODS, `DemandeListExportService::applyListOrdering`), surlignées en orange avec une icône `notification_important`, et leur bouton d'action est une icône `fact_check` orange « En attente de validation RTC — ouvrir l'audit ».
+- **Page « Demandes à valider » masquée** : la page `/demandes-rtc` (`RtsDemandesPage.vue`) n'est plus accessible — ni route, ni entrée de menu. Le RTC traite les demandes en attente directement dans la page Demandes. Le scope API `rtc_miennes` reste disponible.
+- **Actions** : le clic sur la ligne ouvre l'audit de validation uniquement pour une demande en attente libre (préemption via `prendre`) ou déjà affectée à lui ; toute autre demande s'ouvre en consultation seule (`DemandeApercuModal`), sans réaffectation ni revalidation. La colonne Actions ajoute une icône œil qui ouvre toujours le détail de la demande (`DemandeApercuModal`, comme l'ADV) sans passer par l'audit ; l'icône `fact_check` (audit) n'apparaît que pour une demande validable. La validation se fait dans la page Demandes, à partir de la demande en tête de liste.
 - **Création** : le bouton « Nouvelle demande » reste réservé à `admin` / `dv`.
 
 ---

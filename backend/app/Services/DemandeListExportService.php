@@ -17,10 +17,16 @@ class DemandeListExportService
 {
     private const CHUNK_SIZE = 500;
 
-    public function applyListOrdering(Builder $query): Builder
+    public function applyListOrdering(Builder $query, ?string $priorityOrderRaw = null): Builder
     {
         // Même tri que le tableau : année puis séquence ODS décroissantes.
-        return $query->reorder()
+        $query = $query->reorder();
+
+        if ($priorityOrderRaw !== null && $priorityOrderRaw !== '') {
+            $query->orderByRaw($priorityOrderRaw);
+        }
+
+        return $query
             ->orderByRaw('SUBSTR(numero_demande, -4) + 0 DESC')
             ->orderByRaw('SUBSTR(numero_demande, 1, LENGTH(numero_demande) - 5) + 0 DESC')
             ->orderByDesc('id');

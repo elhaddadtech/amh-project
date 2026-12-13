@@ -10,8 +10,9 @@
       style="width: min(96vw, 960px); max-height: 92vh"
     >
       <q-toolbar class="demande-apercu-toolbar">
-        <div class="column q-py-sm" style="min-width: 0">
-          <div class="row items-center no-wrap q-gutter-sm">
+        <div class="demande-apercu-head">
+        <div class="column q-py-sm demande-apercu-head__main">
+          <div class="row items-center demande-apercu-title-row">
             <q-icon name="assignment" size="28px" color="primary" />
             <q-toolbar-title class="text-h5 text-weight-bold ellipsis demande-apercu-title">
               {{ formatDocumentNumeroAnneeCourte(detail?.numero_demande) || '…' }}
@@ -34,25 +35,28 @@
             </template>
           </div>
         </div>
-        <q-space />
-        <q-btn
-          v-if="showQuickOpenTraitementBtn"
-          flat
-          dense
-          no-caps
-          icon="play_circle"
-          label="Ouvrir traitement"
-          class="q-mr-sm demande-apercu-toolbar-action"
-          :disable="!canOpenTraitementFromToolbar"
-          @click="openTraitementFromToolbar"
-        >
-          <q-tooltip v-if="!canOpenTraitementFromToolbar">
-            {{ traitementToolbarDisabledHint }}
-          </q-tooltip>
-        </q-btn>
-        <q-btn flat round dense icon="close" aria-label="Fermer" @click="close">
-          <q-tooltip>Fermer</q-tooltip>
-        </q-btn>
+        <div class="demande-apercu-head__actions">
+          <q-btn
+            v-if="showQuickOpenTraitementBtn"
+            unelevated
+            no-caps
+            color="primary"
+            text-color="white"
+            icon="play_circle"
+            :label="quickOpenTraitementLabel"
+            class="demande-apercu-toolbar-action"
+            :disable="!canOpenTraitementFromToolbar"
+            @click="openTraitementFromToolbar"
+          >
+            <q-tooltip v-if="!canOpenTraitementFromToolbar">
+              {{ traitementToolbarDisabledHint }}
+            </q-tooltip>
+          </q-btn>
+          <q-btn flat round dense icon="close" aria-label="Fermer" class="demande-apercu-close" @click="close">
+            <q-tooltip>Fermer</q-tooltip>
+          </q-btn>
+        </div>
+        </div>
       </q-toolbar>
 
       <q-separator />
@@ -302,7 +306,7 @@
 
           <div class="q-mt-lg" />
 
-          <template v-if="authStore.hasRole(['installateur', 'verificateur']) && detail.statut !== 'rejetee'">
+          <template v-if="authStore.hasRole(['installateur', 'verificateur']) && canShowFieldTechTraitement">
             <template v-if="isInstallateur">
               <div class="text-caption demande-apercu-muted q-mb-sm text-weight-medium q-mt-md">Actions</div>
 
@@ -372,6 +376,41 @@
               </q-card>
             </template>
             <template v-else>
+              <div class="text-caption demande-apercu-muted q-mb-sm text-weight-medium q-mt-md">Actions</div>
+
+              <q-card flat bordered class="demande-apercu-installer-card demande-apercu-installer-card--work q-mb-md">
+                <q-card-section class="q-pb-sm">
+                  <div class="text-subtitle2 row items-center no-wrap q-gutter-sm">
+                    <q-icon name="fact_check" color="primary" />
+                    Vérification technique
+                  </div>
+                  <p class="text-body2 demande-apercu-muted q-mb-none q-mt-xs">
+                    Saisissez les mesures de la vérification et validez lorsque le contrôle est terminé.
+                  </p>
+                </q-card-section>
+                <q-separator />
+                <q-card-section>
+                  <template v-if="currentVerificationInterventionId">
+                    <q-btn
+                      color="primary"
+                      unelevated
+                      icon="play_circle"
+                      label="Commencer la vérification"
+                      no-caps
+                      class="demande-apercu-action-btn full-width"
+                      :disable="!canStartVerificateurTraitement"
+                      @click="openVerificateurTraitementModal"
+                    />
+                    <div v-if="!canStartVerificateurTraitement" class="text-caption demande-apercu-muted q-mt-sm">
+                      Complétez d'abord les informations demandées via « Corriger les informations ».
+                    </div>
+                  </template>
+                  <q-banner v-else rounded class="demande-apercu-banner q-mb-none">
+                    Espace réservé aux informations saisies lors de la vérification technique.
+                  </q-banner>
+                </q-card-section>
+              </q-card>
+
               <q-banner
                 v-if="canDeclinerAffectation"
                 rounded
@@ -1355,8 +1394,21 @@ const canStartVerificateurTraitement = computed(
     && !!currentVerificationInterventionId.value
     && fieldTechDemandeReadyForTraitement.value,
 )
-const showQuickOpenTraitementBtn = computed(() =>
-  detail.value?.statut !== 'rejetee' && (isInstallateur.value || isVerificateur.value),
+/**
+ * Traitement terrain possible uniquement pendant la phase technique
+ * (mêmes statuts que la vue « À traiter » du backend). Dès que la demande passe
+ * en « Terminée technicien », « En attente validation RTC » ou qu'elle est
+ * clôturée, les actions de traitement sont masquées (installateur et vérificateur).
+ */
+const FIELD_TECH_ACTIVE_STATUTS = ['brouillon', 'en_attente_affectation', 'en_cours']
+const canShowFieldTechTraitement = computed(() =>
+  FIELD_TECH_ACTIVE_STATUTS.includes(String(detail.value?.statut || '')),
+)
+const showQuickOpenTraitementBtn = computed(
+  () => canShowFieldTechTraitement.value && (isInstallateur.value || isVerificateur.value),
+)
+const quickOpenTraitementLabel = computed(() =>
+  isVerificateur.value ? 'Ouvrir la vérification' : 'Ouvrir traitement',
 )
 const canOpenTraitementFromToolbar = computed(
   () => canStartInstallateurTraitement.value || canStartVerificateurTraitement.value,
@@ -1831,9 +1883,83 @@ async function submitManagerUnassign() {
   border-bottom: 1px solid var(--border);
 }
 
+.demande-apercu-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'main actions';
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.demande-apercu-head__main {
+  grid-area: main;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* Titre + badge : le badge passe à la ligne si la place manque */
+.demande-apercu-title-row {
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  width: 100%;
+}
+
+.demande-apercu-title-row .demande-apercu-title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.demande-apercu-head__actions {
+  grid-area: actions;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Action principale de l'en-tête : toujours lisible (libellé complet, icône, couleur) */
 .demande-apercu-toolbar-action {
-  border: 1px solid rgba(25, 118, 210, 0.35);
-  border-radius: 8px;
+  border-radius: 999px;
+  padding: 0 16px;
+  min-height: 40px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(25, 118, 210, 0.28);
+}
+
+.demande-apercu-toolbar-action :deep(.q-btn__content) {
+  gap: 8px;
+}
+
+/* Écrans étroits : l'action passe sous le titre et prend toute la largeur */
+@media (max-width: 700px) {
+  .demande-apercu-head {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'main close'
+      'action action';
+    align-items: start;
+    row-gap: 8px;
+  }
+
+  .demande-apercu-head__actions {
+    display: contents;
+  }
+
+  .demande-apercu-close {
+    grid-area: close;
+  }
+
+  .demande-apercu-toolbar-action {
+    grid-area: action;
+    width: 100%;
+    min-height: 44px;
+    font-size: 0.95rem;
+  }
 }
 
 .demande-apercu-title {
@@ -1856,6 +1982,8 @@ async function submitManagerUnassign() {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .demande-apercu-body {

@@ -53,15 +53,24 @@
                 </div>
               </div>
 
-              <!-- Ligne 2 : Propriétaire du véhicule -->
+              <!-- Ligne 2 : Propriétaire du véhicule (select intelligent : propriétaires existants + saisie libre) -->
               <Field name="vehicule.proprietaire" v-slot="{ value, handleChange, errorMessage }">
-                <q-input
+                <q-select
                   class="full-width wizard-medium-input"
                   outlined
+                  use-input
+                  hide-selected
+                  fill-input
+                  input-debounce="0"
                   label="Propriétaire du véhicule *"
+                  :options="filteredProprietaireOptions"
                   :model-value="value"
                   @update:model-value="handleChange"
-                  @blur="handleChange(sentenceCase(value))"
+                  @filter="filterProprietaire"
+                  @input-value="(val) => handleChange(val)"
+                  @blur="() => onProprietaireBlur(value, handleChange)"
+                  new-value-mode="add-unique"
+                  @new-value="(val, done) => onNewProprietaireValue(val, done, handleChange)"
                   :error="!!errorMessage"
                   :error-message="errorMessage"
                   hide-bottom-space
@@ -69,7 +78,7 @@
                   <template #prepend>
                     <q-icon name="assignment_ind" color="grey-6" />
                   </template>
-                </q-input>
+                </q-select>
               </Field>
 
               <!-- Ligne 3 : N° du châssis & Date de MEC -->
@@ -240,9 +249,10 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Field, useFormContext } from 'vee-validate'
 import { useAuthStore } from '../../stores/auth'
+import { useClientStore } from '../../stores/client'
 import { sentenceCase } from '../../utils/demandeTextNormalize'
 import http from '../../api/http'
 import { formatManualDateFrInput, manualDateFieldDisplay, parseManualDateFrToIso } from '../../utils/manualDateFr'
@@ -252,6 +262,7 @@ import { downloadPhotoFile } from '../../utils/downloadPhotoFile'
 import { printPhotoFile } from '../../utils/printPhotoFile'
 
 const authStore = useAuthStore()
+const clientStore = useClientStore()
 const { values } = useFormContext()
 const dateMecOptional = computed(() => authStore.hasRole(['admin', 'dv']))
 const dateMecLabel = computed(() => (dateMecOptional.value ? 'Date de MEC' : 'Date de MEC *'))
@@ -262,6 +273,71 @@ const hasLinkedVehicule = computed(() => {
 
 const needsCarteGriseUpload = computed(() => !hasLinkedVehicule.value)
 const needsCarteReplaceSlot = computed(() => hasLinkedVehicule.value)
+
+/** Options du select Propriétaire : uniquement les propriétaires des véhicules du pool. */
+const proprietaireOptions = ref([])
+const filteredProprietaireOptions = ref([])
+
+function normalizePropText(input) {
+  return String(input ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+}
+
+function refreshProprietaireOptions() {
+  const pool = Array.isArray(clientStore.wizardPool) ? clientStore.wizardPool : []
+  const names = new Set()
+  for (const c of pool) {
+    const vehs = Array.isArray(c?.vehicules) ? c.vehicules : []
+    for (const v of vehs) {
+      const proprio = String(v?.proprietaire ?? '').trim()
+      if (proprio) names.add(proprio)
+    }
+  }
+  proprietaireOptions.value = Array.from(names).sort((a, b) => a.localeCompare(b, 'fr'))
+  filteredProprietaireOptions.value = [...proprietaireOptions.value]
+}
+
+function filterProprietaire(val, update) {
+  const needle = normalizePropText(val).trim()
+  if (needle === '') {
+    update(() => {
+      filteredProprietaireOptions.value = [...proprietaireOptions.value]
+    })
+    return
+  }
+  update(() => {
+    filteredProprietaireOptions.value = proprietaireOptions.value.filter(
+      (v) => normalizePropText(v).indexOf(needle) > -1
+    )
+  })
+}
+
+function onProprietaireBlur(val, handleChange) {
+  const v = sentenceCase(String(val ?? '').trim())
+  handleChange(v)
+  filteredProprietaireOptions.value = [...proprietaireOptions.value]
+}
+
+function onNewProprietaireValue(val, done, handleChange) {
+  const v = sentenceCase(String(val ?? '').trim())
+  if (!v) return
+  done(v, 'add-unique')
+  handleChange(v)
+  if (!proprietaireOptions.value.includes(v)) {
+    proprietaireOptions.value.push(v)
+    proprietaireOptions.value.sort((a, b) => a.localeCompare(b, 'fr'))
+  }
+  filteredProprietaireOptions.value = [...proprietaireOptions.value]
+}
+
+watch(() => clientStore.wizardPool, refreshProprietaireOptions)
+
+onMounted(() => {
+  refreshProprietaireOptions()
+  clientStore.ensureWizardPoolLoaded().catch(() => {})
+})
 
 const clientId = computed(() => {
   const id = values.client_id

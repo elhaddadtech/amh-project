@@ -120,8 +120,12 @@ class DemandeController extends Controller {
       ->with(['demandeType', 'client', 'vehicule', 'assignedUser', 'latestRejet', 'interventions.technicien', 'validations.utilisateur']);
     /* Ordre de la liste : les plus récentes d'abord, par année puis numéro de séquence décroissant.
      * date_demande n'est pas un critère de tri : ses horodatages ne suivent pas
-     * la numérotation (ex. 0290/2026 daté du 01/09 avant 0221/2026 du même jour). */
-    app(DemandeListExportService::class)->applyListOrdering($query);
+     * la numérotation (ex. 0290/2026 daté du 01/09 avant 0221/2026 du même jour).
+     * RTC / S-RTC : les demandes en attente de validation restent toujours en tête de liste. */
+    $priorityOrderRaw = $user->hasRole(['rts', 'sous_rts'])
+      ? "CASE WHEN statut = 'en_attente_validation_rts' THEN 0 ELSE 1 END"
+      : null;
+    app(DemandeListExportService::class)->applyListOrdering($query, $priorityOrderRaw);
 
     $this->applyDemandeIndexFilters($query, $request);
 
@@ -289,6 +293,14 @@ class DemandeController extends Controller {
 
     /* RTC / S-RTC : aucune restriction d'affectation — même visibilité que l'ADV
      * sur la page Demandes (demande métier explicite). */
+    if ($user->hasRole(['rts', 'sous_rts']) && !$user->hasRole(['admin', 'dv']) && $scope === 'rtc_miennes') {
+      /* File RTC : demandes en attente de validation affectées au RTC connecté
+       * ou encore libres (routage auto, préemptées à l'ouverture). */
+      $query->where('statut', 'en_attente_validation_rts')
+        ->where(function (Builder $q) use ($user): void {
+          $q->where('assigned_to', $user->id)->orWhereNull('assigned_to');
+        });
+    }
 
     /* Rejetées : visibles dans « Toutes » (et onglet dédié) ; exclues des onglets par type de prestation. */
     $excludeRejeteeFromMix = in_array($tab, ['installation_vai', 'vp'], true)
@@ -371,9 +383,7 @@ class DemandeController extends Controller {
     && $scope === ''
     && !$hasDateFilter
     && !$hasSearchFilter
-    && !$hasStatusFilter
-    // RTC : l'onglet « Toutes » doit lister tout l'historique, pas seulement aujourd'hui.
-    && !$user->hasRole(['rts', 'sous_rts']);
+    && !$hasStatusFilter;
 
     if ($shouldApplyTodayDefault) {
       $query->whereDate('date_demande', now()->toDateString());

@@ -38,8 +38,6 @@
     <q-tab name="toutes" label="Toutes" />
     <q-tab name="installation_vai" label="Inst+VAI" />
     <q-tab name="vp" label="VP" />
-    <q-tab v-if="isRtsRole" name="attente_validation" label="Attente validation" />
-    <q-tab v-if="isRtsRole" name="validees" label="Validées" />
     <q-tab v-if="!isTechRole" name="refus_client">
       <div class="demandes-page__tab-with-badge row items-center no-wrap q-gutter-xs">
         <span>Refus client</span>
@@ -215,6 +213,15 @@
             >
               <q-tooltip>Affecter un technicien</q-tooltip>
             </q-icon>
+            <q-icon
+              v-if="isPendingRtsValidation(props.row)"
+              name="notification_important"
+              size="18px"
+              color="deep-orange"
+              class="demandes-table__ico-attente-rtc"
+            >
+              <q-tooltip>En attente de validation RTC — à traiter</q-tooltip>
+            </q-icon>
             <span class="text-weight-medium">{{ demandeNumeroOrdreServiceAffiche(props.row) }}</span>
           </div>
         </q-td>
@@ -373,18 +380,32 @@
             </template>
             <template v-else-if="isRtsRole">
               <q-btn
+                v-if="rtsRowCanAudit(props.row) && props.row?.statut !== 'validee'"
+                :unelevated="isPendingRtsValidation(props.row)"
+                :flat="!isPendingRtsValidation(props.row)"
                 dense
-                flat
                 round
-                :color="rtsRowCanAudit(props.row) && props.row?.statut !== 'validee' ? 'primary' : 'grey-7'"
-                :icon="rtsRowCanAudit(props.row) && props.row?.statut !== 'validee' ? 'fact_check' : 'visibility'"
+                :color="isPendingRtsValidation(props.row) ? 'deep-orange' : 'primary'"
+                icon="fact_check"
                 class="demandes-table__action-btn"
-                :aria-label="rtsRowCanAudit(props.row) && props.row?.statut !== 'validee' ? 'Vérifier la demande' : 'Voir la demande'"
+                :aria-label="isPendingRtsValidation(props.row) ? 'Valider la demande (en attente)' : 'Vérifier la demande'"
                 @click.stop="openPrimaryAction(props.row.id)"
               >
                 <q-tooltip anchor="center left" self="center right">
-                  {{ rtsRowCanAudit(props.row) && props.row?.statut !== 'validee' ? 'Vérifier la demande' : 'Voir la demande' }}
+                  {{ isPendingRtsValidation(props.row) ? 'En attente de validation RTC — ouvrir l\'audit' : 'Vérifier la demande' }}
                 </q-tooltip>
+              </q-btn>
+              <q-btn
+                dense
+                flat
+                round
+                color="grey-7"
+                icon="visibility"
+                class="demandes-table__action-btn"
+                aria-label="Détails de la demande"
+                @click.stop="openTraitement(props.row.id)"
+              >
+                <q-tooltip anchor="center left" self="center right">Détails de la demande</q-tooltip>
               </q-btn>
               <q-btn
                 v-if="isAdminRole"
@@ -1243,9 +1264,16 @@ function confirmResetSignature(row) {
 }
 
 function rowClassDemande(row) {
+  if (isPendingRtsValidation(row)) return 'demandes-table__row--rtc-attente'
   if (row?.statut === 'rejetee') return 'demandes-table__row--rejetee'
   if (isNonAffectee(row)) return 'demandes-table__row--non-affectee'
   return ''
+}
+
+/** RTC / S-RTC : demande en attente de validation — mise en tête et signalée visuellement. */
+function isPendingRtsValidation(row) {
+  if (!isRtsRole.value || !row) return false
+  return String(row.statut || '') === 'en_attente_validation_rts'
 }
 
 function onRowClick(_evt, row) {
@@ -1665,6 +1693,15 @@ useDataRefreshListener(refresh)
 
   :deep(tr.demandes-table__row--non-affectee:hover) {
     background: rgba(245, 158, 11, 0.10) !important;
+  }
+
+  :deep(tr.demandes-table__row--rtc-attente) {
+    background: rgba(249, 115, 22, 0.10) !important;
+    box-shadow: inset 3px 0 0 0 rgba(234, 88, 12, 0.75);
+  }
+
+  :deep(tr.demandes-table__row--rtc-attente:hover) {
+    background: rgba(249, 115, 22, 0.16) !important;
   }
 
   :deep(tbody tr.q-tr--no-hover td) {
