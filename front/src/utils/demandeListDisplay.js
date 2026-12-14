@@ -1,6 +1,7 @@
 /** Libellés / formatage pour le tableau liste des demandes (workflow VAI / VP / Installation / Installation+VAI). */
 
 import { formatDocumentNumeroAnneeCourte } from './documentNumeroDisplay'
+import { parseDecimalInput } from './decimalInput'
 
 /**
  * N° Demande affiché pour une demande (n° interne, ex. « 1114/26 »).
@@ -163,27 +164,30 @@ export function isDemandeNonConforme(row) {
   )
 }
 
-/** Vérification Test 1000m : conformité vitesse ET conformité distance. */
+/**
+ * Test 1000 m conforme (conformité vitesse ET conformité distance) : débloque la
+ * plaquette d'installation dès que le vérificateur a validé l'onglet 5 puis « Suivant ».
+ * - La charge utile de l'API expose `interventions[].test_1000m` (clé snake_case).
+ * - Prestation installation seule : aucun test 1000 m n'est exigé.
+ * - Écart distance ( %) conforme à ±2 % (parcours VAI).
+ */
 export function test1000mEstConforme(row) {
   if (!row) return false
   const codes = getRowPrestationCodes(row)
-  if (!codes.includes('vai')) return false
-  // On récupère l'intervention VAI de la demande
+  if (!codes.includes('vai')) return true
   const interventions = Array.isArray(row?.interventions) ? row.interventions : []
-  const verifIv = interventions.find(
-    (iv) => String(iv?.type_intervention || '').toLowerCase() === 'vai'
-  )
-  if (!verifIv) return false
-  const test1000 = verifIv?.test1000m
+  // Le test est porté par une seule phase VAI (ex. phase 3) : on prend la première
+  // intervention VAI qui possède un test 1000 m, la plus récente d'abord.
+  const test1000 = interventions
+    .filter((iv) => String(iv?.type_intervention || '').toLowerCase() === 'vai')
+    .sort((a, b) => (b?.phase || 0) - (a?.phase || 0) || (b?.id || 0) - (a?.id || 0))
+    .map((iv) => iv?.test_1000m ?? iv?.test1000m)
+    .find(Boolean)
   if (!test1000) return false
-  const vitesseOk = Boolean(test1000?.conforme) && test1000?.conforme === true
-  if (!vitesseOk) return false
-  // Distance : l'écart distance % doit être conforme (≤ 4% ou ≤ 2% selon prestation)
-  const ed = parseDecimalInput(test1000?.ecart_distance_pct)
-  const min = effectiveTestsVitessePlageVp.value ? -4 : -2
-  const max = effectiveTestsVitessePlageVp.value ? 4 : 2
-  const distanceOk = ed !== null && ed >= min && ed <= max
-  return distanceOk
+  if (test1000?.conforme !== true) return false
+  const ecartDistance = parseDecimalInput(test1000?.ecart_distance_pct)
+  if (ecartDistance === null) return false
+  return ecartDistance >= -2 && ecartDistance <= 2
 }
 
 /** Fiche VP utilisable : VP seule et (validée RTC ou non-conformité terrain). */

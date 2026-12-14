@@ -117,7 +117,7 @@ class DemandeController extends Controller {
     $user = $request->user();
 
     $query = Demande::query()
-      ->with(['demandeType', 'client', 'vehicule', 'assignedUser', 'latestRejet', 'interventions.technicien', 'validations.utilisateur']);
+      ->with(['demandeType', 'client', 'vehicule', 'assignedUser', 'latestRejet', 'interventions.technicien', 'interventions.test1000m', 'validations.utilisateur']);
     /* Ordre de la liste : les plus récentes d'abord, par année puis numéro de séquence décroissant.
      * date_demande n'est pas un critère de tri : ses horodatages ne suivent pas
      * la numérotation (ex. 0290/2026 daté du 01/09 avant 0221/2026 du même jour).
