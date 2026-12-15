@@ -5,8 +5,8 @@ import { Browser } from '@capacitor/browser'
 import pkg from '../../package.json'
 
 const UPDATE_URL = 'https://raw.githubusercontent.com/elhaddadtech/amh-controle-releases/main/latest.json'
-// Remote APK auto-update disabled (local install/update managed manually).
-const ANDROID_REMOTE_UPDATE_ENABLED = false
+// Remote APK auto-update enabled (downloads latest.json android URL and opens installer).
+const ANDROID_REMOTE_UPDATE_ENABLED = true
 
 function isTauri() {
   return typeof window !== 'undefined' && window.__TAURI_INTERNALS__
