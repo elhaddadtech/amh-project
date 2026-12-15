@@ -1,15 +1,15 @@
 {
-  "version": "2.0.7",
-  "notes": "Correctif : ouverture de la plaquette d'installation apres validation du test 1000 m.",
-  "pub_date": "2026-12-14T10:58:10.371Z",
+  "version": "2.0.8",
+  "notes": "Correctif : colonnes Installation et Verification affichent le vrai utilisateur ayant traite la demande. Mise a jour APK Android reactivee.",
+  "pub_date": "2026-12-15T13:35:03.523Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRSjZJVFN5K1FpSmE4L2lNSTFmSjA4L2s5N1Mxc2tMTStwaWlXQ2tIUk9YMzJzMkpMOWdzY1dUakdVMnlEUXFSQ2lEV20rc2RlWDNSSXRRNHBtVjV5MlRLQ0tmN2YyQ1E4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjQ1ODg5CWZpbGU6QU1ILUNvbnRyw7RsZV8yLjAuN194NjQtc2V0dXAubnNpcy56aXAKK05hTnVRZHE0N1hMLzY3UXVqTkxjcWZ5TkZxODZ4bUJBQnBxejdueC9UejkxZmtvQ04yNlFJeFNDTXdWNXpjWWVZTGlHYW1LaU5rSTl4aVdINzdOQ3c9PQo=",
-      "url": "https://raw.githubusercontent.com/elhaddadtech/amh-controle-releases/main/v2.0.7/AMH-Contr%C3%B4le_2.0.7_x64-setup.nsis.zip"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRSjZJVFN5K1FpSmJaczdYNTlHZUJMa2t1ekt1YkNZUUEwUnhBazFoTzR4TjU5cUhqZmZCbjNCcVZBU01UY1JwMVVXdmpJdFVhMGhQZVhzazdIa1EvY1V5TXlsemViV2dZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzQxNjk5CWZpbGU6QU1ILUNvbnRyw7RsZV8yLjAuOF94NjQtc2V0dXAubnNpcy56aXAKbjFNMVFnWXRuTVhpQlBRR1FaRFZ4Z1Z6bkNrZUxkU2EwSUx5Z1dJakhueGV0aFRDVWU2enRvdGI4anZQUHhoWjBWS241OXoza0JjbFBOL3NHd0lqRFE9PQo=",
+      "url": "https://raw.githubusercontent.com/elhaddadtech/amh-controle-releases/main/v2.0.8/AMH-Contr%C3%B4le_2.0.8_x64-setup.nsis.zip"
     },
     "android": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRSjZJVFN5K1FpSlpleG9VT0FaUWg0QXFncWo1L3VKdEJScnJPeENIRlVLcVE4aC94NEpXOUJHWm5MMWZFK25DaDAxcXN1K042TVoyWDFTYy9nVVFoQVdzNnpjRkhvVndnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjQ1ODkwCWZpbGU6QU1ILUNvbnRyb2xlXzIuMC43LmFwawpPRTJKQ2hMR1BPYUZmTWcydUNxS1Q1dVNEc1A4UmpuaUhLRWZaT00wK1BQRmttOVpaV1VSdVVuSE5tMG5qbkx4bEQreFRxUDFzajcxOUE1MStPN0RCUT09Cg==",
-      "url": "https://raw.githubusercontent.com/elhaddadtech/amh-controle-releases/main/v2.0.7/AMH-Controle_2.0.7.apk"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRSjZJVFN5K1FpSlN3L1FRTVlzUlVQdVJVVkwvbkNuZXlUd0FzSWp3cWZuelp3NFpLVGo3Vjh2d0dTN0YzOStjRnpVSWwxUmo2QS9LTW5maUhEUkNYZllkb1E2dHNtTndVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzQxNzAzCWZpbGU6QU1ILUNvbnRyb2xlXzIuMC44LmFwawpOOC9ZcWVlbHNmQ0VGZCs0OXM3ZFRTNVV4QitIN2dKaW1uZXUyaWNJQnhOdlJ1aGhwMGdSRWpwK29LRDVSRThoNXh6eWVRUEg0K0ppZnBqQS9zaytEUT09Cg==",
+      "url": "https://raw.githubusercontent.com/elhaddadtech/amh-controle-releases/main/v2.0.8/AMH-Controle_2.0.8.apk"
     }
   }
 }
