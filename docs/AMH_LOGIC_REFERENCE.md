@@ -192,4 +192,11 @@ Ce document enregistre les décisions métier et techniques validées pour **év
 
 ---
 
+## Colonnes Installation / Vérification (liste Demandes)
+
+- **Technicien affiché sous la pastille** (`assignePourRole()` dans `demandeListExport`/`demandeListDisplay.js`) : d'abord `assigned_user` si son rôle correspond à la colonne ; sinon le technicien qui a **réellement terminé** l'étape, lu dans l'historique (`historique_demandes.nouveau_statut = terminee_technicien`, dernière entrée dont l'utilisateur a le rôle `installateur` / `verificateur`) ; en dernier recours `interventions[].technicien.nom`. L'API liste expose ces noms via `intervenant_installation_nom` et `intervenant_verification_nom` (`DemandeResource`, relation `historiqueClotureTechnicien` chargée dans `DemandeController::index()`).
+- **Pourquoi** : sur les anciennes demandes, `interventions.technicien_id` peut être resté sur le premier technicien (ex. installateur) alors que la vérification a été faite par un autre. L'historique reste la source fiable pour toutes les demandes, anciennes et nouvelles.
+
+---
+
 *Dernière mise à jour : référence figée sur demande utilisateur — toute évolution ultérieure doit être explicite et reflétée ici.*

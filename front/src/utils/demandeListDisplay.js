@@ -325,6 +325,18 @@ function interventionTechName(row, types) {
 }
 
 /**
+ * Nom du technicien qui a réellement terminé l'étape (historique, remonté par l'API
+ * `intervenant_installation_nom` / `intervenant_verification_nom`). Fiable aussi pour
+ * les anciennes demandes dont `interventions.technicien_id` n'a pas été mis à jour.
+ */
+function intervenantClotureName(row, role) {
+  const nom = role === 'installateur'
+    ? row?.intervenant_installation_nom
+    : row?.intervenant_verification_nom
+  return String(nom || '').trim()
+}
+
+/**
  * Nom du technicien d'une étape donné, affiché uniquement quand le traitement a démarré
  * (étape « En cours » ou « Terminé ») et qu'on le connaît. Rien si l'étape est N/A
  * (pas de prestation concernée) ou « En attente » (aucun technicien n'a encore ouvert la demande).
@@ -336,6 +348,8 @@ export function assignePourRole(row, role) {
   if (statutEtape === 'N/A' || statutEtape === 'En attente') return ''
   const u = row.assigned_user
   if (u && String(u.role || '').toLowerCase() === role) return String(u.nom || '')
+  const realName = intervenantClotureName(row, role)
+  if (realName) return realName
   const types = role === 'installateur' ? ['installation'] : ['vai', 'vp']
   return interventionTechName(row, types)
 }

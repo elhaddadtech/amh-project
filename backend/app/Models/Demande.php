@@ -110,6 +110,14 @@ class Demande extends Model
         return $this->hasMany(HistoriqueDemande::class);
     }
 
+    /**
+     * Entrées d'historique « technicien a terminé son intervention » (role vérifié via utilisateur).
+     */
+    public function historiqueClotureTechnicien(): HasMany
+    {
+        return $this->hasMany(HistoriqueDemande::class)->where('nouveau_statut', 'terminee_technicien');
+    }
+
     public function interventions(): HasMany
     {
         return $this->hasMany(Intervention::class);

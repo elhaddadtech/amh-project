@@ -72,6 +72,8 @@ class DemandeResource extends JsonResource
             'workflow_affectations' => WorkflowAffectationResource::collection($this->whenLoaded('workflowAffectations')),
             'historique' => HistoriqueDemandeResource::collection($this->whenLoaded('historique')),
             'interventions' => InterventionResource::collection($this->whenLoaded('interventions')),
+            'intervenant_installation_nom' => $this->whenLoaded('historiqueClotureTechnicien', fn () => $this->intervenantClotureNom('installateur')),
+            'intervenant_verification_nom' => $this->whenLoaded('historiqueClotureTechnicien', fn () => $this->intervenantClotureNom('verificateur')),
             'photos_documents' => PhotoDocumentResource::collection($this->whenLoaded('photosDocuments')),
             'validations' => ValidationResource::collection($this->whenLoaded('validations')),
             'wizard_metadata' => $this->wizard_metadata,
@@ -88,6 +90,17 @@ class DemandeResource extends JsonResource
             'a_signalement_reaffectation' => $this->signalement_reaffectation_at !== null,
             'can_resend_signature' => $this->computeCanResendSignature(),
         ];
+    }
+
+    /** Nom du technicien qui a réellement terminé l'intervention du rôle donné (dernière entrée d'historique). */
+    private function intervenantClotureNom(string $role): ?string
+    {
+        $entree = $this->historiqueClotureTechnicien
+            ->filter(fn ($h) => strtolower((string) ($h->utilisateur?->role ?? '')) === $role)
+            ->sortByDesc('id')
+            ->first();
+
+        return $entree?->utilisateur?->nom ?: null;
     }
 
     private function computeCanResendSignature(): bool
