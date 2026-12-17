@@ -30,6 +30,7 @@ use App\Http\Controllers\Api\PhotoDocumentController;
 use App\Http\Controllers\Api\PhotoVehiculeController;
 use App\Http\Controllers\Api\PublicSignatureController;
 use App\Http\Controllers\Api\SignatureMediaController;
+use App\Http\Controllers\Api\SharedFileController;
 use App\Http\Controllers\Api\QuestionControleController;
 use App\Http\Controllers\Api\StatistiquesController;
 use App\Http\Controllers\Api\UserController;
@@ -157,6 +158,7 @@ Route::middleware(['auth:sanctum', 'active.user', 'device.guard', 'session.fresh
 
     Route::get('chrono-references', [ChronoReferenceController::class, 'index']);
     Route::get('app-settings/terrain', [AppTerrainSettingController::class, 'show']);
+    Route::get('shared-files', [SharedFileController::class, 'index']);
 
     Route::get('questions', [QuestionControleController::class, 'index']);
     Route::get('materiels', [MaterielControleController::class, 'index']);
@@ -204,7 +206,8 @@ Route::post('backup-settings/test-mail', [BackupAdminController::class, 'testMai
         Route::delete('ip-whitelist/{ipWhitelistEntry}', [IpWhitelistController::class, 'destroy']);
 
         Route::get('authorized-devices', [AuthorizedDeviceController::class, 'index']);
-        Route::post('authorized-devices/toggle', [AuthorizedDeviceController::class, 'toggleFiltering']);
+                 Route::post('authorized-devices/toggle', [AuthorizedDeviceController::class, 'toggleFiltering']);
+         Route::post('authorized-devices/latest-version', [AuthorizedDeviceController::class, 'updateLatestVersion']);
         Route::post('authorized-devices/authorize-uuid', [AuthorizedDeviceController::class, 'authorizeByUuid']);
         Route::post('authorized-devices/{device}/authorize', [AuthorizedDeviceController::class, 'authorizeDevice']);
         Route::post('authorized-devices/{device}/block', [AuthorizedDeviceController::class, 'blockDevice']);

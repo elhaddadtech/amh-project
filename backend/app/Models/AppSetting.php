@@ -17,6 +17,8 @@ class AppSetting extends Model
 
     public const KEY_DEVICE_FILTERING_ENABLED = 'device_filtering_enabled';
 
+    public const KEY_LATEST_APP_VERSION = 'latest_app_version';
+
     public const KEY_IP_WHITELISTING_ENABLED = 'ip_whitelisting_enabled';
 
     protected $fillable = [
@@ -108,5 +110,15 @@ class AppSetting extends Model
     public static function deviceFilteringEnabled(): bool
     {
         return self::getBool(self::KEY_DEVICE_FILTERING_ENABLED, false);
+    }
+
+    public static function latestAppVersion(): ?string
+    {
+        $value = self::getValue(self::KEY_LATEST_APP_VERSION, null);
+        if ($value === null) {
+            return null;
+        }
+        $str = trim((string) $value);
+        return $str === '' ? null : $str;
     }
 }

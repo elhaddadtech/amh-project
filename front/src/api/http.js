@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { LoadingBar, Notify } from 'quasar'
+import pkg from '../../package.json'
 
 const TOKEN_KEY = 'amh_token'
 
@@ -104,6 +105,7 @@ http.interceptors.request.use((config) => {
       const devicePlatform = localStorage.getItem('device_platform')
       if (deviceName) config.headers['X-Device-Name'] = deviceName
       if (devicePlatform) config.headers['X-Device-Platform'] = devicePlatform
+      config.headers['X-Device-App-Version'] = pkg.version
     } catch {
       // localStorage restreint : UUID seul suffit
     }

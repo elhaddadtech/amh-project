@@ -31,6 +31,10 @@ class EnsureDeviceIsAuthorized
         if (! in_array($platform, ['android', 'windows', 'web'], true)) {
             $platform = 'web';
         }
+        $appVersion = trim((string) $request->header('X-Device-App-Version', ''));
+        if ($appVersion === '') {
+            $appVersion = null;
+        }
 
         if (! $deviceUuid) {
             return response()->json([
@@ -47,6 +51,7 @@ class EnsureDeviceIsAuthorized
                 'device_uuid' => $deviceUuid,
                 'device_name' => $deviceName,
                 'platform' => $platform,
+                'app_version' => $appVersion,
                 'ip_address' => $request->ip(),
                 'status' => 'pending',
                 'last_seen_at' => now(),
@@ -82,12 +87,14 @@ class EnsureDeviceIsAuthorized
             (string) $ip !== (string) $device->ip_address
             || $name !== $device->device_name
             || $platform !== $device->platform
+            || (string) $appVersion !== (string) $device->app_version
             || (time() - $lastSeenTs) >= 60
         ) {
             $device->update([
                 'ip_address' => $ip,
                 'device_name' => $name,
                 'platform' => $platform,
+                'app_version' => $appVersion ?? $device->app_version,
                 'last_seen_at' => now(),
             ]);
         }

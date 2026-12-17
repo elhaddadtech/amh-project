@@ -242,6 +242,21 @@
       <q-separator />
 
       <q-list padding class="sidebar-footer-actions">
+        <q-item clickable v-ripple class="nav-item" @click="openUpdateDialog">
+          <q-item-section avatar>
+            <div class="relative-position nav-icon-wrap">
+              <q-icon name="system_update" />
+              <q-badge
+                v-if="updateAvailable"
+                floating
+                color="positive"
+                rounded
+                class="update-badge"
+              />
+            </div>
+          </q-item-section>
+          <q-item-section>Mise à jour</q-item-section>
+        </q-item>
         <q-item clickable v-ripple class="nav-item logout-item" @click="handleLogout">
           <q-item-section avatar>
             <q-icon name="logout" />
@@ -250,6 +265,65 @@
         </q-item>
       </q-list>
     </q-drawer>
+
+    <q-dialog v-model="updateDialog" persistent transition-show="scale" transition-hide="scale">
+      <q-card style="min-width: 340px; max-width: 480px">
+        <q-card-section class="row items-center q-pb-none">
+          <div class="text-h6">Mise à jour</div>
+          <q-space />
+          <q-btn v-if="!checking" flat round dense icon="close" @click="updateDialog = false" />
+        </q-card-section>
+
+        <q-card-section>
+          <div v-if="checking" class="row items-center q-gutter-sm">
+            <q-spinner-dots color="primary" size="24px" />
+            <span>Recherche de mise à jour…</span>
+          </div>
+
+          <template v-else-if="!updateAvailable">
+            <div class="text-positive text-subtitle1">Le système est à jour.</div>
+            <div class="text-caption text-grey-7 q-mt-xs">Version actuelle : {{ appVersionLabel }}</div>
+          </template>
+
+          <template v-else>
+            <div class="text-subtitle1">Nouvelle version disponible : <strong>{{ latestVersion }}</strong></div>
+            <div v-if="releaseNotes" class="text-body2 q-mt-sm" style="white-space: pre-line">{{ releaseNotes }}</div>
+            <div class="text-caption text-grey-7 q-mt-sm">Version actuelle : {{ appVersionLabel }}</div>
+            <div v-if="downloadError" class="text-negative q-mt-sm">{{ downloadError }}</div>
+          </template>
+        </q-card-section>
+
+        <q-card-section v-if="sharedFiles.length" class="q-pt-none">
+          <div class="text-subtitle2 text-weight-medium q-mb-xs">Fichiers partagés</div>
+          <q-list separator dense>
+            <q-item v-for="f in sharedFiles" :key="f.path">
+              <q-item-section avatar>
+                <q-btn flat dense round icon="download" @click="openSharedFile(f.url)">
+                  <q-tooltip>Télécharger</q-tooltip>
+                </q-btn>
+              </q-item-section>
+              <q-item-section>
+                <q-item-label>{{ f.name }}</q-item-label>
+                <q-item-label caption>{{ formatBytes(f.size) }}</q-item-label>
+              </q-item-section>
+            </q-item>
+          </q-list>
+        </q-card-section>
+
+        <q-card-actions align="right" v-if="!checking && updateAvailable">
+          <q-btn flat label="Plus tard" @click="updateDialog = false" />
+          <q-btn
+            color="primary"
+            label="Installer"
+            :loading="downloading"
+            @click="installUpdate"
+          />
+        </q-card-actions>
+        <q-card-actions align="right" v-else-if="!checking">
+          <q-btn flat label="Fermer" @click="updateDialog = false" />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
 
     <q-page-container class="page-container">
       <q-linear-progress
@@ -284,7 +358,7 @@
 </template>
 
 <script setup>
-import { ref, computed, provide, onMounted, onUnmounted } from 'vue'
+import { ref, computed, provide, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
 import { useAuthStore } from '../stores/auth'
@@ -300,6 +374,8 @@ import { CENTRE_ASSET_KEYS, centreAssetUrl } from '../utils/centreAssets'
 import { isSuperAdminOnlyUser as checkSuperAdminOnlyUser } from '../utils/hiddenUsers'
 import { formatDocumentNumeroAnneeCourte } from '../utils/documentNumeroDisplay'
 import { appVersionLabel } from '../utils/appVersion'
+import http from '../api/http'
+import { useAppUpdate } from '../composables/useAppUpdate'
 
 /** Rafraîchissement périodique global (pages actives uniquement — voir useDataRefreshListener). */
 const REFRESH_INTERVAL_MS = Number(import.meta.env.VITE_GLOBAL_REFRESH_INTERVAL_MS) || 120000
@@ -328,6 +404,23 @@ const leftDrawerOpen = ref(true)
 const navigating = ref(false)
 const notifMenuOpen = ref(false)
 const typeChangeMenuOpen = ref(false)
+
+const {
+  updateAvailable,
+  checking,
+  downloading,
+  latestVersion,
+  releaseNotes,
+  downloadError,
+  check,
+  download,
+} = useAppUpdate()
+const updateDialog = ref(false)
+const sharedFiles = ref([])
+
+watch(downloading, (active) => {
+  if (active) updateDialog.value = false
+})
 
 let refreshTimerId = null
 let notifPollTimerId = null
@@ -583,6 +676,84 @@ const navItems = computed(() => {
 const handleLogout = async () => {
   await authStore.logout()
   router.push('/connexion')
+}
+
+async function openUpdateDialog() {
+  updateDialog.value = true
+  sharedFiles.value = []
+  try {
+    const { data } = await http.get('/shared-files')
+    sharedFiles.value = Array.isArray(data?.files) ? data.files : []
+  } catch {
+    sharedFiles.value = []
+  }
+  await check()
+}
+
+function installUpdate() {
+  download()
+}
+
+function formatBytes(bytes) {
+  const n = Number(bytes || 0)
+  if (!n) return '—'
+  if (n < 1024) return `${n} o`
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} Ko`
+  return `${(n / (1024 * 1024)).toFixed(1)} Mo`
+}
+
+async function openSharedFile(url) {
+  if (!url) return
+  const isTauriApp = typeof window !== 'undefined' && !!window.__TAURI_INTERNALS__
+  if (isTauriApp) {
+    try {
+      const { invoke } = await import('@tauri-apps/api/core')
+      const savedPath = await invoke('download_shared_file', { url, fileName: (url.split('/').pop() || 'fichier') })
+      $q.notify({ type: 'positive', message: `Fichier téléchargé : ${savedPath}`, timeout: 5000 })
+      return
+    } catch (e) {
+      console.error('[AMH] téléchargement (Tauri) impossible:', e)
+      $q.notify({ type: 'negative', message: 'Téléchargement impossible.', timeout: 4000 })
+    }
+  }
+  try {
+    if (typeof window !== 'undefined' && window.Capacitor?.isNativePlatform?.()) {
+      if (url.toLowerCase().endsWith('.apk')) {
+        const { registerPlugin } = await import('@capacitor/core')
+        const AmhUpdater = registerPlugin('AmhUpdater', { android: true })
+        await AmhUpdater.downloadAndInstall({ url })
+        $q.notify({ type: 'positive', message: 'Téléchargement de la mise à jour lancé.', timeout: 4000 })
+        return
+      }
+      const { Browser } = await import('@capacitor/browser')
+      await Browser.open({ url })
+      return
+    }
+  } catch (e) {
+    console.error('[AMH] téléchargement (Capacitor) impossible:', e)
+    $q.notify({ type: 'negative', message: 'Téléchargement impossible.', timeout: 4000 })
+  }
+  try {
+    window.open(url, '_blank')
+  } catch {
+    const a = document.createElement('a')
+    a.href = url
+    a.target = '_blank'
+    a.rel = 'noopener'
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+  }
+}
+
+async function copySharedFileUrl(url) {
+  if (!url) return
+  try {
+    await navigator.clipboard.writeText(url)
+    $q.notify({ type: 'positive', message: 'Lien copié.', timeout: 2000 })
+  } catch {
+    $q.notify({ type: 'negative', message: 'Copie impossible.', timeout: 2000 })
+  }
 }
 
 function navActive(path) {

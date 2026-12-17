@@ -168,6 +168,65 @@ fn reveal_main_window(app: &tauri::AppHandle) {
     }
 }
 
+/// Télécharge un fichier partagé dans le dossier Téléchargements puis l'ouvre.
+#[tauri::command]
+fn download_shared_file(url: String, file_name: String) -> Result<String, String> {
+    let mut dest_dir = dirs_download_path();
+    dest_dir.push("AMH");
+    fs::create_dir_all(&dest_dir).map_err(|e| format!("Création dossier impossible: {e}"))?;
+    let safe_name = file_name.replace(['/', '\\', ':', '*', '?', '"', '<', '>', '|'], "_");
+    let dest = dest_dir.join(if safe_name.is_empty() { "fichier".to_string() } else { safe_name });
+
+    #[cfg(target_os = "windows")]
+    {
+        let ps_url = url.replace('\'', "''");
+        let ps_dest = dest.to_string_lossy().replace('\'', "''");
+        let script = format!(
+            "Invoke-WebRequest -Uri '{}' -OutFile '{}' -UseBasicParsing",
+            ps_url, ps_dest
+        );
+        let status = powershell_command(&script)
+            .status()
+            .map_err(|e| format!("Téléchargement impossible: {e}"))?;
+        if !status.success() {
+            return Err("Le téléchargement a échoué.".to_string());
+        }
+        let _ = Command::new("cmd")
+            .args(["/C", "start", "", &dest.to_string_lossy()])
+            .spawn();
+        return Ok(dest.to_string_lossy().to_string());
+    }
+
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    {
+        let status = Command::new("curl")
+            .args(["-L", "-o", &dest.to_string_lossy(), &url])
+            .status()
+            .map_err(|e| format!("Téléchargement impossible: {e}"))?;
+        if !status.success() {
+            return Err("Le téléchargement a échoué.".to_string());
+        }
+        let _ = Command::new("xdg-open")
+            .arg(&dest)
+            .spawn();
+        return Ok(dest.to_string_lossy().to_string());
+    }
+}
+
+fn dirs_download_path() -> PathBuf {
+    if let Some(home) = std::env::var_os("USERPROFILE") {
+        let mut p = PathBuf::from(home);
+        p.push("Downloads");
+        return p;
+    }
+    if let Some(home) = std::env::var_os("HOME") {
+        let mut p = PathBuf::from(home);
+        p.push("Downloads");
+        return p;
+    }
+    std::env::temp_dir()
+}
+
 /// Appelé par le front quand l'application est prête : bascule splash → application.
 #[tauri::command]
 fn app_ready(app: tauri::AppHandle) {
@@ -176,9 +235,10 @@ fn app_ready(app: tauri::AppHandle) {
 
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
-        .invoke_handler(tauri::generate_handler![print_pdf_silent, list_printers, app_ready])
+        .invoke_handler(tauri::generate_handler![print_pdf_silent, list_printers, app_ready, download_shared_file])
         .setup(|app| {
             // Filet de sécurité : si le front ne signale pas son prêt (erreur JS…),
             // la fenêtre principale est affichée au bout de 6 s et le splash est fermé.

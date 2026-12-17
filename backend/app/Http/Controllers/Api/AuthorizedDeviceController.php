@@ -25,7 +25,22 @@ class AuthorizedDeviceController extends Controller
 
         return response()->json([
             'device_filtering_enabled' => AppSetting::deviceFilteringEnabled(),
+            'latest_app_version' => AppSetting::latestAppVersion(),
             'devices' => $devices,
+        ]);
+    }
+
+    public function updateLatestVersion(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'version' => ['required', 'string', 'max:32'],
+        ]);
+
+        AppSetting::setValue(AppSetting::KEY_LATEST_APP_VERSION, trim($validated['version']));
+
+        return response()->json([
+            'message' => 'Dernière version mise à jour.',
+            'latest_app_version' => AppSetting::latestAppVersion(),
         ]);
     }
 

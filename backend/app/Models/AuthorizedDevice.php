@@ -11,6 +11,7 @@ class AuthorizedDevice extends Model
         'device_uuid',
         'device_name',
         'platform',
+        'app_version',
         'ip_address',
         'status',
         'authorized_at',

@@ -3,6 +3,7 @@ import { Capacitor, registerPlugin } from '@capacitor/core'
 import { App as CapacitorApp } from '@capacitor/app'
 import { Browser } from '@capacitor/browser'
 import pkg from '../../package.json'
+import http from '../api/http'
 
 const UPDATE_URL = 'https://raw.githubusercontent.com/elhaddadtech/amh-controle-releases/main/latest.json'
 // Remote APK auto-update enabled (downloads latest.json android URL and opens installer).
@@ -48,16 +49,18 @@ const AmhUpdater = Capacitor.isNativePlatform()
   ? registerPlugin('AmhUpdater', { android: true })
   : null
 
+// État partagé (singleton) pour que le bouton du menu et l'auto-vérification restent synchronisés.
+const updateAvailable = ref(false)
+const checking = ref(false)
+const downloading = ref(false)
+const downloadProgress = ref(0)
+const downloadStatus = ref('') // 'downloading' | 'installing' | 'error' | ''
+const downloadError = ref('')
+const latestVersion = ref('')
+const releaseNotes = ref('')
+const downloadUrl = ref('')
+
 export function useAppUpdate() {
-  const updateAvailable = ref(false)
-  const checking = ref(false)
-  const downloading = ref(false)
-  const downloadProgress = ref(0)
-  const downloadStatus = ref('') // 'downloading' | 'installing' | 'error' | ''
-  const downloadError = ref('')
-  const latestVersion = ref('')
-  const releaseNotes = ref('')
-  const downloadUrl = ref('')
 
   async function getCurrentVersion() {
     if (isCapacitor()) {
@@ -75,27 +78,59 @@ export function useAppUpdate() {
     checking.value = true
     try {
       const current = await getCurrentVersion()
-      const res = await fetch(UPDATE_URL)
-      if (!res.ok) return
-      const data = await res.json()
+      let found = false
 
-      let url = ''
-      if (isTauri()) {
-        url = data.platforms?.['windows-x86_64']?.url || ''
-      } else if (isAndroid() && ANDROID_REMOTE_UPDATE_ENABLED) {
-        url = data.platforms?.android?.url || ''
+      // 1. Dépôt public (GitHub latest.json)
+      try {
+        const res = await fetch(UPDATE_URL)
+        if (res.ok) {
+          const data = await res.json()
+          let url = ''
+          if (isTauri()) {
+            url = data.platforms?.['windows-x86_64']?.url || ''
+          } else if (isAndroid() && ANDROID_REMOTE_UPDATE_ENABLED) {
+            url = data.platforms?.android?.url || ''
+          }
+          if (url) {
+            const cmp = compareVersions(data.version, current)
+            if (cmp > 0) {
+              latestVersion.value = data.version
+              releaseNotes.value = data.notes || ''
+              downloadUrl.value = url
+              updateAvailable.value = true
+              found = true
+            }
+          }
+        }
+      } catch {
       }
 
-      if (!url) return
-
-      const cmp = compareVersions(data.version, current)
-      if (cmp > 0) {
-        latestVersion.value = data.version
-        releaseNotes.value = data.notes || ''
-        downloadUrl.value = url
-        updateAvailable.value = true
+      // 2. Dossier partagé du backend (solution de repli)
+      if (!found) {
+        try {
+          const { data } = await http.get('/shared-files')
+          const platformKey = isTauri() ? 'windows' : (isAndroid() ? 'android' : null)
+          const latestFile = platformKey ? data?.latest?.[platformKey] : null
+          if (latestFile?.url && latestFile?.version) {
+            const cmp = compareVersions(latestFile.version, current)
+            if (cmp > 0) {
+              latestVersion.value = latestFile.version
+              releaseNotes.value = `Fichier partagé : ${latestFile.name}`
+              downloadUrl.value = latestFile.url
+              updateAvailable.value = true
+              found = true
+            }
+          }
+        } catch {
+        }
       }
-    } catch {
+
+      if (!found) {
+        updateAvailable.value = false
+        latestVersion.value = ''
+        releaseNotes.value = ''
+        downloadUrl.value = ''
+      }
     } finally {
       checking.value = false
     }
@@ -116,7 +151,12 @@ export function useAppUpdate() {
     if (isAndroid()) {
       downloadAndroid()
     } else if (isTauri()) {
-      downloadTauri()
+      if (String(downloadUrl.value).includes('/storage/shared/')) {
+        window.open(downloadUrl.value, '_blank')
+        downloading.value = false
+      } else {
+        downloadTauri()
+      }
     } else {
       window.open(downloadUrl.value, '_blank')
       downloading.value = false

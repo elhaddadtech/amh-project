@@ -56,6 +56,32 @@
     </q-card-section>
     <q-separator />
 
+    <!-- Dernière version -->
+    <q-card-section>
+      <div class="text-subtitle2 text-weight-medium q-mb-xs">
+        <q-icon name="new_releases" size="16px" class="q-mr-xs" />
+        Dernière version de l'application
+      </div>
+      <div class="row items-end q-col-gutter-sm">
+        <div class="col-12 col-md-4">
+          <q-input
+            v-model="latestVersion"
+            dense
+            outlined
+            label="Version (ex. 2.0.8)"
+            :hint="latestVersionSaved ? `Enregistrée : ${latestVersionSaved}` : 'Non définie'"
+          />
+        </div>
+        <div class="col-12 col-md-auto">
+          <q-btn color="primary" unelevated no-caps icon="save" label="Enregistrer" :loading="savingVersion" @click="saveLatestVersion" />
+        </div>
+      </div>
+      <div class="text-caption text-grey-6 q-mt-xs">
+        Comparez cette version avec celle affichée pour chaque appareil connecté.
+      </div>
+    </q-card-section>
+    <q-separator />
+
     <!-- En attente -->
     <q-expansion-item
       icon="hourglass_top"
@@ -73,10 +99,11 @@
             <q-item-label class="text-weight-medium row items-center q-gutter-xs">
               {{ d.device_name || 'Appareil sans nom' }}
               <q-badge v-if="d.platform_label" color="warning" text-color="dark">{{ d.platform_label }}</q-badge>
+              <q-badge v-if="isOutdated(d)" color="negative">À mettre à jour</q-badge>
             </q-item-label>
             <q-item-label caption class="uuid-text">{{ d.device_uuid }}</q-item-label>
             <q-item-label caption>
-              IP : {{ d.ip_address || '—' }} · Vu le {{ formatDateFr(d.last_seen_at || d.created_at) }}
+              IP : {{ d.ip_address || '—' }} · Vu le {{ formatDateFr(d.last_seen_at || d.created_at) }} · Version : {{ d.app_version || '—' }}
             </q-item-label>
           </q-item-section>
           <q-item-section side>
@@ -111,10 +138,11 @@
             <q-item-label class="text-weight-medium row items-center q-gutter-xs">
               {{ d.device_name || 'Appareil sans nom' }}
               <q-badge v-if="d.platform_label" color="positive">{{ d.platform_label }}</q-badge>
+              <q-badge v-if="isOutdated(d)" color="negative">À mettre à jour</q-badge>
             </q-item-label>
             <q-item-label caption class="uuid-text">{{ d.device_uuid }}</q-item-label>
             <q-item-label caption>
-              IP : {{ d.ip_address || '—' }} · Vu le {{ formatDateFr(d.last_seen_at) }}
+              IP : {{ d.ip_address || '—' }} · Vu le {{ formatDateFr(d.last_seen_at) }} · Version : {{ d.app_version || '—' }}
               <template v-if="d.authorized_at"> · Autorisé le {{ formatDateFr(d.authorized_at) }}</template>
               <template v-if="d.authorizer"> par {{ d.authorizer.name }}</template>
             </q-item-label>
@@ -155,7 +183,7 @@
               <q-badge v-if="d.platform_label" color="negative">{{ d.platform_label }}</q-badge>
             </q-item-label>
             <q-item-label caption class="uuid-text">{{ d.device_uuid }}</q-item-label>
-            <q-item-label caption>IP : {{ d.ip_address || '—' }}</q-item-label>
+            <q-item-label caption>IP : {{ d.ip_address || '—' }} · Version : {{ d.app_version || '—' }}</q-item-label>
           </q-item-section>
           <q-item-section side>
             <div class="row q-gutter-xs">
@@ -212,6 +240,9 @@ const devices = ref([])
 const manualUuid = ref('')
 const manualName = ref('')
 const manualLoading = ref(false)
+const latestVersion = ref('')
+const latestVersionSaved = ref(null)
+const savingVersion = ref(false)
 
 const myUuid = computed(() => auth.deviceUuid || '')
 const myPlatform = computed(() => detectDevicePlatform())
@@ -219,6 +250,31 @@ const myPlatform = computed(() => detectDevicePlatform())
 const pending = computed(() => devices.value.filter((d) => d.status === 'pending'))
 const authorized = computed(() => devices.value.filter((d) => d.status === 'authorized'))
 const blocked = computed(() => devices.value.filter((d) => d.status === 'blocked'))
+
+function isOutdated(device) {
+  if (!latestVersionSaved.value || !device?.app_version) return false
+  return String(device.app_version).trim() !== String(latestVersionSaved.value).trim()
+}
+
+async function saveLatestVersion() {
+  const version = latestVersion.value.trim()
+  if (!version) {
+    notify.error('Renseignez une version.')
+    return
+  }
+  savingVersion.value = true
+  try {
+    const { data } = await http.post('/super-admin/authorized-devices/latest-version', { version })
+    latestVersionSaved.value = data?.latest_app_version || version
+    latestVersion.value = latestVersionSaved.value
+    notify.success(data?.message || 'Dernière version enregistrée.')
+    await load()
+  } catch (e) {
+    notify.error(e?.response?.data?.message || 'Enregistrement impossible.')
+  } finally {
+    savingVersion.value = false
+  }
+}
 
 const PLATFORM_META = {
   android: { label: 'Android (APK)', icon: 'smartphone' },
@@ -248,6 +304,8 @@ async function load() {
   try {
     const { data } = await http.get('/super-admin/authorized-devices')
     filteringEnabled.value = !!data?.device_filtering_enabled
+    latestVersionSaved.value = data?.latest_app_version || null
+    latestVersion.value = latestVersionSaved.value || ''
     devices.value = Array.isArray(data?.devices) ? data.devices : []
   } catch (e) {
     notify.error(e?.response?.data?.message || 'Impossible de charger la liste des appareils.')
