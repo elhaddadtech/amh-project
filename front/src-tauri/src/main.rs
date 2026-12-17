@@ -26,7 +26,7 @@ fn powershell_command(script: &str) -> Command {
     cmd
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn print_pdf_silent(bytes: Vec<u8>, printer_name: Option<String>) -> Result<(), String> {
     if bytes.is_empty() {
         return Err("Le fichier PDF est vide.".to_string());
@@ -38,7 +38,7 @@ fn print_pdf_silent(bytes: Vec<u8>, printer_name: Option<String>) -> Result<(), 
     print_result
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn list_printers() -> Result<Vec<String>, String> {
     #[cfg(target_os = "windows")]
     {
@@ -169,7 +169,7 @@ fn reveal_main_window(app: &tauri::AppHandle) {
 }
 
 /// Télécharge un fichier partagé dans le dossier Téléchargements puis l'ouvre.
-#[tauri::command]
+#[tauri::command(async)]
 fn download_shared_file(url: String, file_name: String) -> Result<String, String> {
     let mut dest_dir = dirs_download_path();
     dest_dir.push("AMH");
@@ -182,15 +182,17 @@ fn download_shared_file(url: String, file_name: String) -> Result<String, String
         let ps_url = url.replace('\'', "''");
         let ps_dest = dest.to_string_lossy().replace('\'', "''");
         let script = format!(
-            "Invoke-WebRequest -Uri '{}' -OutFile '{}' -UseBasicParsing",
+            "$ErrorActionPreference = 'Stop'; Invoke-WebRequest -Uri '{}' -OutFile '{}' -UseBasicParsing",
             ps_url, ps_dest
         );
         let status = powershell_command(&script)
             .status()
             .map_err(|e| format!("Téléchargement impossible: {e}"))?;
         if !status.success() {
+            let _ = fs::remove_file(&dest);
             return Err("Le téléchargement a échoué.".to_string());
         }
+        ensure_non_empty_download(&dest)?;
         let _ = Command::new("cmd")
             .args(["/C", "start", "", &dest.to_string_lossy()])
             .spawn();
@@ -200,17 +202,31 @@ fn download_shared_file(url: String, file_name: String) -> Result<String, String
     #[cfg(any(target_os = "linux", target_os = "macos"))]
     {
         let status = Command::new("curl")
-            .args(["-L", "-o", &dest.to_string_lossy(), &url])
+            .args(["-f", "-L", "-o", &dest.to_string_lossy(), &url])
             .status()
             .map_err(|e| format!("Téléchargement impossible: {e}"))?;
         if !status.success() {
+            let _ = fs::remove_file(&dest);
             return Err("Le téléchargement a échoué.".to_string());
         }
+        ensure_non_empty_download(&dest)?;
         let _ = Command::new("xdg-open")
             .arg(&dest)
             .spawn();
         return Ok(dest.to_string_lossy().to_string());
     }
+}
+
+fn ensure_non_empty_download(dest: &PathBuf) -> Result<(), String> {
+    let size = fs::metadata(dest).map(|m| m.len()).unwrap_or(0);
+    if size == 0 {
+        let _ = fs::remove_file(dest);
+        return Err(
+            "Le fichier téléchargé est vide : vérifiez que le fichier existe sur le serveur."
+                .to_string(),
+        );
+    }
+    Ok(())
 }
 
 fn dirs_download_path() -> PathBuf {

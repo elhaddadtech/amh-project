@@ -59,6 +59,10 @@ async function fetchDemandePdfBlob(http, url, defaultMessage, axiosExtra = {}) {
     throw new Error(defaultMessage)
   }
 
+  if (data.size === 0) {
+    throw new Error(`${defaultMessage} : le serveur a renvoyé un fichier vide.`)
+  }
+
   const explicitPdf = ctype.includes('application/pdf') || ctype.includes('application/x-pdf')
   const pdfByMagic = await blobStartsWithPdfMagic(data)
 
