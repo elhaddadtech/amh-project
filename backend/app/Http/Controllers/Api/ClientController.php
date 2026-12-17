@@ -204,11 +204,14 @@ class ClientController extends Controller
         $docs = PhotoDocument::query()
             ->where('client_id', $client->id)
             ->whereIn('type_document', PhotoDocument::CLIENT_SCOPED_TYPES)
-            ->orderBy('type_document')
+            ->orderBy('date_scan')
             ->orderBy('id')
             ->get();
 
-        return PhotoDocumentResource::collection($docs);
+        /* Les anciennes photos restent en base (historique) ; on ne retourne que les 2 dernières par type. */
+        $latest = PhotoDocument::latestClientScopedPair($docs);
+
+        return PhotoDocumentResource::collection($latest);
     }
 
     public function destroy(Client $client): \Illuminate\Http\JsonResponse

@@ -7004,9 +7004,13 @@ class DemandeController extends Controller {
       return response()->json(['message' => 'Utilisateur inactif.'], 422);
     }
     $requiredRole = $this->assignmentRoleConstraint($demande);
-    if ($requiredRole !== null && strtolower((string) $assignee->role) !== $requiredRole) {
+    $allowedRoles = $requiredRole === null
+      ? []
+      : (in_array($requiredRole, ['rts', 'sous_rts'], true) ? ['rts', 'sous_rts'] : [$requiredRole]);
+    if ($requiredRole !== null && !in_array(strtolower((string) $assignee->role), $allowedRoles, true)) {
+      $requiredLabel = in_array($requiredRole, ['rts', 'sous_rts'], true) ? 'RTC / S-RTC' : $requiredRole;
       return response()->json([
-        'message' => "Après annulation d'affectation, la réaffectation doit rester sur le rôle « {$requiredRole} ».",
+        'message' => "Après annulation d'affectation, la réaffectation doit rester sur le rôle « {$requiredLabel} ».",
       ], 422);
     }
     if ($demande->statut === 'en_cours' && (int) ($demande->assigned_to ?? 0) > 0
@@ -7030,11 +7034,12 @@ class DemandeController extends Controller {
    * connecté du rôle attendu. Désactivé quand le toggle « routage automatique » est OFF.
    */
   public function prendre(Request $request, Demande $demande): DemandeResource | \Illuminate\Http\JsonResponse {
-    if (!AppSetting::autoRoutingEnabled()) {
-      return response()->json([
-        'message' => 'Le routage automatique est désactivé. Utilisez l\'affectation manuelle.',
-      ], 422);
-    }
+            if (!AppSetting::autoRoutingEnabled()) {
+            return response()->json([
+                'message' => 'Le routage automatique est désactivé. Utilisez l\'affectation manuelle.',
+                'code' => 'AUTO_ROUTING_DISABLED',
+            ], 422);
+        }
 
     /** @var User $user */
     $user = $request->user();
@@ -7423,6 +7428,68 @@ class DemandeController extends Controller {
     });
 
     $this->syncDefaultMessengerParticipants($demande->fresh());
+
+    $demande->load(['demandeType', 'client', 'vehicule', 'chronotachygraphe', 'creator', 'assignedUser']);
+
+    return new DemandeResource($demande->fresh());
+  }
+
+  /**
+   * RTC / S-RTC affecté : libère sa propre affectation. La demande reste en attente de validation RTC,
+   * sans affectation, pour qu'ADV / administrateur la réaffecte à un autre RTC / S-RTC.
+   */
+  public function annulerAffectationRtc(Request $request, Demande $demande): DemandeResource | \Illuminate\Http\JsonResponse
+  {
+    $this->authorize('annulerAffectationRtc', $demande);
+
+    $data = $request->validate([
+      'motif' => ['nullable', 'string', 'max:2000'],
+    ]);
+
+    $roleLabel = $request->user()->hasRole('sous_rts') ? 'S-RTC' : 'RTC';
+
+    DB::transaction(function () use ($demande, $request, $data, $roleLabel): void {
+      $old    = $demande->statut;
+      $userId = $request->user()->id;
+
+      $open = WorkflowAffectation::query()
+        ->where('demande_id', $demande->id)
+        ->where('statut', 'en_cours')
+        ->get();
+
+      foreach ($open as $wf) {
+        $prefix = trim((string) ($wf->commentaire ?? ''));
+        $note   = 'Annulée par ' . $roleLabel . ' : demande libérée pour réaffectation ADV.';
+        $wf->update([
+          'statut'      => 'annulee',
+          'date_fin'    => now(),
+          'commentaire' => $prefix !== '' ? $prefix . "\n" . $note : $note,
+        ]);
+      }
+
+      $motif = isset($data['motif']) ? trim($data['motif']) : null;
+      $motif = $motif !== '' ? $motif : null;
+
+      $demande->assigned_to = null;
+      $this->setAssignmentRoleConstraint($demande, null);
+      $demande->save();
+
+      $this->recordHistorique(
+        $demande,
+        $old,
+        $demande->statut,
+        $userId,
+        'Annulation de l’affectation par ' . $roleLabel . ' — demande libérée pour réaffectation ADV / administrateur.'
+        . ($motif ? ' Motif : ' . $motif : '')
+      );
+    });
+
+    $demande->refresh();
+    $this->clearDemandeNotifications($demande);
+    $this->notifyRole('admin', 'rtc_released', $demande, $request->user());
+    $this->notifyRole('dv', 'rtc_released', $demande, $request->user());
+
+    $this->syncDefaultMessengerParticipants($demande);
 
     $demande->load(['demandeType', 'client', 'vehicule', 'chronotachygraphe', 'creator', 'assignedUser']);
 
@@ -8221,6 +8288,7 @@ class DemandeController extends Controller {
       'rejected' => "Votre {$label} a été rejetée par le RTC",
       'demande_completed' => "{$label} terminée par {$actorName} — Veuillez l'assigner",
       'demande_claimed' => "{$label} prise en charge par {$actorName} — Propriétaire {$proprietaire}",
+      'rtc_released' => "{$label} libérée par {$actorName} — Veuillez la réaffecter au RTC / S-RTC",
       'new_demande' => "Nouvelle demande de type {$label} à traiter — Propriétaire {$proprietaire}",
       default => "{$label} — Propriétaire {$proprietaire}",
     };

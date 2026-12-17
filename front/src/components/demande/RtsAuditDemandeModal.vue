@@ -22,6 +22,27 @@
       </div>
 
       <q-card-section v-else-if="demande" class="col scroll q-pa-md">
+        <div v-if="canReleaseAssignment" class="row items-center q-gutter-sm q-mb-md">
+          <q-btn
+            unelevated
+            color="primary"
+            icon="rule"
+            label="Traiter la demande"
+            no-caps
+            class="q-px-md"
+            @click="panelRef?.openAuditAtStep?.(1)"
+          />
+          <q-btn
+            outline
+            color="negative"
+            icon="assignment_return"
+            label="Libérer la demande"
+            no-caps
+            @click="releaseDialogOpen = true"
+          >
+            <q-tooltip>Annuler mon affectation pour qu'un ADV réaffecte un autre RTC / S-RTC</q-tooltip>
+          </q-btn>
+        </div>
         <q-banner
           v-if="showRevalidationHint"
           rounded
@@ -46,14 +67,32 @@
       </q-card-section>
     </q-card>
   </q-dialog>
+
+  <q-dialog v-model="releaseDialogOpen" persistent>
+    <q-card style="min-width: 320px; max-width: 480px">
+      <q-card-section class="text-h6">Libérer la demande</q-card-section>
+      <q-card-section class="q-pt-none text-body2 text-grey-8">
+        Votre affectation sera annulée. La demande reste en attente de validation RTC.
+        L'ADV / l'administrateur est informé pour la réaffecter à un autre RTC / S-RTC.
+      </q-card-section>
+      <q-card-section>
+        <q-input v-model="releaseMotif" type="textarea" outlined dense label="Motif (optionnel)" autogrow />
+      </q-card-section>
+      <q-card-actions align="right">
+        <q-btn flat label="Annuler" @click="releaseDialogOpen = false" :disable="releaseSubmitting" />
+        <q-btn color="negative" label="Confirmer" :loading="releaseSubmitting" @click="submitReleaseAssignment" />
+      </q-card-actions>
+    </q-card>
+  </q-dialog>
 </template>
 
 <script setup>
-import { ref, computed, watch, nextTick, defineAsyncComponent } from 'vue'
+import { ref, computed, watch, defineAsyncComponent } from 'vue'
 import { useDemandeStore } from '../../stores/demande'
 import { useAuthStore } from '../../stores/auth'
 import { useNotificationStore } from '../../stores/notification'
 import RtsReviewPanel from './RtsReviewPanel.vue'
+import http from '../../api/http'
 import { RTS_REVIEW_STEPS, getRtsStepValidationMap } from '../../utils/rtsStepReview'
 import { isDemandeRefusClient } from '../../utils/demandeListDisplay'
 import { invalidateDemandeReportDataCacheByDemandeId } from '../../utils/demandeReportDataCache'
@@ -74,6 +113,16 @@ const notify = useNotificationStore()
 const loading = ref(false)
 const demande = ref(null)
 const panelRef = ref(null)
+const releaseDialogOpen = ref(false)
+const releaseMotif = ref('')
+const releaseSubmitting = ref(false)
+
+const canReleaseAssignment = computed(() => {
+  if (!demande.value || !authStore.hasRole(['rts', 'sous_rts'])) return false
+  if (String(demande.value.statut || '') !== 'en_attente_validation_rts') return false
+  const aid = demande.value.assigned_user?.id ?? demande.value.assigned_to
+  return Number(aid) === Number(authStore.user?.id)
+})
 
 const canValidateRts = computed(
   () => {
@@ -99,6 +148,28 @@ function onDialogUpdate(open) {
   emit('update:modelValue', open)
   if (!open) {
     demande.value = null
+    releaseDialogOpen.value = false
+    releaseMotif.value = ''
+  }
+}
+
+async function submitReleaseAssignment() {
+  if (!demande.value?.id || releaseSubmitting.value) return
+  releaseSubmitting.value = true
+  try {
+    const body = {}
+    const m = String(releaseMotif.value || '').trim()
+    if (m) body.motif = m
+    await http.post(`/demandes/${demande.value.id}/annuler-affectation-rtc`, body)
+    notify.success('Affectation annulée. La demande est libre pour réaffectation ADV.')
+    releaseDialogOpen.value = false
+    releaseMotif.value = ''
+    emit('updated')
+    close()
+  } catch (e) {
+    notify.error(e?.response?.data?.message || "Impossible d'annuler l'affectation.")
+  } finally {
+    releaseSubmitting.value = false
   }
 }
 
@@ -186,8 +257,8 @@ watch(
   async ([open]) => {
     if (!open) return
     await loadDetail()
-    await nextTick()
-    panelRef.value?.openAuditAtStep?.(1)
+    // Ouvre d'abord l'écran « Audit RTC / S-RTC - vérification métier » :
+    // le RTC / S-RTC choisit de traiter la demande (étape 1/6) ou de la libérer.
   },
 )
 

@@ -11,7 +11,35 @@
             </div>
 
             <div class="step-inputs-container">
-              <!-- Ligne 1 : Immatriculation & Marque -->
+              <!-- Ligne 1 : Propriétaire du véhicule (select intelligent : propriétaires existants + saisie libre) -->
+              <Field name="vehicule.proprietaire" v-slot="{ value, handleChange, errorMessage }">
+                <q-select
+                  class="full-width wizard-medium-input"
+                  outlined
+                  use-input
+                  hide-selected
+                  fill-input
+                  input-debounce="0"
+                  label="Propriétaire du véhicule *"
+                  :options="filteredProprietaireOptions"
+                  :model-value="value"
+                  @update:model-value="(val) => onProprietaireSelected(val, handleChange)"
+                  @filter="filterProprietaire"
+                  @input-value="(val) => onProprietaireInput(val, handleChange)"
+                  @blur="() => onProprietaireBlur(value, handleChange)"
+                  new-value-mode="add-unique"
+                  @new-value="(val, done) => onNewProprietaireValue(val, done, handleChange)"
+                  :error="!!errorMessage"
+                  :error-message="errorMessage"
+                  hide-bottom-space
+                >
+                  <template #prepend>
+                    <q-icon name="assignment_ind" color="grey-6" />
+                  </template>
+                </q-select>
+              </Field>
+
+              <!-- Ligne 2 : Immatriculation & Marque -->
               <div class="row q-col-gutter-md">
                 <div class="col-12 col-sm-6">
                   <Field name="vehicule.immatriculation" v-slot="{ value, handleChange, errorMessage }">
@@ -52,34 +80,6 @@
                   </Field>
                 </div>
               </div>
-
-              <!-- Ligne 2 : Propriétaire du véhicule (select intelligent : propriétaires existants + saisie libre) -->
-              <Field name="vehicule.proprietaire" v-slot="{ value, handleChange, errorMessage }">
-                <q-select
-                  class="full-width wizard-medium-input"
-                  outlined
-                  use-input
-                  hide-selected
-                  fill-input
-                  input-debounce="0"
-                  label="Propriétaire du véhicule *"
-                  :options="filteredProprietaireOptions"
-                  :model-value="value"
-                  @update:model-value="handleChange"
-                  @filter="filterProprietaire"
-                  @input-value="(val) => handleChange(val)"
-                  @blur="() => onProprietaireBlur(value, handleChange)"
-                  new-value-mode="add-unique"
-                  @new-value="(val, done) => onNewProprietaireValue(val, done, handleChange)"
-                  :error="!!errorMessage"
-                  :error-message="errorMessage"
-                  hide-bottom-space
-                >
-                  <template #prepend>
-                    <q-icon name="assignment_ind" color="grey-6" />
-                  </template>
-                </q-select>
-              </Field>
 
               <!-- Ligne 3 : N° du châssis & Date de MEC -->
               <div class="row q-col-gutter-md">
@@ -147,7 +147,7 @@
             </div>
 
             <div
-              v-if="hasLinkedVehicule && (loadingCarteDocs || carteExistingDocs.length || carteLibraryLoaded)"
+              v-if="!hasNewCarteUpload && hasCarteDossierExistant && (loadingCarteDocs || carteExistingDocs.length || carteLibraryLoaded)"
               class="column q-gutter-xs q-mb-sm"
             >
               <div class="text-caption text-grey-8 text-weight-medium">Dossier client existant</div>
@@ -203,6 +203,9 @@
                       <div v-else class="carte-thumb-placeholder bg-grey-3 flex flex-center" style="height: 50px">
                         <q-spinner color="primary" size="20px" />
                       </div>
+                      <div v-if="doc.date_scan" class="text-caption text-grey-7 q-pa-xs">
+                        {{ formatScanDate(doc.date_scan) }}
+                      </div>
                     </q-card>
                   </div>
                 </div>
@@ -221,8 +224,11 @@
               </div>
             </Field>
             <template v-else-if="needsCarteReplaceSlot">
-              <q-banner rounded dense class="bg-blue-1 text-primary text-caption q-mb-xs">
+              <q-banner v-if="!hasNewCarteUpload" rounded dense class="bg-blue-1 text-primary text-caption q-mb-xs">
                 Véhicule enregistré : la carte grise en dossier est réutilisée automatiquement.
+              </q-banner>
+              <q-banner v-else rounded dense class="bg-orange-1 text-deep-orange-9 text-caption q-mb-xs">
+                Les 2 nouvelles photos seront enregistrées comme carte grise la plus récente (les anciennes restent en historique).
               </q-banner>
               <Field name="wizard_files.carte_grise_vehicule" v-slot="{ value, handleChange, errorMessage }">
                 <div class="full-width">
@@ -263,7 +269,7 @@ import { printPhotoFile } from '../../utils/printPhotoFile'
 
 const authStore = useAuthStore()
 const clientStore = useClientStore()
-const { values } = useFormContext()
+const { values, setFieldValue } = useFormContext()
 const dateMecOptional = computed(() => authStore.hasRole(['admin', 'dv']))
 const dateMecLabel = computed(() => (dateMecOptional.value ? 'Date de MEC' : 'Date de MEC *'))
 const hasLinkedVehicule = computed(() => {
@@ -273,6 +279,16 @@ const hasLinkedVehicule = computed(() => {
 
 const needsCarteGriseUpload = computed(() => !hasLinkedVehicule.value)
 const needsCarteReplaceSlot = computed(() => hasLinkedVehicule.value)
+
+/** Nouvelles photos carte grise saisies dans le wizard (au moins une). */
+const hasNewCarteUpload = computed(() => {
+  const arr = values?.wizard_files?.carte_grise_vehicule
+  return Array.isArray(arr) && arr.some((f) => f != null && f !== '')
+})
+
+/** Véhicule existant retrouvé via le propriétaire (même hors client sélectionné). */
+const matchedVehicule = ref(null)
+const hasCarteDossierExistant = computed(() => hasLinkedVehicule.value || matchedVehicule.value?.id != null)
 
 /** Options du select Propriétaire : uniquement les propriétaires des véhicules du pool. */
 const proprietaireOptions = ref([])
@@ -314,10 +330,97 @@ function filterProprietaire(val, update) {
   })
 }
 
+function resetVehiculeCaracteristiques() {
+  matchedVehicule.value = null
+  setFieldValue('vehicule_id', null)
+  setFieldValue('vehicule.immatriculation', '')
+  setFieldValue('vehicule.marque', '')
+  setFieldValue('vehicule.numero_chassis', '')
+  setFieldValue('vehicule.date_mec', '')
+}
+
 function onProprietaireBlur(val, handleChange) {
   const v = sentenceCase(String(val ?? '').trim())
   handleChange(v)
   filteredProprietaireOptions.value = [...proprietaireOptions.value]
+  if (!v) resetVehiculeCaracteristiques()
+}
+
+function normalizeDateMecInput(raw) {
+  const m = /^(\d{4}-\d{2}-\d{2})/.exec(String(raw ?? '').trim())
+  return m ? m[1] : ''
+}
+
+/** Recherche un véhicule existant du pool dont le propriétaire correspond (priorité au client sélectionné). */
+function findExistingVehiculeForProprietaire(name) {
+  const needle = normalizePropText(sentenceCase(String(name ?? '').trim())).replace(/\s+/g, ' ')
+  if (!needle) return null
+  const pool = Array.isArray(clientStore.wizardPool) ? clientStore.wizardPool : []
+  const matches = []
+  for (const c of pool) {
+    const vehs = Array.isArray(c?.vehicules) ? c.vehicules : []
+    for (const v of vehs) {
+      const proprio = normalizePropText(String(v?.proprietaire ?? '').trim()).replace(/\s+/g, ' ')
+      if (proprio === needle && v?.id != null) {
+        matches.push({ ...v, client_id: v?.client_id ?? c?.id })
+      }
+    }
+  }
+  if (!matches.length) return null
+  const selectedClientId = clientId.value
+  if (selectedClientId != null) {
+    const sameClient = matches.find((v) => Number(v.client_id) === Number(selectedClientId))
+    if (sameClient) return sameClient
+  }
+  return matches[0]
+}
+
+function applyExistingVehiculeForProprietaire(name) {
+  const vehicule = findExistingVehiculeForProprietaire(name)
+  if (!vehicule) {
+    resetVehiculeCaracteristiques()
+    return
+  }
+  matchedVehicule.value = vehicule
+  setFieldValue('vehicule.immatriculation', String(vehicule.immatriculation ?? ''))
+  setFieldValue('vehicule.marque', String(vehicule.marque ?? ''))
+  setFieldValue('vehicule.numero_chassis', String(vehicule.numero_chassis ?? ''))
+  setFieldValue('vehicule.date_mec', normalizeDateMecInput(vehicule.date_mec))
+  let targetClientId = clientId.value
+  if (targetClientId == null && vehicule.client_id != null) {
+    /* Client non encore sélectionné : rattacher le dossier client propriétaire du véhicule existant. */
+    const pool = Array.isArray(clientStore.wizardPool) ? clientStore.wizardPool : []
+    const ownerClient = pool.find((c) => Number(c?.id) === Number(vehicule.client_id))
+    if (ownerClient) {
+      setFieldValue('client_id', ownerClient.id)
+      setFieldValue('client', {
+        nom: ownerClient.nom ?? '',
+        cin: ownerClient.cin ?? '',
+        adresse: ownerClient.adresse ?? '',
+        contact_personne: ownerClient.contact_personne ?? '',
+        telephone: ownerClient.telephone ?? '',
+        email: ownerClient.email ?? '',
+      })
+      targetClientId = ownerClient.id
+    }
+  }
+  const sameClient = targetClientId != null && Number(vehicule.client_id) === Number(targetClientId)
+  setFieldValue('vehicule_id', sameClient ? vehicule.id : null)
+}
+
+function onProprietaireSelected(val, handleChange) {
+  handleChange(val)
+  applyExistingVehiculeForProprietaire(val)
+}
+
+function onProprietaireInput(val, handleChange) {
+  handleChange(val)
+  const text = String(val ?? '').trim()
+  if (!text) {
+    resetVehiculeCaracteristiques()
+    return
+  }
+  if (!findExistingVehiculeForProprietaire(text)) resetVehiculeCaracteristiques()
 }
 
 function onNewProprietaireValue(val, done, handleChange) {
@@ -325,6 +428,7 @@ function onNewProprietaireValue(val, done, handleChange) {
   if (!v) return
   done(v, 'add-unique')
   handleChange(v)
+  resetVehiculeCaracteristiques()
   if (!proprietaireOptions.value.includes(v)) {
     proprietaireOptions.value.push(v)
     proprietaireOptions.value.sort((a, b) => a.localeCompare(b, 'fr'))
@@ -353,6 +457,19 @@ const carteLibraryLoaded = ref(false)
 const viewerOpen = ref(false)
 const viewerUrl = ref('')
 const viewerTitle = ref('')
+
+function formatScanDate(raw) {
+  if (!raw) return ''
+  const d = new Date(raw)
+  if (Number.isNaN(d.getTime())) return String(raw)
+  return d.toLocaleString('fr-FR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
 
 function openCarteViewer(doc) {
   const url = cartePreviewById.value[doc.id]
@@ -430,15 +547,23 @@ async function hydrateCartePreviews(docs) {
   }
 }
 
+/** Client propriétaire du dossier carte grise : véhicule lié, sinon véhicule retrouvé via le propriétaire. */
+const carteDossierClientId = computed(() => {
+  const matched = matchedVehicule.value
+  if (matched?.client_id != null) return Number(matched.client_id)
+  return clientId.value
+})
+
 async function loadClientCartePhotos() {
   carteExistingDocs.value = []
   carteLibraryLoaded.value = false
   revokeCarteBlobUrls()
   cartePreviewById.value = {}
-  if (!clientId.value || !hasLinkedVehicule.value) return
+  const targetClientId = carteDossierClientId.value
+  if (!targetClientId || !hasCarteDossierExistant.value) return
   loadingCarteDocs.value = true
   try {
-    const { data } = await http.get(`/clients/${clientId.value}/photos-documents`, { skipLoadingBar: true })
+    const { data } = await http.get(`/clients/${targetClientId}/photos-documents`, { skipLoadingBar: true })
     const list = Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : []
     const filtered = list.filter((d) => d && String(d.type_document) === 'carte_grise_vehicule')
     carteExistingDocs.value = filtered
@@ -453,7 +578,7 @@ async function loadClientCartePhotos() {
   }
 }
 
-watch([clientId, hasLinkedVehicule], loadClientCartePhotos, { immediate: true })
+watch([carteDossierClientId, hasCarteDossierExistant], loadClientCartePhotos, { immediate: true })
 
 onBeforeUnmount(() => {
   cartePreviewGen += 1

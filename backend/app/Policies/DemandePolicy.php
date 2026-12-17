@@ -190,4 +190,15 @@ class DemandePolicy
             && in_array($demande->statut, ['en_cours', 'terminee_technicien', 'en_attente_validation_rts'], true)
             && (int) ($demande->assigned_to ?? 0) > 0;
     }
+
+    /**
+     * RTC / S-RTC : libère sa propre affectation pour qu'ADV / administrateur réaffecte un autre RTC / S-RTC.
+     */
+    public function annulerAffectationRtc(User $user, Demande $demande): bool
+    {
+        return $user->active
+            && $user->hasRole(['rts', 'sous_rts'])
+            && $demande->statut === 'en_attente_validation_rts'
+            && (int) ($demande->assigned_to ?? 0) === (int) $user->id;
+    }
 }

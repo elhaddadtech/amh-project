@@ -521,7 +521,7 @@
             </template>
             <template v-else-if="showRtsReassign">
               <p class="text-body2 demande-apercu-muted q-mb-sm">
-                Affectation RTC annulée : sélectionnez un <strong>{{ nextRoleLabelFr(reaffectRoleConstraint) }}</strong>
+                Affectation RTC annulée : sélectionnez un <strong>RTC / S-RTC</strong>
                 pour reprendre la validation, sans modifier l’état actuel de la demande.
               </p>
               <q-select
@@ -534,14 +534,14 @@
                 outlined
                 dense
                 clearable
-                :label="` ${nextRoleLabelFr(reaffectRoleConstraint)}`.trim()"
+                label="RTC / S-RTC"
                 :loading="rtsUsersLoading"
                 class="q-mb-md full-width"
               />
               <q-btn
                 color="primary"
                 unelevated
-                :label="`Réaffecter ${nextRoleLabelFr(reaffectRoleConstraint)}`"
+                label="Réaffecter RTC / S-RTC"
                 no-caps
                 class="demande-apercu-action-btn"
                 :disable="!selectedRtsUserId || assignSubmitting"
@@ -1367,7 +1367,9 @@ const reaffectRoleConstraint = computed(() => {
   return ['rts', 'sous_rts'].includes(role) ? role : null
 })
 const showRtsReassign = computed(
-  () => canManageAssign.value && detail.value?.statut === 'en_attente_validation_rts' && !!reaffectRoleConstraint.value,
+  () => canManageAssign.value
+    && detail.value?.statut === 'en_attente_validation_rts'
+    && (!!reaffectRoleConstraint.value || !(detail.value?.assigned_user?.id ?? detail.value?.assigned_to)),
 )
 const canManagerCancelAssignment = computed(() =>
   canAnnulerAffectationManager(detail.value, authStore.user),
@@ -1650,22 +1652,18 @@ async function loadUsersForRole(role) {
   }
 }
 
-async function loadRtsUsers(roleFilter = null) {
+async function loadRtsUsers() {
   rtsUsersLoading.value = true
   selectedRtsUserId.value = null
   try {
-    if (roleFilter === 'rts' || roleFilter === 'sous_rts') {
-      const { data } = await http.get('/utilisateurs', { params: { role: roleFilter, per_page: 100, active: 1 } })
-      rtsUserOptions.value = data?.data || []
-    } else {
-      const [rtsRes, sRtsRes] = await Promise.all([
-        http.get('/utilisateurs', { params: { role: 'rts', per_page: 100, active: 1 } }),
-        http.get('/utilisateurs', { params: { role: 'sous_rts', per_page: 100, active: 1 } }),
-      ])
-      const rts = rtsRes.data?.data || []
-      const sRts = sRtsRes.data?.data || []
-      rtsUserOptions.value = [...rts, ...sRts]
-    }
+    // Affectation / réaffectation RTC : charger les deux rôles pour laisser l'ADV choisir.
+    const [rtsRes, sRtsRes] = await Promise.all([
+      http.get('/utilisateurs', { params: { role: 'rts', per_page: 100, active: 1 } }),
+      http.get('/utilisateurs', { params: { role: 'sous_rts', per_page: 100, active: 1 } }),
+    ])
+    const rts = rtsRes.data?.data || []
+    const sRts = sRtsRes.data?.data || []
+    rtsUserOptions.value = [...rts, ...sRts]
   } catch {
     rtsUserOptions.value = []
   } finally {
@@ -1721,7 +1719,7 @@ watch(
     }
 
     if (showRtsRouting.value || showRtsReassign.value) {
-      await loadRtsUsers(reaffectRoleConstraint.value)
+      await loadRtsUsers()
       await nextTick()
       if (affectationSectionRef.value?.scrollIntoView) {
         affectationSectionRef.value.scrollIntoView({ behavior: 'smooth', block: 'start' })

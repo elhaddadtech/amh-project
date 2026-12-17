@@ -441,7 +441,18 @@
                   </div>
                 </div>
 
+                <DemandeCarnetMetrologiqueCorrBlock
+                  v-if="isAdminRole"
+                  title="Carnet métrologique"
+                  caption="Photos du carnet métrologique téléversées par le vérificateur ; l’admin peut ajouter ou remplacer des photos (2 maximum)."
+                  :verifier-photos="verifierCarnetPhotos"
+                  :documents="carnetDocuments"
+                  :demande-id="demande?.id"
+                  :intervention-id="verificationInterventionId"
+                  @changed="onInterventionDocumentsChanged"
+                />
                 <DemandeCorrDocumentsBlock
+                  v-else
                   title="Carnet métrologique"
                   caption="Jusqu’à 2 photos — dossier client ; ajoutez ou remplacez les images si besoin (toutes prestations)."
                   :type-document="DOC_CARNET"
@@ -538,6 +549,7 @@ import {
 } from '../../utils/demandeCorrectionsPartialPayload'
 import AppDateField from '../ui/AppDateField.vue'
 import DemandeCorrDocumentsBlock from './DemandeCorrDocumentsBlock.vue'
+import DemandeCarnetMetrologiqueCorrBlock from './DemandeCarnetMetrologiqueCorrBlock.vue'
 import InstallateurForm from '../intervention/InstallateurForm.vue'
 import VaiVerifierForm from '../intervention/VaiVerifierForm.vue'
 import { pickInterventionByType, pickInterventionRecordByType } from '../../utils/demandeInterventionResolve'
@@ -602,11 +614,25 @@ const installationInterventionId = computed(() => {
   return id != null ? id : null
 })
 
-const verificationInterventionId = computed(() => {
+const verificationInterventionRecord = computed(() => {
   const interventions = effectiveDemande.value?.interventions ?? []
-  return pickInterventionByType(
+  return pickInterventionRecordByType(
     interventions,
     (i) => i?.type_intervention === 'vai' || i?.type_intervention === 'vp',
+  )
+})
+
+const verificationInterventionId = computed(() => {
+  const id = verificationInterventionRecord.value?.id
+  return id != null ? id : null
+})
+
+/** Photos « carnet métrologique » téléversées par le vérificateur (intervention VAI / VP). */
+const verifierCarnetPhotos = computed(() => {
+  const photos = verificationInterventionRecord.value?.photos_vehicule
+  if (!Array.isArray(photos)) return []
+  return photos.filter(
+    (p) => String(p?.type_photo ?? '').trim().toLowerCase() === DOC_CARNET,
   )
 })
 

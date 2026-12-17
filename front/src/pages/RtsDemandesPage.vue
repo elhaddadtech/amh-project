@@ -81,6 +81,12 @@
       :demande-id="auditDemandeId"
       @updated="load()"
     />
+
+    <DemandeApercuModal
+      v-model="detailOpen"
+      :demande-id="detailDemandeId"
+      @updated="load()"
+    />
   </div>
 </template>
 
@@ -91,6 +97,7 @@ import http, { getApiErrorMessage } from '../api/http'
 import { useAuthStore } from '../stores/auth'
 import { useDemandeStore } from '../stores/demande'
 import RtsAuditDemandeModal from '../components/demande/RtsAuditDemandeModal.vue'
+import DemandeApercuModal from '../components/demande/DemandeApercuModal.vue'
 import {
   demandeNumeroOrdreServiceAffiche,
   displayUpperText,
@@ -110,6 +117,8 @@ const pagination = ref({ page: 1, rowsPerPage: 15, rowsNumber: 0 })
 
 const auditOpen = ref(false)
 const auditDemandeId = ref(null)
+const detailOpen = ref(false)
+const detailDemandeId = ref(null)
 
 const columns = [
   { name: 'ods', label: 'N° ODS', field: (r) => demandeNumeroOrdreServiceAffiche(r), align: 'left' },
@@ -164,12 +173,24 @@ function onRequest(requestProp) {
   load()
 }
 
+function isAutoRoutingDisabledError(e) {
+  if (e?.response?.data?.code === 'AUTO_ROUTING_DISABLED') return true
+  const message = String(e?.response?.data?.message || '')
+  return message.includes('routage automatique est désactivé')
+}
+
 async function openAudit(row) {
   if (!row?.id) return
   if (!rowAssignedToMe(row)) {
     try {
       await demandeStore.prendre(row.id)
     } catch (e) {
+      if (isAutoRoutingDisabledError(e)) {
+        /* Routage auto désactivé : ouvrir le détail en consultation. */
+        detailDemandeId.value = row.id
+        detailOpen.value = true
+        return
+      }
       const status = e?.response?.status
       if (status === 422) {
         $q.notify({ type: 'warning', message: getApiErrorMessage(e, 'Cette demande vient d’être prise par un collègue.') })

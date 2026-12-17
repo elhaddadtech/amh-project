@@ -1564,7 +1564,8 @@ const scenarioSteps = computed(() => {
 })
 
 const photosDocuments = computed(() => {
-  const docs = demande.value?.photos_documents || []
+  /* Historique : toutes les versions des photos documents (les dernières restent dans photos_documents). */
+  const docs = demande.value?.photos_documents_historique || demande.value?.photos_documents || []
   const vehiclePhotos = (demande.value?.interventions || [])
     .flatMap((iv) => iv.photos_vehicule || [])
   return [...docs, ...vehiclePhotos]

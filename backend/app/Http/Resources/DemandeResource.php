@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\AppSetting;
+use App\Models\PhotoDocument;
 use App\Models\Validation;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -74,12 +75,13 @@ class DemandeResource extends JsonResource
             'interventions' => InterventionResource::collection($this->whenLoaded('interventions')),
             'intervenant_installation_nom' => $this->whenLoaded('historiqueClotureTechnicien', fn () => $this->intervenantClotureNom('installateur')),
             'intervenant_verification_nom' => $this->whenLoaded('historiqueClotureTechnicien', fn () => $this->intervenantClotureNom('verificateur')),
-            'photos_documents' => PhotoDocumentResource::collection($this->whenLoaded('photosDocuments')),
+            'photos_documents' => $this->whenLoaded('photosDocuments', fn () => PhotoDocumentResource::collection(PhotoDocument::latestClientScopedPair($this->photosDocuments))),
+            'photos_documents_historique' => $this->whenLoaded('photosDocuments', fn () => PhotoDocumentResource::collection($this->photosDocuments)),
             'validations' => ValidationResource::collection($this->whenLoaded('validations')),
             'wizard_metadata' => $this->wizard_metadata,
             'reverification_fiche_terrain' => AppSetting::reverificationFicheTerrainRequired(),
             'rejet_categorie' => $this->statut === 'rejetee'
-                ? ($this->isRejetRefusClient() ? 'refus_client' : 'non_conforme')
+                ? ($this->isRejetRefusClient() ? 'refus_client' : ($this->isRejetNok() ? 'nok' : 'non_conforme'))
                 : null,
             'motif_rejet' => $this->when(
                 $this->relationLoaded('latestRejet'),

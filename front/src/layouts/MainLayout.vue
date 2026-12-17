@@ -467,6 +467,7 @@ function notifIcon(type) {
     rejected: 'cancel',
     demande_completed: 'task_alt',
     demande_claimed: 'assignment_ind',
+    rtc_released: 'assignment_return',
     reminder: 'alarm',
   }
   return icons[type] || 'notifications'
@@ -481,6 +482,7 @@ function notifIconColor(type) {
     rejected: 'negative',
     demande_completed: 'secondary',
     demande_claimed: 'secondary',
+    rtc_released: 'negative',
     reminder: 'warning',
   }
   return colors[type] || 'grey-7'

@@ -38,48 +38,6 @@
     <q-tab name="toutes" label="Toutes" />
     <q-tab name="installation_vai" label="Inst+VAI" />
     <q-tab name="vp" label="VP" />
-    <q-tab v-if="!isTechRole" name="refus_client">
-      <div class="demandes-page__tab-with-badge row items-center no-wrap q-gutter-xs">
-        <span>Refus client</span>
-        <q-icon
-          v-if="notifRefusNew && rejeteesCount > 0"
-          name="notifications_active"
-          color="warning"
-          size="18px"
-          class="demandes-page__tab-notif-icon"
-        >
-          <q-tooltip>Nouvelles demandes depuis votre dernière visite de cet onglet</q-tooltip>
-        </q-icon>
-      </div>
-    </q-tab>
-    <q-tab name="refus">
-      <div class="demandes-page__tab-with-badge row items-center no-wrap q-gutter-xs">
-        <span>Refus</span>
-        <q-icon
-          v-if="notifNcNew && nonConformesCount > 0"
-          name="notifications_active"
-          color="warning"
-          size="18px"
-          class="demandes-page__tab-notif-icon"
-        >
-          <q-tooltip>Nouvelles demandes depuis votre dernière visite de cet onglet</q-tooltip>
-        </q-icon>
-      </div>
-    </q-tab>
-    <q-tab name="non_conformes">
-      <div class="demandes-page__tab-with-badge row items-center no-wrap q-gutter-xs">
-        <span>Non conforme</span>
-        <q-icon
-          v-if="notifNokNew && nokCount > 0"
-          name="notifications_active"
-          color="warning"
-          size="18px"
-          class="demandes-page__tab-notif-icon"
-        >
-          <q-tooltip>Nouvelles demandes depuis votre dernière visite de cet onglet</q-tooltip>
-        </q-icon>
-      </div>
-    </q-tab>
     <q-tab v-if="canVoirSignaleesReaffectation && !isRtsRole" name="attente_action_dv">
       <div class="demandes-page__tab-with-badge row items-center no-wrap q-gutter-xs">
         <span>Suite ADV</span>
@@ -103,6 +61,48 @@
         <q-badge v-if="signaleesReaffectationCount > 0" color="amber-9" text-color="white" rounded>{{
           signaleesReaffectationCount
         }}</q-badge>
+      </div>
+    </q-tab>
+    <q-tab name="non_conformes">
+      <div class="demandes-page__tab-with-badge row items-center no-wrap q-gutter-xs">
+        <span>Non conforme</span>
+        <q-icon
+          v-if="notifNokNew && nokCount > 0"
+          name="notifications_active"
+          color="warning"
+          size="18px"
+          class="demandes-page__tab-notif-icon"
+        >
+          <q-tooltip>Nouvelles demandes depuis votre dernière visite de cet onglet</q-tooltip>
+        </q-icon>
+      </div>
+    </q-tab>
+    <q-tab name="refus">
+      <div class="demandes-page__tab-with-badge row items-center no-wrap q-gutter-xs">
+        <span>Refus</span>
+        <q-icon
+          v-if="notifNcNew && nonConformesCount > 0"
+          name="notifications_active"
+          color="warning"
+          size="18px"
+          class="demandes-page__tab-notif-icon"
+        >
+          <q-tooltip>Nouvelles demandes depuis votre dernière visite de cet onglet</q-tooltip>
+        </q-icon>
+      </div>
+    </q-tab>
+    <q-tab v-if="!isTechRole" name="refus_client">
+      <div class="demandes-page__tab-with-badge row items-center no-wrap q-gutter-xs">
+        <span>Refus client</span>
+        <q-icon
+          v-if="notifRefusNew && rejeteesCount > 0"
+          name="notifications_active"
+          color="warning"
+          size="18px"
+          class="demandes-page__tab-notif-icon"
+        >
+          <q-tooltip>Nouvelles demandes depuis votre dernière visite de cet onglet</q-tooltip>
+        </q-icon>
       </div>
     </q-tab>
   </q-tabs>
@@ -197,6 +197,7 @@
       row-key="id"
       :row-class="rowClassDemande"
       :loading="tableLoading"
+      hide-pagination
       v-model:pagination="pagination"
       @request="onRequest"
       @row-click="onRowClick"
@@ -256,7 +257,12 @@
       </template>
       <template #body-cell-type="props">
         <q-td :props="props" :title="demandeRowHoverTitle(props.row)">
-          <q-badge rounded outline class="demandes-table__pill">
+          <q-badge
+            rounded
+            outline
+            class="demandes-table__pill"
+            :class="colonnePillClass(props.row, typeBadgeCode(props.row))"
+          >
             {{ typeBadgeCode(props.row) }}
           </q-badge>
         </q-td>
@@ -267,7 +273,7 @@
             rounded
             outline
             class="demandes-table__pill"
-            :class="statusPillClass(installationColonne(props.row))"
+            :class="colonnePillClass(props.row, installationColonne(props.row))"
           >
             {{ installationColonne(props.row) }}
           </q-badge>
@@ -282,7 +288,7 @@
             rounded
             outline
             class="demandes-table__pill"
-            :class="statusPillClass(verificationColonne(props.row))"
+            :class="colonnePillClass(props.row, verificationColonne(props.row))"
           >
             {{ verificationColonne(props.row) }}
           </q-badge>
@@ -297,7 +303,7 @@
             rounded
             outline
             class="demandes-table__pill"
-            :class="statusPillClass(decisionRtsColonne(props.row))"
+            :class="colonnePillClass(props.row, decisionRtsColonne(props.row))"
           >
             {{ decisionRtsColonne(props.row) }}
           </q-badge>
@@ -687,6 +693,36 @@
     </q-table>
   </div>
 
+  <!-- Pagination -->
+  <div v-if="rows.length" class="row items-center justify-between q-mt-lg q-px-sm demandes-pagination-wrapper">
+    <div class="text-caption text-secondary">
+      Affichage de <strong>{{ rows.length }}</strong> demande(s) sur un total de <strong>{{ pagination.rowsNumber || rows.length }}</strong>
+    </div>
+    <div class="row items-center q-gutter-sm">
+      <q-btn
+        flat
+        dense
+        icon="chevron_left"
+        label="Précédent"
+        no-caps
+        :disable="pagination.page <= 1"
+        @click="goPage(pagination.page - 1)"
+      />
+      <q-badge color="primary" text-color="white" class="q-py-xs q-px-sm text-weight-bold">
+        Page {{ pagination.page }} / {{ totalPages }}
+      </q-badge>
+      <q-btn
+        flat
+        dense
+        icon-right="chevron_right"
+        label="Suivant"
+        no-caps
+        :disable="pagination.page >= totalPages"
+        @click="goPage(pagination.page + 1)"
+      />
+    </div>
+  </div>
+
   <OrdreServiceDemandeModal
     v-if="canViewOrdreService"
     :model-value="ordreModalOpen"
@@ -960,6 +996,11 @@ watch(
 )
 const rows = ref([])
 const pagination = ref({ page: 1, rowsPerPage: 15, rowsNumber: 0 })
+const totalPages = computed(() => {
+  const n = Number(pagination.value.rowsNumber) || 0
+  const per = Number(pagination.value.rowsPerPage) || 15
+  return Math.max(1, Math.ceil(n / per))
+})
 /** Mémorise liste + pagination par combinaison onglet / filtres / recherche (évite un refetch à chaque changement d’onglet). */
 const tabViewCache = {}
 const tableLoading = computed(() => demandeStore.loading)
@@ -968,9 +1009,25 @@ const debouncedRefresh = debounce(() => {
 }, 180)
 let autoRefreshTimer = null
 
+function rejetCategorieRow(row) {
+  if (!row) return null
+  const c = String(row.rejet_categorie || '').trim().toLowerCase()
+  if (c === 'refus_client' || c === 'non_conforme' || c === 'nok') return c
+  return row.statut === 'rejetee' ? 'non_conforme' : null
+}
+
+function rejetHoverMessage(row) {
+  const c = rejetCategorieRow(row)
+  if (c === 'refus_client') return 'Demande refusée par le client'
+  if (c === 'nok') return 'Demande non conforme'
+  if (c === 'non_conforme') return 'Demande refusée'
+  return ''
+}
+
 function demandeRowHoverTitle(row) {
   const ods = formatDocumentNumeroAnneeCourte(row?.numero_demande)
-  return `Demande ${ods}`
+  const msg = rejetHoverMessage(row)
+  return msg ? `Demande ${ods} — ${msg}` : `Demande ${ods}`
 }
 
 function certificatColonneListe(r) {
@@ -994,13 +1051,19 @@ function statusPillClass(value) {
   return 'demandes-table__pill--neutral'
 }
 
+/** Pastille rouge pour toutes les colonnes d’une demande refusée / non conforme / refus client. */
+function colonnePillClass(row, value) {
+  if (rejetCategorieRow(row)) return 'demandes-table__pill--error'
+  return statusPillClass(value)
+}
+
 const statutOptions = [
   { label: 'En attente affectation', value: 'en_attente_affectation' },
   { label: 'En cours', value: 'en_cours' },
   { label: 'En attente validation RTC', value: 'en_attente_validation_rts' },
   { label: 'Validée', value: 'validee' },
-  { label: 'Refus (non conforme)', value: 'non_conforme' },
-  { label: 'Non conforme (NOK)', value: 'nok' },
+  { label: 'Refus', value: 'non_conforme' },
+  { label: 'Non conforme', value: 'nok' },
   { label: 'Refus client', value: 'refus_client' },
 ]
 
@@ -1206,6 +1269,12 @@ function onRequest(props) {
   refresh()
 }
 
+function goPage(p) {
+  if (p < 1 || p > totalPages.value) return
+  pagination.value = { ...pagination.value, page: p }
+  refresh()
+}
+
 function onDemandeCreated() {
   invalidateTabViewCache()
   refresh()
@@ -1357,12 +1426,23 @@ function rowAssignedToMe(row) {
   return Number(assignedId) === Number(me)
 }
 
+function isAutoRoutingDisabledError(e) {
+  if (e?.response?.data?.code === 'AUTO_ROUTING_DISABLED') return true
+  const message = String(e?.response?.data?.message || '')
+  return message.includes('routage automatique est désactivé')
+}
+
 async function claimDemandeBeforeOpen(id, openFn) {
   try {
     await demandeStore.prendre(id)
     openFn()
   } catch (e) {
     const status = e?.response?.status
+    if (isAutoRoutingDisabledError(e)) {
+      /* Routage auto désactivé : pas de préemption possible, ouvrir le détail en consultation. */
+      openTraitement(id)
+      return
+    }
     if (status === 422) {
       $q.notify({ type: 'warning', message: getApiErrorMessage(e, 'Cette demande vient d\'être prise par un collègue.') })
       await refresh({ background: true })
@@ -1869,6 +1949,10 @@ useDataRefreshListener(refresh)
   margin-top: 1px;
   color: var(--text-secondary);
   opacity: 0.85;
+}
+
+.demandes-pagination-wrapper {
+  color: var(--text-secondary);
 }
 
 </style>

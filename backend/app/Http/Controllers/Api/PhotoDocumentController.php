@@ -47,7 +47,7 @@ class PhotoDocumentController extends Controller
         $isClientScoped = PhotoDocument::isClientScopedType($data['type_document']);
 
         if ($isClientScoped) {
-            $this->enforceMaxClientScopedSlots($clientId, $data['type_document']);
+            /* Aucune suppression : les anciennes photos sont conservées (historique). Les lectures montrent les 2 dernières. */
             $path = $request->file('file')->store('photos/documents/clients/'.$clientId, 'public');
             $doc = PhotoDocument::query()->create([
                 'client_id' => $clientId,
@@ -55,6 +55,7 @@ class PhotoDocumentController extends Controller
                 'type_document' => $data['type_document'],
                 'chemin_fichier' => $path,
                 'description' => $data['description'] ?? null,
+                'date_scan' => now(),
                 'scan_par' => $request->user()->id,
             ]);
         } else {
@@ -74,7 +75,7 @@ class PhotoDocumentController extends Controller
 
     /**
      * Téléversement direct sur le dossier client (sans demande) : ADV / admin.
-     * Carte grise, carnet métrologique — même quotas que {@see store()}.
+     * Carte grise, carnet métrologique — les anciennes versions sont conservées (historique).
      */
     public function storeForClient(Request $request, Client $client): PhotoDocumentResource
     {
@@ -91,7 +92,6 @@ class PhotoDocumentController extends Controller
         }
 
         $clientId = (int) $client->id;
-        $this->enforceMaxClientScopedSlots($clientId, $data['type_document']);
         $path = $request->file('file')->store('photos/documents/clients/'.$clientId, 'public');
         $doc = PhotoDocument::query()->create([
             'client_id' => $clientId,
@@ -99,6 +99,7 @@ class PhotoDocumentController extends Controller
             'type_document' => $data['type_document'],
             'chemin_fichier' => $path,
             'description' => $data['description'] ?? null,
+            'date_scan' => now(),
             'scan_par' => $request->user()->id,
         ]);
 
@@ -155,29 +156,4 @@ class PhotoDocumentController extends Controller
         $this->authorize('view', $demande);
     }
 
-    /**
-     * Au plus 2 fichiers par type et par client ; la plus ancienne est retirée (fichier + ligne).
-     */
-    private function enforceMaxClientScopedSlots(int $clientId, string $typeDocument): void
-    {
-        while (
-            PhotoDocument::query()
-                ->where('client_id', $clientId)
-                ->where('type_document', $typeDocument)
-                ->count() >= 2
-        ) {
-            $oldest = PhotoDocument::query()
-                ->where('client_id', $clientId)
-                ->where('type_document', $typeDocument)
-                ->orderBy('id')
-                ->first();
-            if (! $oldest) {
-                break;
-            }
-            if ($oldest->chemin_fichier) {
-                Storage::disk('public')->delete($oldest->chemin_fichier);
-            }
-            $oldest->delete();
-        }
-    }
 }

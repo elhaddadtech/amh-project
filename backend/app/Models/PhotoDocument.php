@@ -37,6 +37,49 @@ class PhotoDocument extends Model
         return in_array($type, self::CLIENT_SCOPED_TYPES, true);
     }
 
+    /**
+     * Garde les 2 photos les plus récentes par type (client-scoped) ; les anciennes restent en base pour l'historique.
+     * Tri de sortie : type puis id croissant (recto / verso dans l'ordre d'envoi).
+     *
+     * @param  iterable<int, PhotoDocument>  $docs
+     * @return \Illuminate\Support\Collection<int, PhotoDocument>
+     */
+    public static function latestClientScopedPair(iterable $docs)
+    {
+        $byType = [];
+        foreach ($docs as $doc) {
+            $type = (string) $doc->type_document;
+            if (! self::isClientScopedType($type)) {
+                continue;
+            }
+            $byType[$type][] = $doc;
+        }
+        $out = [];
+        foreach ($byType as $list) {
+            usort($list, static function (self $a, self $b): int {
+                $ta = $a->date_scan?->getTimestamp() ?? 0;
+                $tb = $b->date_scan?->getTimestamp() ?? 0;
+                if ($ta !== $tb) {
+                    return $tb <=> $ta;
+                }
+
+                return ((int) $b->id) <=> ((int) $a->id);
+            });
+            $latest = array_slice($list, 0, 2);
+            usort($latest, static fn (self $a, self $b): int => ((int) $a->id) <=> ((int) $b->id));
+            foreach ($latest as $doc) {
+                $out[] = $doc;
+            }
+        }
+        usort($out, static function (self $a, self $b): int {
+            $cmp = strcmp((string) $a->type_document, (string) $b->type_document);
+
+            return $cmp !== 0 ? $cmp : ((int) $a->id <=> (int) $b->id);
+        });
+
+        return collect($out);
+    }
+
     protected function casts(): array
     {
         return [

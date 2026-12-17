@@ -1,4 +1,5 @@
 import http from '../api/http'
+import { createBlobFileSaver, isSaveCancelledError } from './saveBlobAsFile'
 
 const MIME_TO_EXT = {
   'image/jpeg': '.jpg',
@@ -68,33 +69,43 @@ export function resolvePhotoApiEndpoint(photo, rawUrl = '') {
   return `/photos-documents/${cleanDocId}/fichier`
 }
 
-function triggerBlobUrlDownload(href, filename) {
-  const a = document.createElement('a')
-  a.href = href
-  a.download = filename
-  a.rel = 'noopener'
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
+async function savePhotoBlob(blob, filename, mimeType) {
+  const saver = await createBlobFileSaver(filename, {
+    description: 'Image',
+    mimeType: mimeType || blob?.type || undefined,
+  })
+  if (saver.cancelled) return
+  try {
+    await saver.save(blob)
+  } catch (error) {
+    if (isSaveCancelledError(error)) return
+    throw error
+  }
 }
 
 export async function downloadPhotoFile(photo = null, options = {}) {
   const sourceUrl = String(options.url || photo?.url || '').trim()
-  const knownExt = extractExtensionFromName(photo?.chemin_fichier || photo?.cheminFichier || sourceUrl)
 
   if (sourceUrl.startsWith('blob:') || sourceUrl.startsWith('data:')) {
-    let mime = ''
-    if (!knownExt && typeof fetch === 'function') {
-      try {
-        const res = await fetch(sourceUrl)
-        const blob = await res.blob()
-        mime = blob?.type || ''
-      } catch {
-        mime = ''
-      }
+    let blob = null
+    try {
+      const res = await fetch(sourceUrl)
+      blob = await res.blob()
+    } catch {
+      blob = null
     }
-    const filename = buildPhotoFilename(photo, { ...options, url: sourceUrl, mime })
-    triggerBlobUrlDownload(sourceUrl, filename)
+    const filename = buildPhotoFilename(photo, { ...options, url: sourceUrl, mime: blob?.type || '' })
+    if (blob) {
+      await savePhotoBlob(blob, filename, blob.type)
+      return
+    }
+    const link = document.createElement('a')
+    link.href = sourceUrl
+    link.download = filename
+    link.rel = 'noopener'
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
     return
   }
 
@@ -115,10 +126,5 @@ export async function downloadPhotoFile(photo = null, options = {}) {
     url: sourceUrl,
     mime: blob.type || '',
   })
-  const objectUrl = URL.createObjectURL(blob)
-  try {
-    triggerBlobUrlDownload(objectUrl, filename)
-  } finally {
-    setTimeout(() => URL.revokeObjectURL(objectUrl), 5000)
-  }
+  await savePhotoBlob(blob, filename, blob.type || '')
 }

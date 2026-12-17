@@ -535,7 +535,8 @@ export function decisionRtsColonne(row) {
   const forcedRole = reaffectRoleConstraint(row)
   if (!hasCurrentAssignee(row) && (forcedRole === 'rts' || forcedRole === 'sous_rts')) return 'N/A'
   if (s === 'rejetee') return 'N/A'
-  if (s === 'en_attente_validation_rts') return 'En attente validation'
+  /* Sans affectation RTC (ex. libérée par RTC / S-RTC) : aucune décision en attente. */
+  if (s === 'en_attente_validation_rts') return hasCurrentAssignee(row) ? 'En attente validation' : 'N/A'
   if (s === 'validee') return 'Validé'
   return 'N/A'
 }
