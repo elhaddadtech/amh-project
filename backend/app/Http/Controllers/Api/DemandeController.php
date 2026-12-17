@@ -3740,13 +3740,22 @@ class DemandeController extends Controller {
       $intervention->loadMissing(['conditionsPrealable', 'plombagesControle', 'essaisMetrologique', 'technicien']);
     }
 
-    $em = $intervention?->essaisMetrologique;
-    $cp = $intervention?->conditionsPrealable;
-    $pl = $intervention?->plombagesControle;
+    $em     = $intervention?->essaisMetrologique;
+    $cp     = $intervention?->conditionsPrealable;
+    $pl     = $intervention?->plombagesControle;
+    $ivMeta = is_array($intervention?->metadata_vai) ? $intervention->metadata_vai : [];
+    $ch     = $demande->chronotachygraphe;
 
-    $w = $em?->w_moyen ?? $em?->w_cor ?? $em?->w_ins;
-    $l = $em?->l_cor_mm ?? $em?->l_moyen_mm ?? $em?->l_ins_mm;
-    $k = $em?->k_cor ?? $em?->k_ins;
+    // Mêmes priorités que la fiche d'intervention VP : valeurs saisies par le
+    // vérificateur qui traite la demande, puis repli sur le chronotachygraphe.
+    $w = $em?->w_moyen ?? $em?->w_cor ?? $em?->w_ins
+      ?? $ch?->coefficient_w_corrige ?? $ch?->coefficient_w_installe;
+    $k = $em?->k_cor ?? $em?->k_ins
+      ?? $ch?->constante_k_corrige ?? $ch?->constante_k_installe;
+    $l = (isset($ivMeta['metrologie_l']) && is_numeric($ivMeta['metrologie_l']))
+      ? (float) $ivMeta['metrologie_l']
+      : ($ch?->circonference_corrigee ?? $ch?->circonference_installee
+        ?? $em?->l_cor_mm ?? $em?->l_moyen_mm ?? $em?->l_ins_mm);
 
     $tech = $this->resolveVerificateurForFiche($demande, $intervention);
     if (!$tech?->hasRole('verificateur')) {
@@ -3778,7 +3787,6 @@ class DemandeController extends Controller {
 
     $cl = $demande->client;
     $vh = $demande->vehicule;
-    $ch = $demande->chronotachygraphe;
 
     $logoCentre = $this->logoCentrePayloadForCertificat('vp');
     $centre     = $this->centreConfiguration();
@@ -4835,9 +4843,13 @@ class DemandeController extends Controller {
         'lm' => $lmAffiche,
       ],
       'anciens_parametres'            => [
-        'w' => $ch?->coefficient_w_corrige ?? $ch?->coefficient_w_installe,
-        'k' => $ch?->constante_k_corrige ?? $ch?->constante_k_installe,
-        'l' => $ch?->circonference_corrigee ?? $ch?->circonference_installee,
+        // Priorité aux valeurs saisies par le vérificateur qui traite la demande.
+        'w' => $em?->w_moyen ?? $em?->w_cor ?? $em?->w_ins
+          ?? $ch?->coefficient_w_corrige ?? $ch?->coefficient_w_installe,
+        'k' => $em?->k_cor ?? $em?->k_ins
+          ?? $ch?->constante_k_corrige ?? $ch?->constante_k_installe,
+        'l' => $lRef
+          ?? $ch?->circonference_corrigee ?? $ch?->circonference_installee,
       ],
       'test_1000m'                    => $this->buildFicheTest1000mPayload($t1, true),
       'validation'                    => [
