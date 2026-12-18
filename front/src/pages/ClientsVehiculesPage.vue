@@ -720,6 +720,7 @@
 
 <script setup>
 import { ref, watchEffect, computed, defineAsyncComponent, watch, onBeforeUnmount } from 'vue'
+import { useRoute } from 'vue-router'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { useQuasar } from 'quasar'
 import http from '../api/http'
@@ -742,8 +743,20 @@ const notify = useNotificationStore()
 const queryClient = useQueryClient()
 const $q = useQuasar()
 
+const route = useRoute()
 const rows = ref([])
-const search = ref('')
+const search = ref(typeof route.query.search === 'string' ? route.query.search.trim() : '')
+watch(
+  () => route.query.search,
+  (val) => {
+    if (typeof val !== 'string') return
+    const next = val.trim()
+    if (next !== search.value) {
+      search.value = next
+      onSearchChange()
+    }
+  },
+)
 const pagination = ref({
   page: 1,
   rowsPerPage: 15,

@@ -528,7 +528,7 @@
 </template>
 
 <script setup>
-import { ref, watch, computed } from 'vue'
+import { ref, watch, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useQuasar } from 'quasar'
 import http from '../../api/http'
 import { useDemandeStore } from '../../stores/demande'
@@ -588,6 +588,33 @@ const $q = useQuasar()
 const notify = useNotificationStore()
 const demandeStore = useDemandeStore()
 const authStore = useAuthStore()
+
+/* Verrouillage d'edition : empeche deux utilisateurs de modifier la meme demande en meme temps. */
+const editLockHeld = ref(false)
+let editLockReleased = false
+
+onMounted(async () => {
+  const id = props.demande?.id
+  if (!id) return
+  try {
+    await http.post(`/demandes/${id}/verrou`)
+    editLockHeld.value = true
+  } catch (e) {
+    if (e?.response?.status === 423) {
+      notify.warning(e?.response?.data?.message || 'Cette demande est en cours de modification par un autre utilisateur.')
+      emit('update:modelValue', false)
+    }
+  }
+})
+
+function releaseEditLock() {
+  const id = props.demande?.id
+  if (!id || !editLockHeld.value || editLockReleased) return
+  editLockReleased = true
+  http.delete(`/demandes/${id}/verrou`, { skipErrorNotify: true, skipLoadingBar: true }).catch(() => {})
+}
+
+onBeforeUnmount(releaseEditLock)
 
 /** Installateur / vérificateur : pas d’accès client ; re-saisie véhicule obligatoire. */
 const isFieldTechRole = computed(() => authStore.hasRole(['installateur', 'verificateur']))

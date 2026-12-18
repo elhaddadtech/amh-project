@@ -43,13 +43,22 @@
               <div class="row q-col-gutter-md">
                 <div class="col-12 col-sm-6">
                   <Field name="vehicule.immatriculation" v-slot="{ value, handleChange, errorMessage }">
-                    <q-input
+                    <q-select
                       class="full-width wizard-medium-input"
                       outlined
+                      use-input
+                      hide-selected
+                      fill-input
+                      input-debounce="0"
                       label="Immatriculation *"
+                      :options="filteredImmatriculationOptions"
                       :model-value="value"
-                      @update:model-value="handleChange"
-                      @blur="handleChange(sentenceCase(value))"
+                      @update:model-value="(val) => onImmatriculationSelected(val, handleChange)"
+                      @filter="filterImmatriculation"
+                      @input-value="(val) => onImmatriculationInput(val, handleChange)"
+                      @blur="() => onImmatriculationBlur(value, handleChange)"
+                      new-value-mode="add-unique"
+                      @new-value="(val, done) => onNewImmatriculationValue(val, done, handleChange)"
                       :error="!!errorMessage"
                       :error-message="errorMessage"
                       hide-bottom-space
@@ -57,7 +66,10 @@
                       <template #prepend>
                         <q-icon name="tag" color="grey-6" />
                       </template>
-                    </q-input>
+                      <template v-if="!immatriculationOptions.length" #hint>
+                        Aucune immatriculation existante pour ce propriétaire — saisie libre.
+                      </template>
+                    </q-select>
                   </Field>
                 </div>
                 <div class="col-12 col-sm-6">
@@ -302,15 +314,23 @@ function normalizePropText(input) {
 }
 
 function refreshProprietaireOptions() {
-  const pool = Array.isArray(clientStore.wizardPool) ? clientStore.wizardPool : []
   const names = new Set()
+  for (const p of Array.isArray(clientStore.proprietaires) ? clientStore.proprietaires : []) {
+    const name = String(p ?? '').trim()
+    if (name) names.add(name)
+  }
+  const pool = Array.isArray(clientStore.wizardPool) ? clientStore.wizardPool : []
   for (const c of pool) {
+    const nom = String(c?.nom ?? '').trim()
+    if (nom) names.add(nom)
     const vehs = Array.isArray(c?.vehicules) ? c.vehicules : []
     for (const v of vehs) {
       const proprio = String(v?.proprietaire ?? '').trim()
       if (proprio) names.add(proprio)
     }
   }
+  const current = String(values.vehicule?.proprietaire ?? '').trim()
+  if (current) names.add(current)
   proprietaireOptions.value = Array.from(names).sort((a, b) => a.localeCompare(b, 'fr'))
   filteredProprietaireOptions.value = [...proprietaireOptions.value]
 }
@@ -339,11 +359,20 @@ function resetVehiculeCaracteristiques() {
   setFieldValue('vehicule.date_mec', '')
 }
 
+/** Détache le véhicule lié sans effacer les champs saisis (immatriculation modifiée à la main). */
+function detachVehicule() {
+  matchedVehicule.value = null
+  setFieldValue('vehicule_id', null)
+}
+
 function onProprietaireBlur(val, handleChange) {
   const v = sentenceCase(String(val ?? '').trim())
   handleChange(v)
   filteredProprietaireOptions.value = [...proprietaireOptions.value]
-  if (!v) resetVehiculeCaracteristiques()
+  if (!v) {
+    resetVehiculeCaracteristiques()
+    refreshProprietaireVehicules('')
+  }
 }
 
 function normalizeDateMecInput(raw) {
@@ -351,36 +380,100 @@ function normalizeDateMecInput(raw) {
   return m ? m[1] : ''
 }
 
-/** Recherche un véhicule existant du pool dont le propriétaire correspond (priorité au client sélectionné). */
-function findExistingVehiculeForProprietaire(name) {
+/** Véhicules du client sélectionné / résultats de recherche déjà en mémoire. */
+function findExistingVehiculesForProprietaire(name) {
   const needle = normalizePropText(sentenceCase(String(name ?? '').trim())).replace(/\s+/g, ' ')
-  if (!needle) return null
+  if (!needle) return []
   const pool = Array.isArray(clientStore.wizardPool) ? clientStore.wizardPool : []
   const matches = []
+  const seen = new Set()
   for (const c of pool) {
     const vehs = Array.isArray(c?.vehicules) ? c.vehicules : []
     for (const v of vehs) {
       const proprio = normalizePropText(String(v?.proprietaire ?? '').trim()).replace(/\s+/g, ' ')
-      if (proprio === needle && v?.id != null) {
+      if (proprio === needle && v?.id != null && !seen.has(Number(v.id))) {
+        seen.add(Number(v.id))
         matches.push({ ...v, client_id: v?.client_id ?? c?.id })
       }
     }
   }
-  if (!matches.length) return null
-  const selectedClientId = clientId.value
-  if (selectedClientId != null) {
-    const sameClient = matches.find((v) => Number(v.client_id) === Number(selectedClientId))
-    if (sameClient) return sameClient
-  }
-  return matches[0]
+  return sortVehiculesForProprietaire(matches)
 }
 
-function applyExistingVehiculeForProprietaire(name) {
-  const vehicule = findExistingVehiculeForProprietaire(name)
-  if (!vehicule) {
-    resetVehiculeCaracteristiques()
+function sortVehiculesForProprietaire(list) {
+  const selectedClientId = clientId.value
+  return [...list].sort((a, b) => {
+    const aSel = selectedClientId != null && Number(a.client_id) === Number(selectedClientId) ? 0 : 1
+    const bSel = selectedClientId != null && Number(b.client_id) === Number(selectedClientId) ? 0 : 1
+    if (aSel !== bSel) return aSel - bSel
+    return String(a.immatriculation ?? '').localeCompare(String(b.immatriculation ?? ''), 'fr')
+  })
+}
+
+let vehiculeSearchSeq = 0
+
+/** Véhicules existants du propriétaire affiché (source des options d'immatriculation). */
+const proprietaireVehicules = ref([])
+const immatriculationOptions = computed(() =>
+  Array.from(
+    new Set(
+      proprietaireVehicules.value
+        .map((v) => String(v?.immatriculation ?? '').trim())
+        .filter(Boolean)
+    )
+  )
+)
+const filteredImmatriculationOptions = ref([])
+
+function refreshProprietaireVehicules(name) {
+  const needle = normalizePropText(sentenceCase(String(name ?? '').trim())).replace(/\s+/g, ' ')
+  proprietaireVehicules.value = findExistingVehiculesForProprietaire(name)
+  filteredImmatriculationOptions.value = [...immatriculationOptions.value]
+  if (!needle) return
+  const seq = ++vehiculeSearchSeq
+  clientStore.fetchVehiculesByProprietaire(name).then((rows) => {
+    if (seq !== vehiculeSearchSeq) return
+    const merged = [...proprietaireVehicules.value]
+    const seen = new Set(merged.map((v) => Number(v.id)))
+    for (const v of rows || []) {
+      if (v?.id == null || seen.has(Number(v.id))) continue
+      const proprio = normalizePropText(String(v?.proprietaire ?? '').trim()).replace(/\s+/g, ' ')
+      if (proprio !== needle) continue
+      seen.add(Number(v.id))
+      merged.push({ ...v, client_id: v?.client_id ?? v?.client?.id })
+    }
+    proprietaireVehicules.value = sortVehiculesForProprietaire(merged)
+    filteredImmatriculationOptions.value = [...immatriculationOptions.value]
+  })
+}
+
+function filterImmatriculation(val, update) {
+  const needle = normalizePropText(val).trim()
+  if (needle === '') {
+    update(() => {
+      filteredImmatriculationOptions.value = [...immatriculationOptions.value]
+    })
     return
   }
+  update(() => {
+    filteredImmatriculationOptions.value = immatriculationOptions.value.filter(
+      (v) => normalizePropText(v).indexOf(needle) > -1
+    )
+  })
+}
+
+function findVehiculeByImmatriculation(immat) {
+  const needle = normalizePropText(String(immat ?? '').trim()).replace(/\s+/g, ' ')
+  if (!needle) return null
+  const match = proprietaireVehicules.value.find(
+    (v) => normalizePropText(String(v?.immatriculation ?? '').trim()).replace(/\s+/g, ' ') === needle
+  )
+  return match ?? null
+}
+
+/** Remplit marque, châssis, date MEC et lie le véhicule existant choisi par son immatriculation. */
+function applyExistingVehicule(vehicule) {
+  if (!vehicule) return
   matchedVehicule.value = vehicule
   setFieldValue('vehicule.immatriculation', String(vehicule.immatriculation ?? ''))
   setFieldValue('vehicule.marque', String(vehicule.marque ?? ''))
@@ -390,7 +483,9 @@ function applyExistingVehiculeForProprietaire(name) {
   if (targetClientId == null && vehicule.client_id != null) {
     /* Client non encore sélectionné : rattacher le dossier client propriétaire du véhicule existant. */
     const pool = Array.isArray(clientStore.wizardPool) ? clientStore.wizardPool : []
-    const ownerClient = pool.find((c) => Number(c?.id) === Number(vehicule.client_id))
+    const ownerClient =
+      pool.find((c) => Number(c?.id) === Number(vehicule.client_id)) ||
+      (vehicule.client && vehicule.client.id ? vehicule.client : null)
     if (ownerClient) {
       setFieldValue('client_id', ownerClient.id)
       setFieldValue('client', {
@@ -410,7 +505,8 @@ function applyExistingVehiculeForProprietaire(name) {
 
 function onProprietaireSelected(val, handleChange) {
   handleChange(val)
-  applyExistingVehiculeForProprietaire(val)
+  resetVehiculeCaracteristiques()
+  refreshProprietaireVehicules(val)
 }
 
 function onProprietaireInput(val, handleChange) {
@@ -418,9 +514,11 @@ function onProprietaireInput(val, handleChange) {
   const text = String(val ?? '').trim()
   if (!text) {
     resetVehiculeCaracteristiques()
+    refreshProprietaireVehicules('')
     return
   }
-  if (!findExistingVehiculeForProprietaire(text)) resetVehiculeCaracteristiques()
+  refreshProprietaireVehicules(text)
+  if (!proprietaireVehicules.value.length) resetVehiculeCaracteristiques()
 }
 
 function onNewProprietaireValue(val, done, handleChange) {
@@ -429,6 +527,7 @@ function onNewProprietaireValue(val, done, handleChange) {
   done(v, 'add-unique')
   handleChange(v)
   resetVehiculeCaracteristiques()
+  refreshProprietaireVehicules(v)
   if (!proprietaireOptions.value.includes(v)) {
     proprietaireOptions.value.push(v)
     proprietaireOptions.value.sort((a, b) => a.localeCompare(b, 'fr'))
@@ -436,11 +535,61 @@ function onNewProprietaireValue(val, done, handleChange) {
   filteredProprietaireOptions.value = [...proprietaireOptions.value]
 }
 
-watch(() => clientStore.wizardPool, refreshProprietaireOptions)
+function onImmatriculationSelected(val, handleChange) {
+  const v = sentenceCase(String(val ?? '').trim())
+  handleChange(v)
+  filteredImmatriculationOptions.value = [...immatriculationOptions.value]
+  const vehicule = findVehiculeByImmatriculation(v)
+  if (vehicule) applyExistingVehicule(vehicule)
+  else detachVehicule()
+}
+
+function onImmatriculationInput(val, handleChange) {
+  handleChange(val)
+  const text = String(val ?? '').trim()
+  if (!text) {
+    if (matchedVehicule.value) resetVehiculeCaracteristiques()
+    else detachVehicule()
+    return
+  }
+  const current = matchedVehicule.value
+  if (current && normalizePropText(current.immatriculation) !== normalizePropText(sentenceCase(text))) {
+    detachVehicule()
+  }
+}
+
+function onImmatriculationBlur(val, handleChange) {
+  const v = sentenceCase(String(val ?? '').trim())
+  handleChange(v)
+  filteredImmatriculationOptions.value = [...immatriculationOptions.value]
+  const vehicule = findVehiculeByImmatriculation(v)
+  if (vehicule) {
+    if (matchedVehicule.value?.id !== vehicule.id) applyExistingVehicule(vehicule)
+  } else {
+    detachVehicule()
+  }
+}
+
+function onNewImmatriculationValue(val, done, handleChange) {
+  const v = sentenceCase(String(val ?? '').trim())
+  if (!v) return
+  done(v, 'add-unique')
+  handleChange(v)
+  detachVehicule()
+}
+
+watch(
+  () => [clientStore.wizardPool, clientStore.proprietaires],
+  () => {
+    refreshProprietaireOptions()
+    refreshProprietaireVehicules(values.vehicule?.proprietaire ?? '')
+  }
+)
 
 onMounted(() => {
+  clientStore.loadProprietaires().then(() => refreshProprietaireOptions()).catch(() => {})
   refreshProprietaireOptions()
-  clientStore.ensureWizardPoolLoaded().catch(() => {})
+  refreshProprietaireVehicules(values.vehicule?.proprietaire ?? '')
 })
 
 const clientId = computed(() => {

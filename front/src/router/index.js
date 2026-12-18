@@ -168,6 +168,16 @@ const routes = [
           breadcrumb: [{ label: 'IP autorisées' }],
         },
       },
+      {
+        path: 'journal-audit',
+        name: 'journal-audit',
+        component: () => import('../pages/JournalAuditPage.vue'),
+        meta: {
+          keepAlive: true,
+          roles: ['admin', 'super_admin'],
+          breadcrumb: [{ label: "Journal d'audit" }],
+        },
+      },
     ],
   },
 ]
@@ -255,7 +265,7 @@ router.beforeEach(async (to) => {
       }
     }
     if (isSuperAdminOnlyUser(auth.user)) {
-      const allowed = ['/configuration-centre', '/backup-admin', '/license/admin', '/ip-whitelist', '/demand_hystorique']
+      const allowed = ['/configuration-centre', '/backup-admin', '/license/admin', '/ip-whitelist', '/demand_hystorique', '/journal-audit']
       if (!allowed.some((p) => to.path === p || to.path.startsWith(`${p}/`))) {
         return { path: '/configuration-centre' }
       }

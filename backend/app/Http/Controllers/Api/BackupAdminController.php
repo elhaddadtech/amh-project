@@ -328,6 +328,91 @@ class BackupAdminController extends Controller
     }
 
     /**
+     * Test guide de restauration : verifie qu'une archive ZIP est lisible,
+     * contient un manifeste valide, un dump de base non vide et des fichiers.
+     * Aucune ecriture en base, aucune restauration reelle.
+     */
+    public function testRestore(Request $request, BackupRun $backupRun): JsonResponse
+    {
+        $this->authorizeOwner($request);
+
+        $path = $this->resolveBackupFilePath($backupRun);
+        if ($path === null || ! is_file($path)) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Fichier archive introuvable sur le disque.',
+                'checks' => [[
+                    'label' => 'Fichier present',
+                    'ok' => false,
+                    'detail' => 'Aucune archive trouvee pour cette sauvegarde.',
+                ]],
+            ], 404);
+        }
+
+        $checks = [];
+        $checks[] = ['label' => 'Fichier present', 'ok' => true, 'detail' => basename($path).' ('.filesize($path).' octets)'];
+
+        if (! class_exists(\ZipArchive::class)) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Extension PHP zip indisponible sur le serveur.',
+                'checks' => $checks,
+            ], 422);
+        }
+
+        $zip = new \ZipArchive();
+        $opened = $zip->open($path, \ZipArchive::CHECKCONS);
+        if ($opened !== true) {
+            $checks[] = ['label' => 'Archive ZIP lisible', 'ok' => false, 'detail' => 'Ouverture impossible (code '.$opened.').'];
+
+            return response()->json(['ok' => false, 'message' => 'Archive ZIP corrompue ou illisible.', 'checks' => $checks]);
+        }
+        $checks[] = ['label' => 'Archive ZIP lisible', 'ok' => true, 'detail' => $zip->numFiles.' entree(s)']; 
+
+        $traversal = false;
+        $manifestData = null;
+        $hasManifest = false;
+        $storageFiles = 0;
+        $dbEntries = [];
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $name = (string) $zip->getNameIndex($i);
+            if (str_contains($name, '../') || str_starts_with($name, '/') || preg_match('/^[A-Za-z]:/', $name)) {
+                $traversal = true;
+            }
+            if ($name === 'manifest.json') {
+                $hasManifest = true;
+                $raw = $zip->getFromIndex($i);
+                $manifestData = is_string($raw) ? json_decode($raw, true) : null;
+            }
+            if (str_starts_with($name, 'database/')) {
+                $stat = $zip->statIndex($i);
+                if ($stat && $stat['size'] > 0) {
+                    $dbEntries[] = $name;
+                }
+            }
+            if (str_starts_with($name, 'storage/') && ! str_ends_with($name, '/')) {
+                $storageFiles++;
+            }
+        }
+
+        $checks[] = ['label' => 'Chemins sans traversee', 'ok' => ! $traversal, 'detail' => $traversal ? 'Entree suspecte detectee.' : 'Aucun chemin relatif dangereux.'];
+        $checks[] = ['label' => 'Manifeste valide', 'ok' => $hasManifest && is_array($manifestData), 'detail' => is_array($manifestData) ? ('Cree le '.($manifestData['created_at'] ?? '?').' — '.($manifestData['db_connection'] ?? '?')) : 'manifest.json absent ou invalide.'];
+        $checks[] = ['label' => 'Dump base de donnees', 'ok' => count($dbEntries) > 0, 'detail' => count($dbEntries) > 0 ? implode(', ', $dbEntries) : 'Aucun fichier de dump non vide.'];
+        $checks[] = ['label' => 'Fichiers stockes', 'ok' => $storageFiles > 0, 'detail' => $storageFiles.' fichier(s) dans storage/'];
+
+        $zip->close();
+
+        $ok = ! in_array(false, array_column($checks, 'ok'), true);
+
+        return response()->json([
+            'ok' => $ok,
+            'message' => $ok ? 'Archive exploitable : tous les controles sont OK.' : 'Archive non exploitable : un ou plusieurs controles ont echoue.',
+            'checks' => $checks,
+            'run' => $backupRun->toApiPayload(),
+        ]);
+    }
+
+    /**
      * @return list<array<string, mixed>>
      */
     private function latestRuns(int $limit = 25): array

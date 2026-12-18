@@ -68,10 +68,13 @@ Ce document enregistre les décisions métier et techniques validées pour **év
 
 ### Étape véhicule / Propriétaire (`Step2Vehicule.vue`)
 
-- Le champ **Propriétaire du véhicule** est un sélecteur intelligent (`q-select` avec `use-input`) : les options sont **uniquement les `proprietaire` des véhicules** du pool du store `client` (`ensureWizardPoolLoaded`, partagé avec l'étape client - pas de double fetch). Les noms des clients ne sont **pas** proposés.
-- **Désactivé temporairement (backend)** : pour le pool du wizard (`GET /clients?with_vehicules=1&per_page=1000`), `ClientController@index` ne retourne plus la colonne `proprietaire` des véhicules. Résultat : la liste des propriétaires existants est vide et le chargement automatique du véhicule est inactif. Pour réactiver : retirer la condition `$isWizardPool` dans `ClientController.php`.
-- Saisie libre : si le texte tapé ne correspond à aucun client existant, `new-value-mode="add-unique"` + `@new-value` enregistre la nouvelle valeur (via `onNewProprietaireValue`, valeur normalisée par `sentenceCase`).
-- Propriétaire existant sélectionné : chargement automatique des infos du véhicule correspondant du pool (`immatriculation`, `marque`, `numero_chassis`, `date_mec`). La carte grise est chargée depuis le dossier client propriétaire du véhicule retrouvé (`client_id` du véhicule). Si ce véhicule appartient au client sélectionné à l'étape 1, `vehicule_id` est lié. Si aucun client n'était sélectionné à l'étape 1, le client propriétaire du véhicule est rattaché automatiquement (identité client reprise du pool) puis `vehicule_id` est lié. Si un autre client est sélectionné, les champs sont remplis sans lier `vehicule_id`. Si le propriétaire est vidé ou si une nouvelle saisie ne correspond à aucun véhicule du pool, les champs véhicule (`immatriculation`, `marque`, `numero_chassis`, `date_mec`) sont réinitialisés et `vehicule_id` est détaché. Quand le propriétaire est sélectionné en premier champ et que de nouvelles photos carte grise sont ajoutées dans le wizard, l'aperçu du dossier client existant est masqué (pas de mélange anciennes/nouvelles photos) ; à l'enregistrement, l'API conserve toutes les versions (aucune suppression, `date_scan` horodaté) et les lectures ne retournent que les 2 photos les plus récentes par type et par client (`PhotoDocument::latestClientScopedPair`). L'historique superadmin reçoit toutes les versions via `photos_documents_historique`.
+- **Depuis déc. 2026, le pool complet des clients n'est plus chargé** : l'étape 1 utilise la recherche serveur `GET /clients?wizard=1&search=...&limit=30` (store `client.searchWizardClients`). Le champ **Propriétaire du véhicule** propose les noms issus de `GET /vehicules/proprietaires` (propriétaires des véhicules + noms des clients) et du client sélectionné, avec saisie libre `add-unique`.
+- Les véhicules du propriétaire sont chargés par `GET /vehicules?proprietaire=...` (`client.fetchVehiculesByProprietaire`), triés avec priorité au client sélectionné puis par immatriculation.
+- Saisie libre propriétaire : si le texte tapé ne correspond à aucun client existant, `new-value-mode="add-unique"` + `@new-value` enregistre la nouvelle valeur (via `onNewProprietaireValue`, valeur normalisée par `sentenceCase`).
+- Propriétaire existant sélectionné : les infos du véhicule et la carte grise ne sont **pas** chargées directement. Le champ `vehicule.immatriculation` devient un sélecteur intelligent qui liste les **immatriculations existantes de ce propriétaire** (priorité au client sélectionné à l'étape 1, puis tri alphabétique), avec saisie libre toujours possible (`new-value-mode="add-unique"`).
+- Immatriculation existante choisie (ou saisie puis blur correspondant à une immatriculation existante) : chargement automatique de `marque`, `numero_chassis`, `date_mec`, puis affichage de la carte grise depuis le dossier client propriétaire du véhicule retrouvé (`client_id` du véhicule). Si ce véhicule appartient au client sélectionné à l'étape 1, `vehicule_id` est lié. Si aucun client n'était sélectionné à l'étape 1, le client propriétaire du véhicule est rattaché automatiquement (identité client reprise du pool) puis `vehicule_id` est lié. Si un autre client est sélectionné, les champs sont remplis sans lier `vehicule_id`.
+- Immatriculation saisie libre (aucune correspondance) : les champs restent saisissables manuellement et le téléversement de la carte grise (2 photos) est proposé ; `vehicule_id` est détaché.
+- Si le propriétaire est vidé ou si une nouvelle saisie ne correspond à aucun véhicule du pool, les champs véhicule (`immatriculation`, `marque`, `numero_chassis`, `date_mec`) sont réinitialisés et `vehicule_id` est détaché. Quand de nouvelles photos carte grise sont ajoutées dans le wizard, l'aperçu du dossier client existant est masqué (pas de mélange anciennes/nouvelles photos) ; à l'enregistrement, l'API conserve toutes les versions (aucune suppression, `date_scan` horodaté) et les lectures ne retournent que les 2 photos les plus récentes par type et par client (`PhotoDocument::latestClientScopedPair`). L'historique superadmin reçoit toutes les versions via `photos_documents_historique`.
 
 ---
 
@@ -81,6 +84,28 @@ Ce document enregistre les décisions métier et techniques validées pour **év
 
 - **Ne pas** lier l’ajout de photos au flag « champs chrono obligatoires / installation ». Le bloc carnet utilise **`DemandeCorrDocumentsBlock`** **sans** `disable-add` lié à la prestation : ajout / remplacement / suppression possible pour **toutes** les prestations (comme la carte grise), sous limite 2 photos et dossier client.
 - **Admin (`isAdminRole`)** : le bloc carnet utilise **`DemandeCarnetMetrologiqueCorrBlock`**. Il affiche les photos `type_photo = carnet_metrologique` de l’intervention vérificateur (`vai` / `vp`, `photos_vehicule`) puis les `PhotoDocument` `carnet_metrologique` de la fiche demande. Sans photo : message « Le vérificateur n’a pas encore uploadé de photos. ». L’admin peut ajouter / remplacer / supprimer (2 photos max) : l’ajout va sur l’intervention vérificateur (`POST /interventions/{id}/photos`) si elle existe, sinon sur la demande (`POST /demandes/{id}/documents`).
+
+---
+
+## Évolutions décembre 2026 (sécurité, qualité, fonctionnalités)
+
+- **Sécurité** : limitation des tentatives `/login` (5 essais/min par e-mail + IP, `RateLimiter` dans `AuthController`), fichiers racine déplacés dans `_archives/` (ignoré) et `.gitignore` complété (`*.sql`, `*.log`, `.tmp_*`).
+- **Pages mortes supprimées** : `AnalyticsPage`, `DashboardPage`, `ProjectsPage`, `SettingsPage`, `UsersPage`, `RtsDemandesPage`.
+- **Découpage** : les méthodes documents/PDF de `DemandeController` sont dans le trait `Api\Concerns\DemandeDocumentsTrait` ; le dialogue d'envoi de documents est extrait dans `DemandeEnvoiDocumentsDialog.vue`.
+- **Recherche globale (Ctrl+K)** : `GET /api/search?q=` (demandes, clients, véhicules) + `GlobalSearchDialog.vue`.
+- **Alertes tableau de bord** : `GET /api/dashboard/alerts` (demandes bloquées > 3 j, ODS en attente, signatures client manquantes, dernière sauvegarde échouée/ancienne).
+- **Relances automatiques** : `notifications:send-reminders` ajoute les rappels de signature client vers le rôle `signature_client`.
+- **Envoi des documents au client** : `POST /api/demandes/{demande}/envoyer-documents` (email avec liens signés 7 jours, ou lien WhatsApp `wa.me`), téléchargement public via `GET /api/public/demandes/{demande}/documents/{type}` (route `signed`).
+- **Impression en lot** : `DemandesPage.vue` (sélection multiple + téléchargement séquentiel ODS / rapport / certificat).
+- **Statistiques de délais** : `GET /api/statistiques/delais` (temps moyens, rejets par cause, classement techniciens).
+- **Verrouillage d'édition** : `POST/GET/DELETE /api/demandes/{demande}/verrou` (`DemandeEditLockService`, cache 10 min, 423 si un autre utilisateur modifie la demande) ; le dialogue de corrections acquiert/libère le verrou.
+- **Mode hors-ligne terrain** : file locale `amh_offline_queue` (store `offlineQueue`) qui rejoue les brouillons d'intervention (`PUT /interventions/{id}`) au retour du réseau ; bannière dans `MainLayout`.
+- **Test de restauration guidé** : `POST /api/super-admin/backup-runs/{run}/test-restore` + bouton dans `BackupAdminPage`.
+- **Journal d'audit** : table `audit_logs`, `AuditObserver` sur Demande/Client/Vehicule/User/Intervention/BackupSetting, connexions/déconnexions, `GET /api/audit-logs`, page `/journal-audit`.
+- **Erreurs réseau** : notification centralisée 500/timeout/réseau avec bouton « Réessayer » dans `front/src/api/http.js`.
+- **Polling** : notifications et rafraîchissement suspendus quand l'onglet est caché, reprise immédiate au retour.
+- **Bouton notifications** : réactivé dans l'en-tête (plus de classe `hidden`).
+- **Lint front** : `npm run lint` (`front/scripts/lint.mjs`, vérification syntaxique `.js` + compilation SFC `.vue`).
 
 ---
 

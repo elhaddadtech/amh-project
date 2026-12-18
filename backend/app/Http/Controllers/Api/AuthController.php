@@ -10,8 +10,10 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use App\Services\AuditLogService;
 use App\Support\SuperAdminIdentity;
 use App\Support\SystemAccessGate;
+use Illuminate\Support\Facades\RateLimiter;
 
 class AuthController extends Controller
 {
@@ -20,15 +22,29 @@ class AuthController extends Controller
         // La vraie adresse du super admin n'est pas stockée dans `users` :
         // on la traduit vers l'adresse technique avant l'authentification.
         // L'adresse technique est refusée (elle ne doit jamais servir à se connecter).
+        $throttleKey = 'login:'.sha1(mb_strtolower(trim((string) $request->input('email'))).'|'.$request->ip());
+        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+            $seconds = RateLimiter::availableIn($throttleKey);
+
+            return response()->json([
+                'message' => "Trop de tentatives de connexion. Reessayez dans {$seconds} secondes.",
+            ], 429);
+        }
+
         $loginEmail = SuperAdminIdentity::loginEmail((string) $request->input('email'));
         if ($loginEmail === null) {
+            RateLimiter::hit($throttleKey, 60);
+
             return response()->json(['message' => 'Identifiants invalides.'], 422);
         }
         $request->merge(['email' => $loginEmail]);
 
         if (! Auth::attempt($request->only('email', 'password'))) {
+            RateLimiter::hit($throttleKey, 60);
+
             return response()->json(['message' => 'Identifiants invalides.'], 422);
         }
+        RateLimiter::clear($throttleKey);
 
         /** @var \App\Models\User $user */
         $user = Auth::user();
@@ -62,6 +78,8 @@ class AuthController extends Controller
         $user->tokens()->delete();
         $token = $user->createToken('api-token')->plainTextToken;
 
+        AuditLogService::log('login', $user, 'Connexion de '.$user->email, null, $user);
+
         return response()->json([
             'token' => $token,
             'user' => [
@@ -78,6 +96,7 @@ class AuthController extends Controller
     {
         /** @var \App\Models\User $user */
         $user = Auth::user();
+        AuditLogService::log('logout', $user, 'Deconnexion de '.$user->email, null, $user);
         $user->currentAccessToken()?->delete();
 
         return response()->json(['message' => 'Déconnexion réussie.']);

@@ -2,7 +2,13 @@
 
 namespace App\Providers;
 
+use App\Models\BackupSetting;
+use App\Models\Client;
 use App\Models\Demande;
+use App\Models\Intervention;
+use App\Models\User;
+use App\Models\Vehicule;
+use App\Observers\AuditObserver;
 use App\Observers\DemandeObserver;
 use App\Policies\DemandePolicy;
 use App\Support\GoogleDrive\GoogleDriveStorage;
@@ -27,5 +33,13 @@ class AppServiceProvider extends ServiceProvider
         GoogleDriveStorage::register();
         Demande::observe(DemandeObserver::class);
         Gate::policy(Demande::class, DemandePolicy::class);
+
+        // Journal d'audit : qui a modifie quoi et quand.
+        Demande::observe(AuditObserver::class);
+        Client::observe(AuditObserver::class);
+        Vehicule::observe(AuditObserver::class);
+        User::observe(AuditObserver::class);
+        Intervention::observe(AuditObserver::class);
+        BackupSetting::observe(AuditObserver::class);
     }
 }

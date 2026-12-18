@@ -20,6 +20,10 @@ backend/.env
 
 # Generated archives and executables
 *.zip
+*.sql
+*.log
+.tmp_*
+_archives/
 *.exe
 *.pdb
 *.rlib

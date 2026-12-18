@@ -692,6 +692,7 @@ import { Camera, CameraResultType, CameraSource } from '@capacitor/camera'
 import { useToast } from 'vue-toastification'
 import http from '../../api/http'
 import { useInterventionStore } from '../../stores/intervention'
+import { useOfflineQueueStore } from '../../stores/offlineQueue'
 import {
   vaiFindFirstNonConformLogicalStep,
   vaiHasBlockingNonConformite,
@@ -792,6 +793,7 @@ const emit = defineEmits(['saved', 'finished', 'close', 'documents-changed'])
 const toast = useToast()
 const $q = useQuasar()
 const ivStore = useInterventionStore()
+const offlineQueue = useOfflineQueueStore()
 const showCameraButton = computed(() => {
   const platform = Capacitor.getPlatform()
   return platform === 'android' || platform === 'ios'
@@ -2045,6 +2047,11 @@ async function saveDraft() {
         : 'Brouillon enregistré',
     )
   } catch (error) {
+    if (!error?.response) {
+      offlineQueue.enqueueInterventionSave(props.interventionId, buildPayload())
+      toast.info('Hors ligne : brouillon enregistré localement. Synchronisation automatique au retour du réseau.')
+      return
+    }
     toast.error(error?.response?.data?.message || 'Erreur lors de l\'enregistrement')
   } finally {
     saving.value = false
@@ -2316,6 +2323,11 @@ async function finish() {
     toast.success('Intervention VAI enregistrée avec succès')
     emit('finished', iv.value)
   } catch (error) {
+    if (!error?.response) {
+      offlineQueue.enqueueInterventionSave(props.interventionId, buildPayload())
+      toast.info('Hors ligne : saisie enregistrée localement. La validation sera à refaire après synchronisation.')
+      return
+    }
     toast.error(error?.response?.data?.message || 'Erreur lors de l\'enregistrement')
   } finally {
     finishing.value = false

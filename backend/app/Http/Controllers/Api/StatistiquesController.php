@@ -352,4 +352,97 @@ class StatistiquesController extends Controller
             'demandes' => DemandeResource::collection($demandes),
         ]);
     }
+
+    /**
+     * Statistiques de delais : temps moyen par etape, rejets par cause,
+     * classement des techniciens.
+     */
+    public function delais(Request $request): JsonResponse
+    {
+        if (! $request->user()->hasRole(['admin', 'dv', 'rts', 'sous_rts'])) {
+            abort(403);
+        }
+
+        $demandes = Demande::query()
+            ->select(['id', 'created_at', 'date_debut_traitement', 'date_fin_traitement', 'assigned_to', 'statut', 'rejet_categorie'])
+            ->get();
+
+        $moyenne = static function (array $vals): ?float {
+            $vals = array_values(array_filter($vals, static fn ($v) => $v !== null));
+
+            return count($vals) > 0 ? round(array_sum($vals) / count($vals), 1) : null;
+        };
+        $heures = static function ($debut, $fin): ?float {
+            if (! $debut || ! $fin || ! $fin->gt($debut)) {
+                return null;
+            }
+
+            return $debut->diffInMinutes($fin) / 60;
+        };
+
+        $creationAffectation = [];
+        $traitement = [];
+        $total = [];
+        foreach ($demandes as $d) {
+            $creationAffectation[] = $heures($d->created_at, $d->date_debut_traitement);
+            $traitement[] = $heures($d->date_debut_traitement, $d->date_fin_traitement);
+            $total[] = $heures($d->created_at, $d->date_fin_traitement);
+        }
+
+        $rejetsParCause = DB::table('rejets_demande as r')
+            ->leftJoin('causes_rejet as c', 'c.id', '=', 'r.cause_id')
+            ->selectRaw("COALESCE(c.libelle, 'Sans cause') as cause, COUNT(*) as total")
+            ->groupBy('cause')
+            ->orderByDesc('total')
+            ->limit(10)
+            ->get()
+            ->map(fn ($row) => ['cause' => (string) $row->cause, 'total' => (int) $row->total])
+            ->all();
+
+        $rejetsParCategorie = Demande::query()
+            ->where('statut', 'rejetee')
+            ->selectRaw("COALESCE(rejet_categorie, 'non_conforme') as categorie, COUNT(*) as total")
+            ->groupBy('categorie')
+            ->get()
+            ->map(fn ($row) => ['categorie' => (string) $row->categorie, 'total' => (int) $row->total])
+            ->all();
+
+        $techniciens = User::query()
+            ->whereIn('role', ['installateur', 'verificateur'])
+            ->get(['id', 'nom', 'role'])
+            ->map(function (User $u) use ($demandes): array {
+                $mine = $demandes->where('assigned_to', $u->id);
+                $durees = $mine->map(function (Demande $d): ?float {
+                    if (! $d->date_debut_traitement || ! $d->date_fin_traitement || ! $d->date_fin_traitement->gt($d->date_debut_traitement)) {
+                        return null;
+                    }
+
+                    return $d->date_debut_traitement->diffInMinutes($d->date_fin_traitement) / 60;
+                })->filter(fn ($v) => $v !== null)->values()->all();
+
+                return [
+                    'id' => $u->id,
+                    'nom' => $u->nom,
+                    'role' => $u->role,
+                    'total' => $mine->count(),
+                    'validees' => $mine->where('statut', 'validee')->count(),
+                    'rejets' => $mine->where('statut', 'rejetee')->count(),
+                    'duree_moyenne_h' => count($durees) > 0 ? round(array_sum($durees) / count($durees), 1) : null,
+                ];
+            })
+            ->sortByDesc('validees')
+            ->values()
+            ->all();
+
+        return response()->json([
+            'etapes' => [
+                'creation_affectation_h' => $moyenne($creationAffectation),
+                'traitement_h' => $moyenne($traitement),
+                'total_h' => $moyenne($total),
+            ],
+            'rejets_par_cause' => $rejetsParCause,
+            'rejets_par_categorie' => $rejetsParCategorie,
+            'techniciens' => $techniciens,
+        ]);
+    }
 }

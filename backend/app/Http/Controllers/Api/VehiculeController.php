@@ -27,9 +27,52 @@ class VehiculeController extends Controller
             });
         }
 
+        if (($proprietaire = trim((string) $request->query('proprietaire', ''))) !== '') {
+            $query->where('proprietaire', 'like', '%'.$proprietaire.'%');
+        }
+
         $perPage = min((int) $request->query('per_page', 15), 100);
 
         return VehiculeResource::collection($query->paginate($perPage));
+    }
+
+    /**
+     * Liste des proprietaires distincts (noms saisis sur les vehicules) et des clients.
+     * Utilisee par l'etape 2 du wizard pour proposer les proprietaires existants.
+     */
+    public function proprietaires(): \Illuminate\Http\JsonResponse
+    {
+        $this->authorize('viewAny', Vehicule::class);
+
+        $vehicules = Vehicule::query()
+            ->whereNotNull('proprietaire')
+            ->where('proprietaire', '!=', '')
+            ->distinct()
+            ->orderBy('proprietaire')
+            ->pluck('proprietaire')
+            ->filter(fn ($v) => trim((string) $v) !== '')
+            ->map(fn ($v) => trim((string) $v))
+            ->unique(fn ($v) => mb_strtolower($v))
+            ->values()
+            ->all();
+
+        $clients = \App\Models\Client::query()
+            ->whereNotNull('nom')
+            ->where('nom', '!=', '')
+            ->orderBy('nom')
+            ->pluck('nom')
+            ->map(fn ($v) => trim((string) $v))
+            ->filter(fn ($v) => $v !== '')
+            ->values()
+            ->all();
+
+        $all = collect(array_merge($vehicules, $clients))
+            ->unique(fn ($v) => mb_strtolower($v))
+            ->sort(fn ($a, $b) => strcasecmp($a, $b))
+            ->values()
+            ->all();
+
+        return response()->json(['data' => $all]);
     }
 
     public function store(Request $request): VehiculeResource

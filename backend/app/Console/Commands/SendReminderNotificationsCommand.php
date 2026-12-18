@@ -22,6 +22,7 @@ class SendReminderNotificationsCommand extends Command
         $sent = 0;
         $sent += $this->sendAffectationReminders($since, $maxAge);
         $sent += $this->sendRtsReminders($since, $maxAge);
+        $sent += $this->sendSignatureReminders($since, $maxAge);
 
         $this->info("Rappels envoyés : {$sent}");
 
@@ -135,6 +136,70 @@ class SendReminderNotificationsCommand extends Command
                     'type' => 'reminder',
                     'demande_id' => $demande->id,
                     'message' => "Rappel : {$label} — Propriétaire {$proprietaire} attend la validation RTC depuis {$temps}",
+                    'created_at' => now(),
+                ]);
+                $sent++;
+            }
+        }
+
+        return $sent;
+    }
+
+    /**
+     * Relance signature client : demandes en attente de signature depuis trop longtemps.
+     */
+    private function sendSignatureReminders(\Carbon\Carbon $since, \Carbon\Carbon $maxAge): int
+    {
+        $demandes = Demande::query()
+            ->whereNotIn('statut', ['validee', 'rejetee', 'annulee', 'brouillon'])
+            ->where('updated_at', '>=', $maxAge)
+            ->where(function ($q): void {
+                $q->where('wizard_metadata', 'like', '%"client_signature_status":"a_signer"%')
+                    ->orWhere('wizard_metadata', 'like', '%"for_signature_only":true%');
+            })
+            ->pluck('id');
+
+        if ($demandes->isEmpty()) {
+            return 0;
+        }
+
+        $roleUsers = User::query()
+            ->where('role', 'signature_client')
+            ->where('active', true)
+            ->pluck('id');
+        if ($roleUsers->isEmpty()) {
+            return 0;
+        }
+
+        $recentlyNotified = UserNotification::query()
+            ->where('type', 'reminder')
+            ->whereIn('demande_id', $demandes)
+            ->whereIn('user_id', $roleUsers)
+            ->where('created_at', '>=', $since)
+            ->pluck('user_id', 'demande_id')
+            ->toArray();
+
+        $sent = 0;
+        $rows = Demande::query()
+            ->whereIn('id', $demandes)
+            ->with(['demandeType', 'vehicule', 'client'])
+            ->get();
+
+        foreach ($rows as $demande) {
+            $label = $this->formatDemandeLabel($demande);
+            $temps = $this->formatDuration($demande->updated_at);
+            $clientNom = $demande->client?->nom ?? $demande->vehicule?->proprietaire ?? 'client';
+
+            foreach ($roleUsers as $userId) {
+                if (isset($recentlyNotified[$demande->id][$userId])) {
+                    continue;
+                }
+
+                UserNotification::create([
+                    'user_id' => $userId,
+                    'type' => 'reminder',
+                    'demande_id' => $demande->id,
+                    'message' => "Rappel : {$label} — La signature du client {$clientNom} est attendue depuis {$temps}",
                     'created_at' => now(),
                 ]);
                 $sent++;

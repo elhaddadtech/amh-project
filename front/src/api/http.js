@@ -7,6 +7,8 @@ const TOKEN_KEY = 'amh_token'
 let loadingBarCount = 0
 let backgroundRequestCount = 0
 let handlingUnauthorized = false
+let lastNetworkErrorAt = 0
+let lastNetworkErrorMessage = ''
 let inFlightCount = 0
 const idleWaiters = new Set()
 
@@ -151,6 +153,48 @@ http.interceptors.response.use(
           handlingUnauthorized = false
         }, 1000)
       }
+      return Promise.reject(error)
+    }
+
+    const cfg = error.config || {}
+    const status = error.response?.status
+    const isNetwork = !error.response
+    const isTimeout = error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT'
+    const isServer = typeof status === 'number' && status >= 500
+    if ((isNetwork || isTimeout || isServer) && !cfg.skipErrorNotify) {
+      const message = isTimeout
+        ? 'Délai dépassé : le serveur répond trop lentement.'
+        : isNetwork
+          ? 'Connexion au serveur impossible. Vérifiez le réseau.'
+          : 'Erreur serveur. Réessayez plus tard.'
+      const now = Date.now()
+      if (message !== lastNetworkErrorMessage || now - lastNetworkErrorAt > 4000) {
+        lastNetworkErrorMessage = message
+        lastNetworkErrorAt = now
+        Notify.create({
+          type: 'negative',
+          icon: isNetwork ? 'wifi_off' : 'error_outline',
+          message,
+          timeout: 7000,
+          position: 'top-right',
+          actions: cfg.url
+            ? [
+                {
+                  label: 'Réessayer',
+                  color: 'white',
+                  handler: () => {
+                    const retryConfig = { ...cfg, skipErrorNotify: true }
+                    http.request(retryConfig)
+                      .then(() => {
+                        Notify.create({ type: 'positive', message: 'Connexion rétablie.', timeout: 2000 })
+                      })
+                      .catch(() => {})
+                  },
+                },
+              ]
+            : [],
+        })
+      }
     }
     return Promise.reject(error)
   },
@@ -162,7 +206,11 @@ http.interceptors.response.use(
 export function getApiErrorMessage(error, fallback = 'Une erreur est survenue.') {
   const res = error?.response
   if (!res) {
-    return typeof error?.message === 'string' && error.message ? error.message : fallback
+    if (error?.code === 'ECONNABORTED' || error?.code === 'ETIMEDOUT') {
+      return 'Délai dépassé : le serveur répond trop lentement.'
+    }
+    if (error?.message) return 'Connexion au serveur impossible. Vérifiez le réseau.'
+    return fallback
   }
   const d = res.data
   if (typeof d === 'string' && d.trim()) {

@@ -6,9 +6,15 @@ export const useClientStore = defineStore('client', {
     items: [],
     meta: null,
     loading: false,
+    /** Derniers clients trouvés par la recherche serveur du wizard (wizard=1). */
     wizardPool: [],
-    wizardPoolLoaded: false,
+    wizardSearchResults: [],
+    wizardPoolLoaded: true,
     wizardPoolLoading: false,
+    /** Liste légère des noms de propriétaires (véhicules + clients). */
+    proprietaires: [],
+    proprietairesLoaded: false,
+    _searchSeq: 0,
   }),
   actions: {
     async fetchList(params = {}) {
@@ -33,46 +39,71 @@ export const useClientStore = defineStore('client', {
     async remove(id) {
       await http.delete(`/clients/${id}`)
     },
-    async ensureWizardPoolLoaded(force = false) {
-      if (!force && this.wizardPoolLoaded) return this.wizardPool
-      if (this._wizardPoolPromise) return this._wizardPoolPromise
-
+    /**
+     * Recherche serveur légère (wizard=1) : au moins 2 caractères, 30 résultats max.
+     * Remplace le chargement de tout le pool clients (jusqu'à 1000 lignes).
+     */
+    async searchWizardClients(term, { limit = 30 } = {}) {
+      const q = String(term ?? '').trim()
+      if (q.length < 2) {
+        this.wizardSearchResults = []
+        return []
+      }
+      const seq = ++this._searchSeq
       this.wizardPoolLoading = true
-      this._wizardPoolPromise = (async () => {
-        try {
-          const perPage = 1000
-          const maxPages = 10
-          let page = 1
-          let lastPage = 1
-          const all = []
-
-          do {
-            const { data } = await http.get('/clients', {
-              params: {
-                page,
-                per_page: perPage,
-                with_vehicules: 1,
-              },
-              skipLoadingBar: true,
-            })
-            const rows = Array.isArray(data?.data) ? data.data : []
-            all.push(...rows)
-
-            const lp = Number(data?.meta?.last_page || 1)
-            lastPage = Number.isFinite(lp) && lp > 0 ? lp : 1
-            page += 1
-          } while (page <= lastPage && page <= maxPages)
-
-          this.wizardPool = all
-          this.wizardPoolLoaded = true
-          return this.wizardPool
-        } finally {
-          this.wizardPoolLoading = false
-          this._wizardPoolPromise = null
+      try {
+        const { data } = await http.get('/clients', {
+          params: { wizard: 1, search: q, limit },
+          skipLoadingBar: true,
+          skipErrorNotify: true,
+        })
+        const rows = Array.isArray(data?.data) ? data.data : []
+        if (seq === this._searchSeq) {
+          this.wizardSearchResults = rows
+          this.wizardPool = rows
         }
-      })()
-
-      return this._wizardPoolPromise
+        return rows
+      } finally {
+        if (seq === this._searchSeq) {
+          this.wizardPoolLoading = false
+        }
+      }
+    },
+    async loadProprietaires(force = false) {
+      if (!force && this.proprietairesLoaded) return this.proprietaires
+      try {
+        const { data } = await http.get('/vehicules/proprietaires', {
+          skipLoadingBar: true,
+          skipErrorNotify: true,
+        })
+        const rows = Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : []
+        this.proprietaires = rows
+        this.proprietairesLoaded = true
+        return rows
+      } catch {
+        return this.proprietaires
+      }
+    },
+    async fetchVehiculesByProprietaire(name) {
+      const q = String(name ?? '').trim()
+      if (!q) return []
+      try {
+        const { data } = await http.get('/vehicules', {
+          params: { proprietaire: q, per_page: 100 },
+          skipLoadingBar: true,
+          skipErrorNotify: true,
+        })
+        return Array.isArray(data?.data) ? data.data : []
+      } catch {
+        return []
+      }
+    },
+    /** Conservé pour compatibilité : le pool complet n'est plus chargé. */
+    async ensureWizardPoolLoaded(force = false) {
+      if (force) {
+        this.proprietairesLoaded = false
+      }
+      return this.wizardPool
     },
   },
 })

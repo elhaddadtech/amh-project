@@ -22,6 +22,7 @@ class RestrictSuperAdminScope
             'api/user',
             'api/utilisateurs',
             'api/demandes-historique',
+            'api/audit-logs',
             'api/super-admin/license',
             'api/super-admin/license/generate-serial',
             'api/super-admin/detected-ip',

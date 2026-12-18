@@ -21,6 +21,17 @@
         <q-space />
 
         <div class="header-actions ">
+          <q-btn
+            v-if="!isSignatureOnlyLayout"
+            flat
+            round
+            dense
+            icon="search"
+            class="action-btn"
+            @click="globalSearchOpen = true"
+          >
+            <q-tooltip>Recherche globale (Ctrl+K)</q-tooltip>
+          </q-btn>
           <q-btn v-if="!isSignatureOnlyLayout" flat round dense icon="mail_outline" class="action-btn" @click="$router.push('/messages')">
             <q-badge v-if="mailboxUnread > 0" floating color="negative" :label="mailboxUnread > 99 ? '99+' : String(mailboxUnread)" />
             <q-tooltip>Messages et notifications</q-tooltip>
@@ -31,7 +42,7 @@
             round
             dense
             icon="notifications"
-            class="action-btn hidden"
+            class="action-btn"
             @click="openNotifications"
           >
             <q-badge v-if="notifUnreadCount > 0" floating color="info" :label="notifUnreadCount > 99 ? '99+' : String(notifUnreadCount)" />
@@ -325,7 +336,34 @@
       </q-card>
     </q-dialog>
 
+    <GlobalSearchDialog v-model="globalSearchOpen" />
+
     <q-page-container class="page-container">
+      <q-banner
+        v-if="!isSignatureOnlyLayout && (offlineStore.pendingCount > 0 || !offlineStore.online)"
+        dense
+        class="bg-warning text-black row items-center q-gutter-sm"
+      >
+        <q-icon name="cloud_off" />
+        <span v-if="!offlineStore.online">
+          Hors ligne — les modifications sont enregistrées localement et seront synchronisées au retour du réseau.
+        </span>
+        <span v-if="offlineStore.online && offlineStore.pendingCount > 0">
+          {{ offlineStore.pendingCount }} modification(s) hors ligne en attente de synchronisation.
+        </span>
+        <q-space />
+        <q-btn
+          v-if="offlineStore.online && offlineStore.pendingCount > 0"
+          dense
+          flat
+          no-caps
+          color="black"
+          icon="sync"
+          label="Synchroniser"
+          :loading="offlineStore.syncing"
+          @click="syncOfflineQueue"
+        />
+      </q-banner>
       <q-linear-progress
         v-if="navigating"
         indeterminate
@@ -367,7 +405,9 @@ import { useMailboxStore } from '../stores/mailbox'
 import { useDataRefreshStore } from '../stores/dataRefresh'
 import { useTypeChangeNotificationsStore } from '../stores/typeChangeNotifications'
 import { useNotificationPollStore } from '../stores/notificationPoll'
+import { useOfflineQueueStore } from '../stores/offlineQueue'
 import useNotificationSound from '../composables/useNotificationSound'
+import GlobalSearchDialog from '../components/ui/GlobalSearchDialog.vue'
 import { runHttpInBackground } from '../api/http'
 import Breadcrumb from '../components/ui/Breadcrumb.vue'
 import { CENTRE_ASSET_KEYS, centreAssetUrl } from '../utils/centreAssets'
@@ -389,6 +429,7 @@ const mailboxStore = useMailboxStore()
 const dataRefreshStore = useDataRefreshStore()
 const typeChangeNotifsStore = useTypeChangeNotificationsStore()
 const notifPollStore = useNotificationPollStore()
+const offlineStore = useOfflineQueueStore()
 const { playSound } = useNotificationSound()
 
 const mailboxUnread = computed(() => mailboxStore.unreadCount)
@@ -404,6 +445,7 @@ const leftDrawerOpen = ref(true)
 const navigating = ref(false)
 const notifMenuOpen = ref(false)
 const typeChangeMenuOpen = ref(false)
+const globalSearchOpen = ref(false)
 
 const {
   updateAvailable,
@@ -428,11 +470,18 @@ let removeBeforeEachHook = null
 let removeAfterEachHook = null
 let removeOnErrorHook = null
 let firstNotifPollDone = false
+let visibilityHandler = null
+let keydownHandler = null
 
 const NOTIF_POLL_MS = 10000
 
+function isDocumentHidden() {
+  return typeof document !== 'undefined' && document.hidden === true
+}
+
 async function pollNotifications() {
   if (authStore.hasRole(['signature_client'])) return
+  if (isDocumentHidden()) return
   const newItems = await notifPollStore.poll()
   if (newItems && newItems.length > 0) {
     if (firstNotifPollDone) {
@@ -504,6 +553,7 @@ onMounted(() => {
     pollNotifications()
   }
   refreshTimerId = window.setInterval(() => {
+    if (isDocumentHidden()) return
     dataRefreshStore.bump()
     if (!authStore.hasRole(['signature_client'])) {
       runHttpInBackground(() => mailboxStore.fetchUnreadCount()).catch(() => {})
@@ -512,8 +562,30 @@ onMounted(() => {
   }, REFRESH_INTERVAL_MS)
 
   notifPollTimerId = window.setInterval(() => {
+    if (isDocumentHidden()) return
     pollNotifications()
   }, NOTIF_POLL_MS)
+
+  offlineStore.init()
+  visibilityHandler = () => {
+    if (isDocumentHidden()) return
+    pollNotifications()
+    if (!authStore.hasRole(['signature_client'])) {
+      dataRefreshStore.bump()
+      runHttpInBackground(() => mailboxStore.fetchUnreadCount()).catch(() => {})
+      if (canSeeTypeChangeNotifications.value) refreshTypeChangeNotifications()
+    }
+    offlineStore.sync().catch(() => {})
+  }
+  document.addEventListener('visibilitychange', visibilityHandler)
+  keydownHandler = (event) => {
+    if ((event.ctrlKey || event.metaKey) && String(event.key || '').toLowerCase() === 'k') {
+      if (isSignatureOnlyLayout.value || isSuperAdminOnlyUser.value) return
+      event.preventDefault()
+      globalSearchOpen.value = !globalSearchOpen.value
+    }
+  }
+  window.addEventListener('keydown', keydownHandler)
 
   removeBeforeEachHook = router.beforeEach(() => {
     navigating.value = true
@@ -542,7 +614,26 @@ onUnmounted(() => {
   removeBeforeEachHook = null
   removeAfterEachHook = null
   removeOnErrorHook = null
+  if (visibilityHandler && typeof document !== 'undefined') {
+    document.removeEventListener('visibilitychange', visibilityHandler)
+    visibilityHandler = null
+  }
+  if (keydownHandler && typeof window !== 'undefined') {
+    window.removeEventListener('keydown', keydownHandler)
+    keydownHandler = null
+  }
 })
+
+async function syncOfflineQueue() {
+  const res = await offlineStore.sync()
+  if (res.synced > 0) {
+    $q.notify({ type: 'positive', message: `${res.synced} modification(s) synchronisée(s).`, timeout: 3000 })
+    dataRefreshStore.bump()
+  }
+  if (res.failed > 0) {
+    $q.notify({ type: 'warning', message: `${res.failed} modification(s) rejetée(s) par le serveur.`, timeout: 4000 })
+  }
+}
 
 const isDark = computed(() => $q.dark.isActive)
 provide('isDark', isDark)
@@ -627,10 +718,12 @@ const navItems = computed(() => {
       { path: '/demand_hystorique', icon: 'manage_search', label: 'Historique demandes', roles: null },
       { path: '/license/admin', icon: 'vpn_key', label: 'Licence MAC', roles: ['super_admin'] },
       { path: '/ip-whitelist', icon: 'shield', label: 'IP autorisées', roles: ['super_admin'] },
+      { path: '/journal-audit', icon: 'history_edu', label: "Journal d'audit", roles: null },
     ]
   }
   const all = [
     { path: '/tableau-de-bord', icon: 'dashboard', label: 'Tableau de bord', roles: null },
+    { path: '/journal-audit', icon: 'history_edu', label: "Journal d'audit", roles: ['admin'] },
     { path: '/demandes', icon: 'assignment', label: 'Demandes', roles: null },
     { path: '/demandes-traitees', icon: 'inventory_2', label: 'Demandes traitées', roles: ['installateur', 'verificateur'] },
     {

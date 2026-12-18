@@ -764,7 +764,18 @@
             />
           </div>
         </div>
-        <div class="demande-apercu-actions__footer">
+        <div class="demande-apercu-actions__footer row items-center q-gutter-sm">
+          <q-btn
+            v-if="canSendDocuments"
+            outline
+            dense
+            no-caps
+            color="primary"
+            icon="send"
+            label="Envoyer au client"
+            @click="sendDocsOpen = true"
+          />
+          <q-space />
           <q-btn flat label="Fermer" color="grey-8" @click="close" />
         </div>
       </q-card-actions>
@@ -805,6 +816,8 @@
       </q-card-actions>
     </q-card>
   </q-dialog>
+
+  <DemandeEnvoiDocumentsDialog v-model="sendDocsOpen" :demande="detail" />
 
   <DemandeCorrectionsDialog
     v-if="correctionsOpen"
@@ -1019,6 +1032,7 @@ import {
 // Chargé à la demande : l'aperçu s'ouvre plus vite (le dialogue n'est utile
 // qu'au clic sur « Modifier la demande »).
 const DemandeCorrectionsDialog = defineAsyncComponent(() => import('./DemandeCorrectionsDialog.vue'))
+const DemandeEnvoiDocumentsDialog = defineAsyncComponent(() => import('./DemandeEnvoiDocumentsDialog.vue'))
 import RapportVerificationDemandeModal from './RapportVerificationDemandeModal.vue'
 import RapportDemandeRejeteeDemandeModal from './RapportDemandeRejeteeDemandeModal.vue'
 import FicheInstallationDemandeModal from './FicheInstallationDemandeModal.vue'
@@ -1108,6 +1122,8 @@ const selectedUserId = ref(null)
 const selectedRtsUserId = ref(null)
 const assignSubmitting = ref(false)
 const correctionsOpen = ref(false)
+const sendDocsOpen = ref(false)
+const canSendDocuments = computed(() => !!detail.value && authStore.hasRole(['admin', 'dv', 'rts', 'sous_rts']))
 const rapportOpen = ref(false)
 const rapportRejetOpen = ref(false)
 const ficheInstallOpen = ref(false)

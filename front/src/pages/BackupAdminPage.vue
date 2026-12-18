@@ -833,6 +833,17 @@
                   <q-tooltip>Télécharger l'archive ZIP</q-tooltip>
                 </q-btn>
                 <q-btn
+                  v-if="props.row.status === 'success' && props.row.filename"
+                  flat
+                  dense
+                  round
+                  icon="fact_check"
+                  color="teal"
+                  @click="testRestore(props.row)"
+                >
+                  <q-tooltip>Tester la restauration (vérifier l'archive)</q-tooltip>
+                </q-btn>
+                <q-btn
                   flat
                   dense
                   round
@@ -937,12 +948,53 @@
         <q-card-actions align="right" class="q-pa-md bg-grey-1">
           <q-btn
             v-if="selectedRun?.status === 'success' && selectedRun?.filename"
+            outline
+            color="teal"
+            icon="fact_check"
+            label="Tester la restauration"
+            :loading="restoreTestLoading"
+            @click="testRestore(selectedRun)"
+          />
+          <q-btn
+            v-if="selectedRun?.status === 'success' && selectedRun?.filename"
             unelevated
             color="primary"
             icon="download"
             label="Télécharger le fichier ZIP"
             @click="downloadRun(selectedRun)"
           />
+          <q-btn flat label="Fermer" v-close-popup />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
+
+    <q-dialog v-model="restoreTestOpen">
+      <q-card style="width: min(620px, 95vw); border-radius: 12px;">
+        <q-card-section class="row items-center q-gutter-sm">
+          <q-icon :name="restoreTestResult?.ok ? 'verified' : 'report'" :color="restoreTestResult?.ok ? 'positive' : 'negative'" size="26px" />
+          <div>
+            <div class="text-subtitle1 text-weight-bold">Test de restauration guidé</div>
+            <div class="text-caption text-grey-7">{{ restoreTestResult?.run?.filename || '' }}</div>
+          </div>
+        </q-card-section>
+        <q-separator />
+        <q-card-section>
+          <div class="q-mb-sm" :class="restoreTestResult?.ok ? 'text-positive' : 'text-negative'">
+            {{ restoreTestResult?.message || 'Analyse en cours…' }}
+          </div>
+          <q-list separator dense>
+            <q-item v-for="(c, i) in restoreTestResult?.checks || []" :key="i">
+              <q-item-section avatar>
+                <q-icon :name="c.ok ? 'check_circle' : 'cancel'" :color="c.ok ? 'positive' : 'negative'" />
+              </q-item-section>
+              <q-item-section>
+                <q-item-label>{{ c.label }}</q-item-label>
+                <q-item-label caption>{{ c.detail }}</q-item-label>
+              </q-item-section>
+            </q-item>
+          </q-list>
+        </q-card-section>
+        <q-card-actions align="right">
           <q-btn flat label="Fermer" v-close-popup />
         </q-card-actions>
       </q-card>
@@ -974,6 +1026,9 @@ const showRefreshToken = ref(false)
 const runs = ref([])
 const runDialogOpen = ref(false)
 const selectedRun = ref(null)
+const restoreTestOpen = ref(false)
+const restoreTestLoading = ref(false)
+const restoreTestResult = ref(null)
 const nextBackupCountdown = ref('')
 let countdownTimer = null
 
@@ -1228,6 +1283,27 @@ async function downloadRun(row) {
     URL.revokeObjectURL(url)
   } catch (error) {
     $q.notify({ type: 'negative', message: getApiErrorMessage(error, 'Téléchargement de l\'archive impossible.') })
+  }
+}
+
+async function testRestore(row) {
+  if (!row?.id) return
+  restoreTestLoading.value = true
+  restoreTestResult.value = null
+  try {
+    const { data } = await http.post(`/super-admin/backup-runs/${row.id}/test-restore`)
+    restoreTestResult.value = data
+    restoreTestOpen.value = true
+  } catch (error) {
+    restoreTestResult.value = error?.response?.data || {
+      ok: false,
+      message: getApiErrorMessage(error, 'Test de restauration impossible.'),
+      checks: [],
+      run: row,
+    }
+    restoreTestOpen.value = true
+  } finally {
+    restoreTestLoading.value = false
   }
 }
 

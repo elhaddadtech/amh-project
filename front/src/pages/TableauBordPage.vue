@@ -17,6 +17,58 @@
           <div class="dashboard-hero__subtitle">Aujourd'hui: {{ todayFr }}</div>
         </section>
 
+        <section v-if="alertsData" class="dashboard-section">
+          <div class="demandes-card q-pa-md">
+            <div class="row items-center q-gutter-sm q-mb-sm">
+              <q-icon name="notifications_active" color="warning" size="20px" />
+              <div class="text-subtitle1 text-weight-bold">Alertes</div>
+            </div>
+            <div class="row q-col-gutter-sm">
+              <div class="col-6 col-md-3">
+                <div class="q-pa-sm rounded-borders" style="border: 1px solid var(--border)">
+                  <div class="text-caption text-grey-7">Demandes bloquées (>{{ alertsData.seuil_jours }} j)</div>
+                  <div class="text-h6" :class="alertsData.demandes_bloquees > 0 ? 'text-negative' : 'text-positive'">
+                    {{ alertsData.demandes_bloquees }}
+                  </div>
+                </div>
+              </div>
+              <div class="col-6 col-md-3">
+                <div class="q-pa-sm rounded-borders" style="border: 1px solid var(--border)">
+                  <div class="text-caption text-grey-7">ODS en attente d'affectation</div>
+                  <div class="text-h6" :class="alertsData.ods_en_attente > 0 ? 'text-warning' : 'text-positive'">
+                    {{ alertsData.ods_en_attente }}
+                  </div>
+                </div>
+              </div>
+              <div class="col-6 col-md-3">
+                <div class="q-pa-sm rounded-borders" style="border: 1px solid var(--border)">
+                  <div class="text-caption text-grey-7">Signatures client manquantes</div>
+                  <div class="text-h6" :class="alertsData.signatures_manquantes > 0 ? 'text-warning' : 'text-positive'">
+                    {{ alertsData.signatures_manquantes }}
+                  </div>
+                </div>
+              </div>
+              <div v-if="alertsData.sauvegarde" class="col-6 col-md-3">
+                <div class="q-pa-sm rounded-borders" style="border: 1px solid var(--border)">
+                  <div class="text-caption text-grey-7">Sauvegarde système</div>
+                  <div class="text-h6" :class="alertsData.sauvegarde.alerte ? 'text-negative' : 'text-positive'">
+                    {{ alertsData.sauvegarde.alerte ? 'Alerte' : 'OK' }}
+                  </div>
+                  <div class="text-caption text-grey-7">
+                    {{ alertsData.sauvegarde.dernier_succes_at ? formatDateFr(alertsData.sauvegarde.dernier_succes_at) : 'Aucune sauvegarde' }}
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div
+              v-if="!alertsData.demandes_bloquees && !alertsData.ods_en_attente && !alertsData.signatures_manquantes && !(alertsData.sauvegarde?.alerte)"
+              class="text-caption text-positive q-mt-sm"
+            >
+              Aucune alerte active.
+            </div>
+          </div>
+        </section>
+
         <section class="kpi-grid">
           <div class="stat-card">
             <div class="stat-card__label">Demandes</div>
@@ -45,6 +97,69 @@
           <div class="stat-card">
             <div class="stat-card__label">Satisfaction</div>
             <div class="stat-card__value">{{ formatSatisfactionPct(dvData.indicateurs?.taux_satisfaction_client_estime_pct) }}</div>
+          </div>
+        </section>
+
+        <section v-if="delaisData" class="dashboard-section">
+          <div class="demandes-card q-pa-md">
+            <div class="row items-center q-gutter-sm q-mb-sm">
+              <q-icon name="timer" color="primary" size="20px" />
+              <div class="text-subtitle1 text-weight-bold">Délais et performances</div>
+            </div>
+            <div class="row q-col-gutter-sm q-mb-md">
+              <div class="col-12 col-sm-4">
+                <div class="q-pa-sm rounded-borders" style="border: 1px solid var(--border)">
+                  <div class="text-caption text-grey-7">Création → affectation</div>
+                  <div class="text-h6">{{ formatHeures(delaisData.etapes?.creation_affectation_h) }}</div>
+                </div>
+              </div>
+              <div class="col-12 col-sm-4">
+                <div class="q-pa-sm rounded-borders" style="border: 1px solid var(--border)">
+                  <div class="text-caption text-grey-7">Affectation → validation</div>
+                  <div class="text-h6">{{ formatHeures(delaisData.etapes?.traitement_h) }}</div>
+                </div>
+              </div>
+              <div class="col-12 col-sm-4">
+                <div class="q-pa-sm rounded-borders" style="border: 1px solid var(--border)">
+                  <div class="text-caption text-grey-7">Délai total moyen</div>
+                  <div class="text-h6">{{ formatHeures(delaisData.etapes?.total_h) }}</div>
+                </div>
+              </div>
+            </div>
+            <div class="row q-col-gutter-md">
+              <div class="col-12 col-md-5">
+                <div class="text-subtitle2 q-mb-xs">Rejets par cause</div>
+                <div v-if="delaisData.rejets_par_cause?.length">
+                  <div
+                    v-for="r in delaisData.rejets_par_cause"
+                    :key="r.cause"
+                    class="row items-center justify-between q-py-xs"
+                    style="border-bottom: 1px solid var(--border)"
+                  >
+                    <span class="text-caption">{{ r.cause }}</span>
+                    <q-badge color="negative" outline>{{ r.total }}</q-badge>
+                  </div>
+                </div>
+                <div v-else class="text-caption text-grey-6">Aucun rejet enregistré.</div>
+              </div>
+              <div class="col-12 col-md-7">
+                <div class="text-subtitle2 q-mb-xs">Classement des techniciens</div>
+                <div v-if="delaisData.techniciens?.length">
+                  <div
+                    v-for="t in delaisData.techniciens.slice(0, 8)"
+                    :key="t.id"
+                    class="row items-center justify-between q-py-xs"
+                    style="border-bottom: 1px solid var(--border)"
+                  >
+                    <span class="text-caption">{{ t.nom }} <span class="text-grey-6">({{ t.role }})</span></span>
+                    <span class="text-caption">
+                      {{ t.validees }} validées · {{ t.rejets }} rejets · {{ formatHeures(t.duree_moyenne_h) }}
+                    </span>
+                  </div>
+                </div>
+                <div v-else class="text-caption text-grey-6">Aucun technicien.</div>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -530,6 +645,8 @@ const authStore = useAuthStore()
 const isDarkMode = computed(() => $q.dark.isActive)
 const loading = ref(true)
 const dvData = ref(null)
+const alertsData = ref(null)
+const delaisData = ref(null)
 const adminData = ref(null)
 const techData = ref(null)
 const rtsData = ref(null)
@@ -699,6 +816,14 @@ function formatSatisfactionPct(v) {
   return `${Number(v)}%`
 }
 
+function formatHeures(v) {
+  if (v == null || Number.isNaN(Number(v))) return '—'
+  const n = Number(v)
+  if (n < 1) return `${Math.round(n * 60)} min`
+  if (n < 24) return `${n.toFixed(1)} h`
+  return `${(n / 24).toFixed(1)} j`
+}
+
 const evolutionFilterMode = ref('30j') // '30j' | 'month'
 const selectedMonth = ref(String(new Date().getMonth() + 1).padStart(2, '0'))
 const selectedYear = ref(new Date().getFullYear())
@@ -847,6 +972,16 @@ async function load(opts = {}) {
         params.mois = `${selectedYear.value}-${selectedMonth.value}`
       }
       promises.push(fetchDashboardData('/statistiques/dv', params).then((data) => { dvData.value = data }))
+      promises.push(
+        fetchDashboardData('/dashboard/alerts')
+          .then((data) => { alertsData.value = data })
+          .catch(() => { alertsData.value = null }),
+      )
+      promises.push(
+        fetchDashboardData('/statistiques/delais')
+          .then((data) => { delaisData.value = data })
+          .catch(() => { delaisData.value = null }),
+      )
     }
     if (authStore.hasRole('admin')) {
       promises.push(fetchDashboardData('/statistiques/admin').then((data) => { adminData.value = data }))

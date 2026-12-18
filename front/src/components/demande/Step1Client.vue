@@ -260,7 +260,7 @@ function onPhoneBlur(value) {
 }
 
 onMounted(() => {
-  clientStore.ensureWizardPoolLoaded().catch(() => {})
+  // Recherche serveur à la demande (plus de chargement complet du pool clients).
 })
 
 function onFilterAbort() {
@@ -375,34 +375,39 @@ function vehiculesLines(opt) {
   })
 }
 
+let clientSearchTimer = null
+let clientSearchSeq = 0
+
 function filterClients(val, update) {
   const q = (val || '').trim()
 
   if (q.length < 2) {
+    clearTimeout(clientSearchTimer)
+    clientSearchSeq += 1
     update(() => {
       clientOptions.value = []
     })
     return
   }
 
-  if (!clientStore.wizardPoolLoaded && !clientStore.wizardPoolLoading) {
-    clientStore.ensureWizardPoolLoaded()
+  if (clientSearchTimer) clearTimeout(clientSearchTimer)
+  const seq = ++clientSearchSeq
+  clientSearchTimer = setTimeout(() => {
+    clientStore
+      .searchWizardClients(q)
       .then(() => {
+        if (seq !== clientSearchSeq) return
         update(() => {
-          clientOptions.value = filterClientPoolLocal(q)
+          clientOptions.value = clientSearchPool.value.slice(0, 50)
         })
       })
       .catch(() => {
+        if (seq !== clientSearchSeq) return
         update(() => {
           clientOptions.value = []
         })
       })
-    return
-  }
-
-  update(() => {
-    clientOptions.value = filterClientPoolLocal(q)
-  })
+  }, 220)
 }
 </script>
 

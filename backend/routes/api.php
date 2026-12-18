@@ -1,7 +1,13 @@
 <?php
 
+use App\Http\Controllers\Api\AuditLogController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CauseRejetController;
+use App\Http\Controllers\Api\DashboardAlertsController;
+use App\Http\Controllers\Api\DemandeEnvoiDocumentsController;
+use App\Http\Controllers\Api\DemandeLockController;
+use App\Http\Controllers\Api\PublicDocumentController;
+use App\Http\Controllers\Api\SearchController;
 use App\Http\Controllers\Api\AdminChronoReferenceController;
 use App\Http\Controllers\Api\AppTerrainSettingController;
 use App\Http\Controllers\Api\AdminInterventionReportCacheController;
@@ -45,6 +51,9 @@ Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth:sanc
 Route::get('/user', [AuthController::class, 'user'])->middleware(['auth:sanctum', 'active.user', 'session.fresh', 'system.guard', 'super.scope']);
 Route::get('centre-assets/{assetKey}/file', [CentreAssetController::class, 'file']);
 Route::get('public/demande-types', [DemandeTypeController::class, 'publicList']);
+Route::get('public/demandes/{demande}/documents/{type}', [PublicDocumentController::class, 'show'])
+    ->middleware('signed')
+    ->name('public.documents.show');
 Route::get('photos-vehicule/{photoVehicule}/fichier', [PhotoVehiculeController::class, 'show']);
 
 Route::middleware(['auth:sanctum', 'active.user', 'device.guard', 'session.fresh', 'system.guard', 'super.scope', 'signature.scope', 'presence', 'token.activity'])->group(function () {
@@ -57,9 +66,17 @@ Route::middleware(['auth:sanctum', 'active.user', 'device.guard', 'session.fresh
     Route::get('clients/{client}/photos-documents', [ClientController::class, 'photosDocuments']);
     Route::post('clients/{client}/photos-documents', [PhotoDocumentController::class, 'storeForClient']);
     Route::apiResource('clients', ClientController::class);
+    Route::get('vehicules/proprietaires', [VehiculeController::class, 'proprietaires']);
     Route::apiResource('vehicules', VehiculeController::class);
+    Route::get('search', [SearchController::class, 'index']);
+    Route::get('dashboard/alerts', [DashboardAlertsController::class, 'index']);
+    Route::get('audit-logs', [AuditLogController::class, 'index']);
     Route::apiResource('chronotachygraphes', ChronotachygrapheController::class);
     Route::post('demandes/creation-transactionnelle', [DemandeController::class, 'storeTransactionnel']);
+    Route::get('demandes/{demande}/verrou', [DemandeLockController::class, 'show']);
+    Route::post('demandes/{demande}/verrou', [DemandeLockController::class, 'acquire']);
+    Route::delete('demandes/{demande}/verrou', [DemandeLockController::class, 'release']);
+    Route::post('demandes/{demande}/envoyer-documents', [DemandeEnvoiDocumentsController::class, 'send']);
     Route::get('demandes-historique', [DemandeHistoriqueController::class, 'show']);
     Route::post('demandes-historique/{id}/restore', [DemandeHistoriqueController::class, 'restore']);
     Route::get('demandes/export/excel', [DemandeController::class, 'exportExcel']);
@@ -168,6 +185,7 @@ Route::middleware(['auth:sanctum', 'active.user', 'device.guard', 'session.fresh
     Route::get('statistiques/admin', [StatistiquesController::class, 'admin']);
     Route::get('statistiques/technicien', [StatistiquesController::class, 'technicien']);
     Route::get('statistiques/rts', [StatistiquesController::class, 'rts']);
+    Route::get('statistiques/delais', [StatistiquesController::class, 'delais']);
 
     Route::apiResource('utilisateurs', UserController::class);
     Route::post('utilisateurs/{utilisateur}/reinitialiser-mot-de-passe', [UserController::class, 'resetPassword']);
@@ -196,6 +214,7 @@ Route::post('backup-settings/test-mail', [BackupAdminController::class, 'testMai
         Route::post('backup-runs/manual', [BackupAdminController::class, 'runManual']);
         Route::post('backup-runs/manual-local', [BackupAdminController::class, 'runManualLocal']);
         Route::get('backup-runs/{backupRun}/download', [BackupAdminController::class, 'downloadRun']);
+        Route::post('backup-runs/{backupRun}/test-restore', [BackupAdminController::class, 'testRestore']);
         Route::delete('backup-runs/{backupRun}', [BackupAdminController::class, 'destroyRun']);
 
         Route::get('ip-whitelist', [IpWhitelistController::class, 'index']);
