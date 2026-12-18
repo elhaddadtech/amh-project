@@ -1,11 +1,11 @@
 {
   "version": "2.1.1",
   "notes": "Fix issu impression",
-  "pub_date": "2026-12-17T13:17:16.277Z",
+  "pub_date": "2026-12-17T13:31:00.000Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRSjZJVFN5K1FpSmRZZ3BlL0lhbndka0RkclpPOEdyNVRvYjZjMjdiNmViTnB3c3VDWmJ3Yy83MU5QZi9WR3RJZGVNdWllWFo0eWFGUjI3U1V1SnNYR1MxT2JHMTJCL2dnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTEzNDMyCWZpbGU6QU1ILUNvbnRyw7RsZV8yLjAuMV94NjQtc2V0dXAubnNpcy56aXAKWG56SitDSTR0UkQvYTFOeEU0V01SaDNzNXYrVWJYLy8vQmtPOEttR09RZUZVemlGRGVMcUloVHNwSCtxREhDRHdlY1c4T3JsQkwrSUMwaHFDSTRrQnc9PQo=",
-      "url": "https://raw.githubusercontent.com/elhaddadtech/amh-controle-releases/main/v2.1.1/AMH-Contr%C3%B4le_2.0.1_x64-setup.nsis.zip"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRSjZJVFN5K1FpSldDWUJJa1dsZVhMSUNPYVZkY3FaeSs4Um8xTW94bnFjRUt0MG1tOFRZTGVNNllUaFlUdS84U0U4dXdTYXdsL0NEQ0J6UlBZWFhxeW5vQVVHRlZNbWc0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTE0MjIwCWZpbGU6QU1ILUNvbnRyw7RsZV8yLjEuMV94NjQtc2V0dXAubnNpcy56aXAKamt5UFh0ZDNwaE0vR0F0eC9NZGpjOVBuUXhoUXBsNExVUVpzczFOVEhBeGVJZVduSVYxdTdnT1BFN2V0L2RqL25FYXBlWldFNkUvYmZDS3dsZ1JVQ2c9PQo=",
+      "url": "https://raw.githubusercontent.com/elhaddadtech/amh-controle-releases/main/v2.1.1/AMH-Contr%C3%B4le_2.1.1_x64-setup.nsis.zip"
     },
     "android": {
       "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRSjZJVFN5K1FpSlo5V0RiZnBMcFVqNi9ydy9sTElQWHFjbXhhcFFEd1V3SVBFLzZReVc3UjlEZ1ZnQ014OFg5cG9JWXZJNVpvK2dOQVc5VDZISEFoMHhtbm82LzNJdndBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTEzNDM2CWZpbGU6QU1ILUNvbnRyb2xlXzIuMS4xLmFwawpCbDBGSWlaN3NzTFFnanN0V3FRY0d1UlZBamNBM1BxckdBbW5RMmY4OEwrb2FabHdwSFZyNGtJVGZONTdUK2Y4UU1pTVFlM242alFrNjZWcUNHbURBUT09Cg==",

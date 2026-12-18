@@ -92,18 +92,26 @@ class ClientController extends Controller
 
         if ($request->boolean('with_vehicules')) {
             $query->withCount('vehicules');
+            /* TEMPORAIRE : le pool du wizard (per_page=1000) ne retourne plus `proprietaire`
+               pour ne plus lister les proprietaires existants a l'etape 2 (Information vehicule).
+               Retirer cette condition pour reactiver la liste. */
+            $isWizardPool = (int) $request->query('per_page', 15) >= 1000;
+            $vehiculeColumns = [
+                'id',
+                'client_id',
+                'immatriculation',
+                'numero_chassis',
+                'marque',
+                // 'proprietaire',
+                'date_mec',
+                'type_vehicule',
+            ];
+            if (! $isWizardPool) {
+                $vehiculeColumns[] = 'proprietaire';
+            }
             $query->with([
-                'vehicules' => static function ($q): void {
-                    $q->select(
-                        'id',
-                        'client_id',
-                        'immatriculation',
-                        'numero_chassis',
-                        'marque',
-                        'proprietaire',
-                        'date_mec',
-                        'type_vehicule',
-                    )
+                'vehicules' => static function ($q) use ($vehiculeColumns): void {
+                    $q->select($vehiculeColumns)
                         ->orderBy('immatriculation');
                 },
                 'defaultChronotachygraphe' => static function ($q): void {

@@ -89,6 +89,7 @@ async function main() {
     run('npm run tauri build', { env })
   } catch {
     console.log(`\x1b[31m  ⚠ Tauri build échoué\x1b[0m`)
+    process.exit(1)
   }
 
   console.log(`\n\x1b[33mÉtape 3/4 : Capacitor sync + build APK\x1b[0m`)
@@ -156,14 +157,17 @@ async function main() {
   if (existsSync(nsisDir)) {
     const expected = `AMH-Contrôle_${newVersion}_x64-setup.nsis.zip`
     const zips = fs.readdirSync(nsisDir).filter(f => f.endsWith('.zip'))
-    zipName = zips.find(f => f === expected) || zips.find(f => f.includes(newVersion)) || zips[0]
+    // Ne jamais publier le zip d'une autre version (ex. ancien 2.0.1).
+    zipName = zips.find(f => f === expected) || zips.find(f => f.includes(newVersion)) || ''
     if (zipName) {
       zipPath = join(nsisDir, zipName)
       console.log(`\x1b[32m  ✓ .zip trouvé : ${zipName}\x1b[0m`)
     }
   }
   if (!zipPath) {
-    console.log(`\x1b[31m  ⚠ Aucun .zip trouvé dans ${nsisDir}\x1b[0m`)
+    console.log(`\x1b[31m  ⚠ Aucun .zip pour la version ${newVersion} trouvé dans ${nsisDir}\x1b[0m`)
+    console.log(`\x1b[31m  Publication annulée : l'installateur Windows de ${newVersion} n'a pas été produit.\x1b[0m`)
+    process.exit(1)
   }
 
   function signFile(filePath) {
@@ -201,6 +205,10 @@ async function main() {
   }
   if (Object.keys(platforms).length === 0) {
     console.log(`\x1b[31m  ⚠ Aucune plateforme signée : latest.json non généré.\x1b[0m`)
+    process.exit(1)
+  }
+  if (!platforms['windows-x86_64']) {
+    console.log(`\x1b[31m  ⚠ Plateforme Windows ou signature manquante : publication annulée.\x1b[0m`)
     process.exit(1)
   }
   const updateJson = {
