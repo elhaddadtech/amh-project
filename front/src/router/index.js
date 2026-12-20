@@ -4,7 +4,7 @@ import { TOKEN_KEY } from '../api/http'
 import { isSuperAdminOnlyUser } from '../utils/hiddenUsers'
 
 export function isLoggedIn() {
-  return !!localStorage.getItem(TOKEN_KEY)
+  return !!sessionStorage.getItem(TOKEN_KEY)
 }
 
 const routes = [

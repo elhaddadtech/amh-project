@@ -84,7 +84,7 @@ http.interceptors.request.use((config) => {
   if (loadingBarCount === 0 && !config.skipLoadingBar) {
     loadingBarStart()
   }
-  const token = localStorage.getItem(TOKEN_KEY)
+  const token = sessionStorage.getItem(TOKEN_KEY)
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
@@ -137,7 +137,7 @@ http.interceptors.response.use(
     }
     requestFinished()
     if (error.response?.status === 401) {
-      localStorage.removeItem(TOKEN_KEY)
+      sessionStorage.removeItem(TOKEN_KEY)
       if (!handlingUnauthorized) {
         handlingUnauthorized = true
         Notify.create({

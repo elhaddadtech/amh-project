@@ -115,11 +115,11 @@ class NewFeaturesTest extends TestCase
         return $request;
     }
 
-    public function test_login_is_throttled_after_five_failed_attempts(): void
+    public function test_login_is_throttled_after_three_failed_attempts(): void
     {
         $payload = ['email' => 'unknown.user@example.test', 'password' => 'wrong-password'];
 
-        for ($i = 0; $i < 5; $i++) {
+        for ($i = 0; $i < 3; $i++) {
             $this->postJson('/api/login', $payload)->assertStatus(422);
         }
 

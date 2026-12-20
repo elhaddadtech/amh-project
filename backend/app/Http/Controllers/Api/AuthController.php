@@ -23,7 +23,7 @@ class AuthController extends Controller
         // on la traduit vers l'adresse technique avant l'authentification.
         // L'adresse technique est refusée (elle ne doit jamais servir à se connecter).
         $throttleKey = 'login:'.sha1(mb_strtolower(trim((string) $request->input('email'))).'|'.$request->ip());
-        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+        if (RateLimiter::tooManyAttempts($throttleKey, 3)) {
             $seconds = RateLimiter::availableIn($throttleKey);
 
             return response()->json([

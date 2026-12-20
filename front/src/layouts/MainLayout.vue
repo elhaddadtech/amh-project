@@ -231,6 +231,9 @@
           <q-btn flat round dense icon="account_circle" class="action-btn" @click="$router.push('/profil')">
             <q-tooltip>Profil</q-tooltip>
           </q-btn>
+          <q-btn v-if="isMobile && !isSignatureOnlyLayout" flat round dense icon="logout" class="action-btn" @click="handleLogout">
+            <q-tooltip>Déconnexion</q-tooltip>
+          </q-btn>
           <span v-if="!isTechMobileNav" class="version-badge">{{ appVersionLabel }}</span>
           <q-btn
             v-if="isSignatureOnlyLayout"
@@ -512,6 +515,7 @@ const isTechRole = computed(() => authStore.hasRole(['installateur', 'verificate
 const isMobile = computed(() => $q.screen.lt.md)
 const isTechMobileNav = computed(() => isTechRole.value && isMobile.value && !isSignatureOnlyLayout.value)
 const canSeeTreatedDemands = computed(() => authStore.hasRole(['installateur', 'verificateur', 'rts', 'sous_rts']))
+const needsIdleLogout = computed(() => authStore.hasRole(['installateur', 'verificateur', 'rts', 'sous_rts']))
 
 const isSuperAdminOnlyUser = computed(() => checkSuperAdminOnlyUser(authStore.user))
 
@@ -642,6 +646,41 @@ const canSeeTypeChangeNotifications = computed(
   () => !isSignatureOnlyLayout.value && !isSuperAdminOnlyUser.value && authStore.hasRole(['admin', 'dv']),
 )
 
+const IDLE_LOGOUT_MS = 10 * 60 * 1000
+let idleTimerId = null
+let lastActivityAt = 0
+
+function clearIdleTimer() {
+  if (idleTimerId != null) {
+    window.clearTimeout(idleTimerId)
+    idleTimerId = null
+  }
+}
+
+function scheduleIdleLogout() {
+  clearIdleTimer()
+  if (!needsIdleLogout.value) return
+  idleTimerId = window.setTimeout(async () => {
+    try {
+      await authStore.logout()
+    } catch {
+      // ignore
+    }
+    $q.notify({ type: 'warning', message: 'Session expirée après 10 minutes d\'inactivité.', timeout: 3000 })
+    router.push('/connexion')
+  }, IDLE_LOGOUT_MS)
+}
+
+function onIdleActivity() {
+  if (!needsIdleLogout.value) return
+  const now = Date.now()
+  if (now - lastActivityAt < 1000) return
+  lastActivityAt = now
+  scheduleIdleLogout()
+}
+
+const idleEventNames = ['mousemove', 'keydown', 'click', 'touchstart', 'scroll']
+
 onMounted(() => {
   serverOnline.value = typeof navigator === 'undefined' ? true : navigator.onLine !== false
   checkServerHealth()
@@ -710,6 +749,13 @@ onMounted(() => {
   }
   window.addEventListener('keydown', keydownHandler)
 
+  if (needsIdleLogout.value) {
+    scheduleIdleLogout()
+  }
+  for (const evt of idleEventNames) {
+    window.addEventListener(evt, onIdleActivity, { passive: true })
+  }
+
   removeBeforeEachHook = router.beforeEach(() => {
     navigating.value = true
     return true
@@ -723,6 +769,10 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  clearIdleTimer()
+  for (const evt of idleEventNames) {
+    window.removeEventListener(evt, onIdleActivity)
+  }
   if (refreshTimerId != null) {
     window.clearInterval(refreshTimerId)
     refreshTimerId = null
@@ -756,6 +806,14 @@ onUnmounted(() => {
   if (keydownHandler && typeof window !== 'undefined') {
     window.removeEventListener('keydown', keydownHandler)
     keydownHandler = null
+  }
+})
+
+watch(needsIdleLogout, (v) => {
+  if (v) {
+    scheduleIdleLogout()
+  } else {
+    clearIdleTimer()
   }
 })
 

@@ -10,8 +10,8 @@
         <q-icon name="edit_note" size="28px" color="primary" class="q-mr-sm" />
         <div class="column" style="min-width: 0">
           <div class="text-h6 ellipsis">Modifier la demande</div>
-          <div v-if="demande?.numero_demande" class="text-caption corr-head-sub ellipsis">
-            {{ demande.numero_demande }} · comparez l’état actuel puis modifiez si besoin
+          <div v-if="demande?.numero_ordre_service || demande?.numero_demande" class="text-caption corr-head-sub ellipsis">
+            {{ demande.numero_ordre_service || demande.numero_demande }} · comparez l’état actuel puis modifiez si besoin
           </div>
           <div v-if="isAdminRole && hasInterventionTabs" class="text-caption corr-head-hint q-mt-xs">
             Onglets Installateur / Vérification : données saisies sur le terrain (mesures, contrôles, photos).

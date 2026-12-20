@@ -89,8 +89,8 @@ export const useAuthStore = defineStore('auth', {
   }),
 
   getters: {
-    isAuthenticated: () => !!localStorage.getItem(TOKEN_KEY),
-    token: () => localStorage.getItem(TOKEN_KEY),
+    isAuthenticated: () => !!sessionStorage.getItem(TOKEN_KEY),
+    token: () => sessionStorage.getItem(TOKEN_KEY),
     deviceIdentifier: (state) => state.deviceUuid,
   },
 
@@ -113,7 +113,7 @@ export const useAuthStore = defineStore('auth', {
       if (!data?.token) {
         throw new Error('Réponse invalide du serveur.')
       }
-      localStorage.setItem(TOKEN_KEY, data.token)
+      sessionStorage.setItem(TOKEN_KEY, data.token)
       this.user = data.user ?? null
       // Dès que le token change, le plugin Android reprogramme son polling natif.
       void import('../api/nativeNotifications').then((m) => m.configureNativeNotifications(true))
@@ -126,7 +126,7 @@ export const useAuthStore = defineStore('auth', {
       } catch {
         // token peut déjà être invalide
       } finally {
-        localStorage.removeItem(TOKEN_KEY)
+        sessionStorage.removeItem(TOKEN_KEY)
         this.user = null
         // Arrêt du polling natif : plus de notification après déconnexion.
         void import('../api/nativeNotifications').then((m) => m.stopNativeNotifications())
@@ -135,7 +135,7 @@ export const useAuthStore = defineStore('auth', {
     },
 
     async fetchUser() {
-      if (!localStorage.getItem(TOKEN_KEY)) {
+      if (!sessionStorage.getItem(TOKEN_KEY)) {
         this.user = null
         return null
       }
