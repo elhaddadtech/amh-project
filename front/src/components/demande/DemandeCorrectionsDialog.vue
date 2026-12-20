@@ -1295,15 +1295,16 @@ function onInterventionDocumentsChanged() {
 }
 
 function resetForm() {
-  form.value = demandeToCorrectionsForm(props.demande)
+  const d = effectiveDemande.value ?? props.demande
+  form.value = demandeToCorrectionsForm(d)
   if (isFieldTechRole.value && requiresFieldTechReverification.value) {
-    vehiculeCreationBaseline.value = extractVehiculeBaselineFromDemande(props.demande)
+    vehiculeCreationBaseline.value = extractVehiculeBaselineFromDemande(d)
     form.value.vehicule.marque = ''
     form.value.vehicule.immatriculation = ''
     form.value.vehicule.numero_chassis = ''
     form.value.vehicule.date_mec = ''
     form.value.vehicule.type_vehicule = ''
-    chronoCreationBaseline.value = extractChronoBaselineFromDemande(props.demande)
+    chronoCreationBaseline.value = extractChronoBaselineFromDemande(d)
     form.value.chrono.marque = ''
     form.value.chrono.type_modele = ''
     form.value.chrono.numero_serie = ''
@@ -1311,8 +1312,8 @@ function resetForm() {
     form.value.chrono.v_max = undefined
     form.value.chrono.numero_homologation = ''
   } else if (isFieldTechRole.value) {
-    vehiculeCreationBaseline.value = extractVehiculeBaselineFromDemande(props.demande)
-    chronoCreationBaseline.value = extractChronoBaselineFromDemande(props.demande)
+    vehiculeCreationBaseline.value = extractVehiculeBaselineFromDemande(d)
+    chronoCreationBaseline.value = extractChronoBaselineFromDemande(d)
   } else {
     vehiculeCreationBaseline.value = { marque: '', immatriculation: '', numero_chassis: '' }
     chronoCreationBaseline.value = { numero_serie: '', type_modele: '', numero_homologation: '' }
@@ -1443,14 +1444,23 @@ watch(
       return
     }
     if (!props.demande) return
+    // Affichage immédiat avec les données déjà disponibles (props.demande),
+    // sans attendre la réponse de l'API.
+    resetForm()
+    refreshChronoDialogLists()
+    ensureLinkedSelectOptions()
     // 1) Détails de la demande + références chrono en PARALLÈLE (1 aller-retour)
     await Promise.all([
       refreshDemandeDetails(),
       useChronoReferencesStore().fetchWizardReferences(),
     ])
-    resetForm()
-    refreshChronoDialogLists()
-    ensureLinkedSelectOptions()
+    // Re-synchronise avec le détail complet uniquement si l'utilisateur n'a pas encore modifié.
+    const unchanged = initialForm.value && JSON.stringify(form.value) === JSON.stringify(initialForm.value)
+    if (unchanged) {
+      resetForm()
+      refreshChronoDialogLists()
+      ensureLinkedSelectOptions()
+    }
 
     // 2) Listes des sélecteurs chargées en PARALLÈLE et NON bloquantes :
     //    le modal s'affiche immédiatement (les spinners des listes sont déjà en place)
