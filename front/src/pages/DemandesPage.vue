@@ -920,9 +920,10 @@ const isTechRole = computed(() => authStore.hasRole(['installateur', 'verificate
 const isMobile = computed(() => $q.screen.lt.md)
 const isRtsRole = computed(() => authStore.hasRole(['rts', 'sous_rts']))
 const isAdminRole = computed(() => authStore.hasRole('admin'))
+const isTreatedView = computed(() => String(props.viewMode || '').toLowerCase().startsWith('treated'))
 const canExportExcel = computed(() => authStore.hasRole(['admin', 'dv', 'rts', 'sous_rts']))
 const canVoirSignaleesReaffectation = computed(() => authStore.hasRole(['admin', 'dv']))
-const pageTitle = computed(() => 'Demandes')
+const pageTitle = computed(() => (isTreatedView.value ? 'Demandes traitées' : 'Demandes'))
 const searchTypeFieldClass = 'col-12 col-md-2'
 const searchFieldClass = computed(() => {
   if (isTechRole.value) return 'col-12 col-md-6'
@@ -1010,6 +1011,18 @@ watch(
     if (tech) {
       tab.value = 'toutes'
       statut.value = null
+      dateRange.value = null
+    }
+  },
+  { immediate: true },
+)
+
+watch(
+  isTreatedView,
+  (treated) => {
+    if (treated && isRtsRole.value) {
+      tab.value = 'toutes'
+      statut.value = 'validee'
       dateRange.value = null
     }
   },
@@ -1171,6 +1184,10 @@ function setViewCache(key, snap) {
 
 function currentScope() {
   if (!isTechRole.value) return null
+  if (isTreatedView.value) {
+    if (authStore.hasRole('verificateur')) return 'verificateur_traitees'
+    if (authStore.hasRole('installateur')) return 'technicien_traitees'
+  }
   if (authStore.hasRole('verificateur')) return 'verificateur_non_traitees'
   if (authStore.hasRole('installateur')) return 'technicien_non_traitees'
   return null

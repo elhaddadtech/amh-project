@@ -32,6 +32,17 @@
           >
             <q-tooltip>Recherche globale (Ctrl+K)</q-tooltip>
           </q-btn>
+          <q-btn
+            v-if="!isSignatureOnlyLayout && isMobile && !isTechMobileNav && canSeeTreatedDemands"
+            flat
+            round
+            dense
+            icon="history"
+            class="action-btn"
+            @click="$router.push('/demandes-traitees')"
+          >
+            <q-tooltip>Demandes traitées</q-tooltip>
+          </q-btn>
           <q-btn v-if="!isSignatureOnlyLayout && !isTechMobileNav" flat round dense icon="mail_outline" class="action-btn" @click="$router.push('/messages')">
             <q-badge v-if="mailboxUnread > 0" floating color="negative" :label="mailboxUnread > 99 ? '99+' : String(mailboxUnread)" />
             <q-tooltip>Messages et notifications</q-tooltip>
@@ -255,6 +266,7 @@
       >
         <q-route-tab icon="dashboard" label="Tableau" to="/tableau-de-bord" />
         <q-route-tab icon="assignment" label="Demandes" to="/demandes" />
+        <q-route-tab icon="history" label="Traités" to="/demandes-traitees" />
       </q-tabs>
     </q-footer>
 
@@ -499,6 +511,7 @@ const isSignatureOnlyLayout = computed(() => authStore.hasRole(['signature_clien
 const isTechRole = computed(() => authStore.hasRole(['installateur', 'verificateur']))
 const isMobile = computed(() => $q.screen.lt.md)
 const isTechMobileNav = computed(() => isTechRole.value && isMobile.value && !isSignatureOnlyLayout.value)
+const canSeeTreatedDemands = computed(() => authStore.hasRole(['installateur', 'verificateur', 'rts', 'sous_rts']))
 
 const isSuperAdminOnlyUser = computed(() => checkSuperAdminOnlyUser(authStore.user))
 
@@ -864,6 +877,12 @@ const navItems = computed(() => {
   const all = [
     { path: '/tableau-de-bord', icon: 'dashboard', label: 'Tableau de bord', roles: null },
     { path: '/demandes', icon: 'assignment', label: 'Demandes', roles: null },
+    {
+      path: '/demandes-traitees',
+      icon: 'history',
+      label: 'Demandes traitées',
+      roles: ['installateur', 'verificateur', 'rts', 'sous_rts'],
+    },
     {
       path: '/clients',
       icon: 'groups',
