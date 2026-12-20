@@ -152,6 +152,7 @@ Route::middleware(['auth:sanctum', 'active.user', 'device.guard', 'session.fresh
     Route::post('demandes/{demande}/signature-client', [DemandeController::class, 'storeClientSignature']);
     Route::post('demandes/{demande}/reaffecter', [DemandeController::class, 'reaffecter']);
     Route::post('demandes/{demande}/decliner-affectation', [DemandeController::class, 'declinerAffectationTechnicien']);
+    Route::post('demandes/{demande}/marquer-non-conforme', [DemandeController::class, 'marquerNonConformeTerrain']);
     Route::post('demandes/{demande}/annuler-affectation', [DemandeController::class, 'annulerAffectationManager']);
     Route::post('demandes/{demande}/annuler-affectation-rtc', [DemandeController::class, 'annulerAffectationRtc']);
     Route::patch('demandes/{demande}/change-type', [DemandeController::class, 'changeType']);

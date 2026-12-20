@@ -80,6 +80,12 @@ Ce document enregistre les décisions métier et techniques validées pour **év
 
 ## Dialogue « Modifier la demande » (`DemandeCorrectionsDialog.vue`)
 
+### Re-vérification terrain (installateur / vérificateur)
+
+- Quand `reverification_fiche_terrain` est actif, l’installateur/vérificateur doit **re-saisir et confirmer l’ensemble des données** véhicule (marque, propriétaire, immatriculation, N° de châssis, date de MEC, type) et chronotachygraphe (marque, type, N° de série, année, V max, N° d’homologation) dans l’onglet « Modifier la demande » ; les valeurs saisies sont comparées à celles de la création (contradiction signalée) et doivent correspondre pour pouvoir enregistrer.
+- En mode allégé (option désactivée), seul le kilométrage parcouru est modifiable.
+- Lors de l’enregistrement par un installateur/vérificateur en mode re-vérification, si une donnée ressaisie diffère de la création, une boîte de dialogue liste les écarts et propose « Corriger » (enregistre les nouvelles valeurs) ou « Marqué NOK » (la demande est immédiatement rejetée et classée non conforme).
+
 ### Carnet métrologique
 
 - **Ne pas** lier l’ajout de photos au flag « champs chrono obligatoires / installation ». Le bloc carnet utilise **`DemandeCorrDocumentsBlock`** **sans** `disable-add` lié à la prestation : ajout / remplacement / suppression possible pour **toutes** les prestations (comme la carte grise), sous limite 2 photos et dossier client.

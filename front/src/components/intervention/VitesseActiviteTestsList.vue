@@ -41,7 +41,14 @@
         </tr>
       </thead>
       <tbody>
-        <tr v-for="test in rows" :key="test._id">
+        <tr
+          v-for="test in rows"
+          :key="test._id"
+          :class="{
+            'vitesse-row--conforme': test.conforme === true,
+            'vitesse-row--nonconforme': test.conforme === false,
+          }"
+        >
           <td class="text-weight-medium">
             <div>{{ test.point_test }} km/h</div>
             <div v-if="test.test_type" class="text-caption text-grey-7">{{ test.test_type }}</div>
@@ -70,14 +77,15 @@
               hide-bottom-space
             />
           </td>
-          <td>
-            <q-input
-              :model-value="resultLabel(test.conforme)"
+          <td class="text-center">
+            <q-chip
+              :color="test.conforme === true ? 'positive' : (test.conforme === false ? 'negative' : 'grey-5')"
+              text-color="white"
+              class="text-weight-medium"
               dense
-              outlined
-              readonly
-              hide-bottom-space
-            />
+            >
+              {{ resultLabel(test.conforme) }}
+            </q-chip>
           </td>
         </tr>
       </tbody>
@@ -262,5 +270,24 @@ watch(
 
 .vitesse-activite-tests__table :deep(.q-field) {
   width: 100%;
+}
+
+.vitesse-activite-tests__table :deep(tbody tr.vitesse-row--conforme) {
+  background: rgba(76, 175, 80, 0.12);
+}
+
+.vitesse-activite-tests__table :deep(tbody tr.vitesse-row--nonconforme) {
+  background: rgba(244, 67, 54, 0.12);
+}
+
+@media (max-width: 599px) {
+  .vitesse-activite-tests__table :deep(th),
+  .vitesse-activite-tests__table :deep(td) {
+    padding: 6px 4px;
+    font-size: 12px;
+  }
+  .vitesse-activite-tests__table :deep(.q-field--dense .q-field__control) {
+    min-height: 40px;
+  }
 }
 </style>

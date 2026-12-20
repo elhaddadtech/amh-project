@@ -51,17 +51,6 @@ const routes = [
         meta: { keepAlive: true },
       },
       {
-        path: 'demandes-traitees',
-        name: 'demandes-traitees',
-        component: () => import('../pages/DemandesPage.vue'),
-        props: { viewMode: 'treated_verificateur' },
-        meta: {
-          keepAlive: true,
-          roles: ['installateur', 'verificateur'],
-          breadcrumb: [{ label: 'Demandes traitées' }],
-        },
-      },
-      {
         path: 'interventions/:id/edition',
         name: 'intervention-edition',
         component: () => import('../pages/InterventionEditPage.vue'),
@@ -189,7 +178,6 @@ const routes = [
 const PRELOAD_PRIORITY_PATHS = [
   'tableau-de-bord',
   'demandes',
-  'demandes-traitees',
   'clients',
   'vehicules',
   'tachygraphes',

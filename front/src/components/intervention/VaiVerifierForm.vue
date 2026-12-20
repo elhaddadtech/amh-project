@@ -23,6 +23,7 @@
         :key="tab.displayStep"
         :name="tab.displayStep"
         :label="tab.label"
+        :disable="isVerifierTabDisabled(tab)"
       />
     </q-tabs>
 
@@ -49,14 +50,33 @@
           </q-card>
 
           <q-card flat bordered class="col-12 q-pa-md">
-            <div class="text-subtitle2 q-mb-sm">Critères de conformité</div>
-            <div v-for="q in step1Questions" :key="q.id" class="q-mb-md">
-              <div class="text-body2 q-mb-xs">{{ toQuestionUpper(q.question_text) }}</div>
-              <q-option-group
-                v-model="repMap[q.id].reponse_ok_nok"
-                :options="okNokOptions"
-                inline
-              />
+            <div class="text-subtitle2 q-mb-sm">Critères de conformité ({{ step1Progress.done }}/{{ step1Progress.total }})</div>
+            <q-card
+              v-for="q in step1Questions"
+              :key="q.id"
+              flat
+              bordered
+              class="q-pa-sm q-mb-md question-card"
+            >
+              <div class="text-body2 text-weight-medium q-mb-sm">{{ toQuestionUpper(q.question_text) }}</div>
+              <div class="row q-gutter-sm">
+                <q-btn
+                  class="col"
+                  no-caps
+                  :color="repMap[q.id].reponse_ok_nok === true ? 'positive' : 'grey-4'"
+                  :text-color="repMap[q.id].reponse_ok_nok === true ? 'white' : 'dark'"
+                  label="OK"
+                  @click="repMap[q.id].reponse_ok_nok = true"
+                />
+                <q-btn
+                  class="col"
+                  no-caps
+                  :color="repMap[q.id].reponse_ok_nok === false ? 'negative' : 'grey-4'"
+                  :text-color="repMap[q.id].reponse_ok_nok === false ? 'white' : 'dark'"
+                  label="NOK"
+                  @click="repMap[q.id].reponse_ok_nok = false"
+                />
+              </div>
               <q-input
                 v-model="repMap[q.id].observation"
                 type="textarea"
@@ -64,8 +84,9 @@
                 outlined
                 dense
                 label="Observation (optionnel)"
+                class="q-mt-sm"
               />
-            </div>
+            </q-card>
           </q-card>
 
           <q-card flat bordered class="col-12 q-pa-md">
@@ -145,15 +166,43 @@
 
       <q-tab-panel :name="displayStepForLogical(2)" class="q-pa-none q-pt-sm">
         <q-card flat bordered class="q-pa-md">
-          <div class="text-subtitle2 q-mb-sm">Contrôles chronotachygraphe</div>
-          <div v-for="q in step2Questions" :key="q.id" class="q-mb-md">
-            <div class="text-body2 q-mb-xs">{{ toQuestionUpper(q.question_text) }}</div>
-            <q-option-group
-              v-model="repMap[q.id].reponse_ok_nok"
-              :options="okNokOptions"
-              inline
+          <div class="text-subtitle2 q-mb-sm">Contrôles chronotachygraphe ({{ step2Progress.done }}/{{ step2Progress.total }})</div>
+          <q-card
+            v-for="q in step2Questions"
+            :key="q.id"
+            flat
+            bordered
+            class="q-pa-sm q-mb-md question-card"
+          >
+            <div class="text-body2 text-weight-medium q-mb-sm">{{ toQuestionUpper(q.question_text) }}</div>
+            <div class="row q-gutter-sm">
+              <q-btn
+                class="col"
+                no-caps
+                :color="repMap[q.id].reponse_ok_nok === true ? 'positive' : 'grey-4'"
+                :text-color="repMap[q.id].reponse_ok_nok === true ? 'white' : 'dark'"
+                label="OK"
+                @click="repMap[q.id].reponse_ok_nok = true"
+              />
+              <q-btn
+                class="col"
+                no-caps
+                :color="repMap[q.id].reponse_ok_nok === false ? 'negative' : 'grey-4'"
+                :text-color="repMap[q.id].reponse_ok_nok === false ? 'white' : 'dark'"
+                label="NOK"
+                @click="repMap[q.id].reponse_ok_nok = false"
+              />
+            </div>
+            <q-input
+              v-model="repMap[q.id].observation"
+              type="textarea"
+              autogrow
+              outlined
+              dense
+              label="Observation (optionnel)"
+              class="q-mt-sm"
             />
-          </div>
+          </q-card>
           <q-separator class="q-my-md" style="border-top: 1px dotted rgba(255, 255, 255, 0.35)" />
           <div class="row q-col-gutter-md">
             <q-input
@@ -166,18 +215,45 @@
             />
             <div class="col-12 q-mt-xs">
               <div class="text-body2 q-mb-xs text-weight-medium">DEPOSE POUR ECHANGE STANDARD</div>
-              <q-option-group v-model="metadataVai.depose_echange_standard" :options="yesNoOptions" inline />
+              <div class="row q-gutter-sm">
+                <q-btn
+                  class="col"
+                  no-caps
+                  :color="metadataVai.depose_echange_standard === true ? 'positive' : 'grey-4'"
+                  :text-color="metadataVai.depose_echange_standard === true ? 'white' : 'dark'"
+                  label="Oui"
+                  @click="metadataVai.depose_echange_standard = true"
+                />
+                <q-btn
+                  class="col"
+                  no-caps
+                  :color="metadataVai.depose_echange_standard === false ? 'negative' : 'grey-4'"
+                  :text-color="metadataVai.depose_echange_standard === false ? 'white' : 'dark'"
+                  label="Non"
+                  @click="metadataVai.depose_echange_standard = false"
+                />
+              </div>
             </div>
             <div class="col-12 q-mt-xs">
               <div class="text-body2 q-mb-xs text-weight-medium">VOLTAGE</div>
-              <q-option-group
-                v-model="metadataVai.voltage"
-                :options="[
-                  { label: '12V', value: '12V' },
-                  { label: '24V', value: '24V' },
-                ]"
-                inline
-              />
+              <div class="row q-gutter-sm">
+                <q-btn
+                  class="col"
+                  no-caps
+                  :color="metadataVai.voltage === '12V' ? 'primary' : 'grey-4'"
+                  :text-color="metadataVai.voltage === '12V' ? 'white' : 'dark'"
+                  label="12V"
+                  @click="metadataVai.voltage = '12V'"
+                />
+                <q-btn
+                  class="col"
+                  no-caps
+                  :color="metadataVai.voltage === '24V' ? 'primary' : 'grey-4'"
+                  :text-color="metadataVai.voltage === '24V' ? 'white' : 'dark'"
+                  label="24V"
+                  @click="metadataVai.voltage = '24V'"
+                />
+              </div>
             </div>
           </div>
         </q-card>
@@ -215,19 +291,59 @@
 
           <q-separator class="q-my-md" />
 
-          <div class="text-subtitle2 q-mb-sm">Compatibilité avec plage d'étalonnage 2400 imp/km &lt; k et/ou W &lt; 35000 imp/km</div>
-          <q-option-group v-model="essais.compatible_etalonnage" :options="yesNoOptions" inline />
-          <q-input
-            v-model="essais.refus_incompatibilite"
-            class="q-mt-sm"
-            outlined
-            dense
-            type="textarea"
-            autogrow
-            label="Motif de refus (obligatoire si Non)"
-          />
-          <div class="text-caption text-grey-7 q-mt-md q-mb-xs">Inspection sous accréditation</div>
-          <q-option-group v-model="metadataVai.inspection_sous_accreditation" :options="yesNoOptions" inline />
+          <div class="row q-col-gutter-md">
+            <div class="col-12 col-md-6">
+              <div class="text-subtitle2 q-mb-sm">Compatibilité avec plage d'étalonnage 2400 imp/km &lt; k et/ou W &lt; 35000 imp/km</div>
+              <div class="row q-gutter-sm">
+                <q-btn
+                  class="col"
+                  no-caps
+                  :color="essais.compatible_etalonnage === true ? 'positive' : 'grey-4'"
+                  :text-color="essais.compatible_etalonnage === true ? 'white' : 'dark'"
+                  label="Oui"
+                  @click="essais.compatible_etalonnage = true"
+                />
+                <q-btn
+                  class="col"
+                  no-caps
+                  :color="essais.compatible_etalonnage === false ? 'negative' : 'grey-4'"
+                  :text-color="essais.compatible_etalonnage === false ? 'white' : 'dark'"
+                  label="Non"
+                  @click="essais.compatible_etalonnage = false"
+                />
+              </div>
+              <q-input
+                v-model="essais.refus_incompatibilite"
+                class="q-mt-sm"
+                outlined
+                dense
+                type="textarea"
+                autogrow
+                label="Motif de refus (obligatoire si Non)"
+              />
+            </div>
+            <div class="col-12 col-md-6">
+              <div class="text-subtitle2 q-mb-sm">Inspection sous accréditation</div>
+              <div class="row q-gutter-sm">
+                <q-btn
+                  class="col"
+                  no-caps
+                  :color="metadataVai.inspection_sous_accreditation === true ? 'positive' : 'grey-4'"
+                  :text-color="metadataVai.inspection_sous_accreditation === true ? 'white' : 'dark'"
+                  label="Oui"
+                  @click="metadataVai.inspection_sous_accreditation = true"
+                />
+                <q-btn
+                  class="col"
+                  no-caps
+                  :color="metadataVai.inspection_sous_accreditation === false ? 'negative' : 'grey-4'"
+                  :text-color="metadataVai.inspection_sous_accreditation === false ? 'white' : 'dark'"
+                  label="Non"
+                  @click="metadataVai.inspection_sous_accreditation = false"
+                />
+              </div>
+            </div>
+          </div>
         </q-card>
       </q-tab-panel>
 
@@ -269,8 +385,14 @@
                 signed-display
               />
               <div class="col-12 col-md-8">
-                <div class="text-caption text-grey-7 q-mb-xs">Conforme (auto.)</div>
-                <q-option-group :model-value="disque.horloge_conforme" :options="yesNoOptions" inline disable />
+                <div class="text-subtitle2 q-mb-xs">Conforme (auto.)</div>
+                <q-chip
+                  :color="disque.horloge_conforme === true ? 'positive' : (disque.horloge_conforme === false ? 'negative' : 'grey-5')"
+                  text-color="white"
+                  class="text-weight-medium"
+                >
+                  {{ disque.horloge_conforme === true ? 'Conforme' : (disque.horloge_conforme === false ? 'Non conforme' : '—') }}
+                </q-chip>
               </div>
             </template>
             <template v-else>
@@ -282,8 +404,25 @@
                 signed-display
               />
               <div class="col-12 col-md-8">
-                <div class="text-caption text-grey-7 q-mb-xs">Dérive horloge conforme</div>
-                <q-option-group v-model="disque.horloge_conforme" :options="yesNoOptions" inline />
+                <div class="text-subtitle2 q-mb-xs">Dérive horloge conforme</div>
+                <div class="row q-gutter-sm">
+                  <q-btn
+                    class="col"
+                    no-caps
+                    :color="disque.horloge_conforme === true ? 'positive' : 'grey-4'"
+                    :text-color="disque.horloge_conforme === true ? 'white' : 'dark'"
+                    label="Oui"
+                    @click="disque.horloge_conforme = true"
+                  />
+                  <q-btn
+                    class="col"
+                    no-caps
+                    :color="disque.horloge_conforme === false ? 'negative' : 'grey-4'"
+                    :text-color="disque.horloge_conforme === false ? 'white' : 'dark'"
+                    label="Non"
+                    @click="disque.horloge_conforme = false"
+                  />
+                </div>
               </div>
             </template>
           </div>
@@ -297,8 +436,14 @@
               :hint="distanceConformiteHintText"
             />
             <div class="col-12 col-md-8">
-              <div class="text-caption text-grey-7 q-mb-xs">Distance conforme (auto.)</div>
-              <q-option-group :model-value="disque.distance_conforme" :options="yesNoOptions" inline disable />
+              <div class="text-subtitle2 q-mb-xs">Distance conforme (auto.)</div>
+              <q-chip
+                :color="disque.distance_conforme === true ? 'positive' : (disque.distance_conforme === false ? 'negative' : 'grey-5')"
+                text-color="white"
+                class="text-weight-medium"
+              >
+                {{ disque.distance_conforme === true ? 'Conforme' : (disque.distance_conforme === false ? 'Non conforme' : '—') }}
+              </q-chip>
             </div>
           </div>
         </q-card>
@@ -336,11 +481,11 @@
             />
           </div>
           <div v-if="metrologieCourtL" class="row q-col-gutter-sm q-mb-sm">
-            <q-input v-model.number="essais.l_ins_mm" class="col-12 col-md-3" outlined dense type="number" label="Ld (mm)" />
-            <q-input v-model.number="essais.l_cor_mm" class="col-12 col-md-3" outlined dense type="number" label="Lg (mm)" />
+            <q-input v-model.number="essais.l_ins_mm" class="col-6 col-md-3" outlined dense type="number" label="Ld (mm)" />
+            <q-input v-model.number="essais.l_cor_mm" class="col-6 col-md-3" outlined dense type="number" label="Lg (mm)" />
             <q-input
               :model-value="lMoyenMetrologieCalc"
-              class="col-12 col-md-3"
+              class="col-6 col-md-3"
               outlined
               dense
               readonly
@@ -378,7 +523,7 @@
             <template v-else>
               <q-input
                 v-model.number="essais.w1"
-                class="col-12 col-md-3"
+                class="col-6 col-md-3"
                 outlined
                 dense
                 type="number"
@@ -389,7 +534,7 @@
               />
               <q-input
                 v-model.number="essais.w2"
-                class="col-12 col-md-3"
+                class="col-6 col-md-3"
                 outlined
                 dense
                 type="number"
@@ -400,7 +545,7 @@
               />
               <q-input
                 v-model.number="essais.w3"
-                class="col-12 col-md-3"
+                class="col-6 col-md-3"
                 outlined
                 dense
                 type="number"
@@ -411,7 +556,7 @@
               />
               <q-input
                 v-model.number="essais.w_moyen"
-                class="col-12 col-md-3"
+                class="col-6 col-md-3"
                 outlined
                 dense
                 type="number"
@@ -424,7 +569,7 @@
               />
               <q-input
                 v-model.number="essais.k_ins"
-                class="col-12 col-md-3"
+                class="col-6 col-md-3"
                 outlined
                 dense
                 type="number"
@@ -472,53 +617,70 @@
               (conforme si <span class="text-weight-medium">±2 %</span>).
             </template>
           </p>
-          <div class="row q-col-gutter-sm">
+          <div class="text-subtitle2 q-mb-xs">Vitesse</div>
+          <div class="row q-col-gutter-sm q-mb-sm items-start">
             <DecimalMeasureInput
               v-model="test1000.vitesse_banc_kmh"
-              class="col-12 col-md-4"
+              class="col-4 col-md-3"
               label="Vitesse banc"
               @live="onTest1000VitesseBancLive"
             />
             <DecimalMeasureInput
               v-model="test1000.vitesse_chrono_kmh"
-              class="col-12 col-md-4"
+              class="col-4 col-md-3"
               label="Vitesse chrono"
               @live="onTest1000VitesseChronoLive"
             />
             <DecimalMeasureInput
               :model-value="test1000.ecart_vitesse_kmh"
-              class="col-12 col-md-4"
+              class="col-4 col-md-4"
               label="Écart vitesse"
               signed-display
               readonly
               hint="Calculé : vitesse chrono − vitesse banc"
             />
+            <div class="col-6 col-md-2">
+              <div class="text-subtitle2 q-mb-xs">Conformité vitesse</div>
+              <q-chip
+                :color="test1000VitesseConforme === true ? 'positive' : (test1000VitesseConforme === false ? 'negative' : 'grey-5')"
+                text-color="white"
+                class="text-weight-medium"
+              >
+                {{ test1000VitesseConforme === true ? 'Conforme' : (test1000VitesseConforme === false ? 'Non conforme' : '—') }}
+              </q-chip>
+            </div>
+          </div>
+
+          <div class="text-subtitle2 q-mb-xs q-mt-sm">Distance</div>
+          <div class="row q-col-gutter-sm items-end">
             <DecimalMeasureInput
               v-model="test1000.distance_banc_m"
-              class="col-12 col-md-4"
+              class="col-6 col-md-3"
               label="Distance banc"
               @live="onTest1000DistanceBancLive"
             />
             <DecimalMeasureInput
               v-model="test1000.distance_chrono_m"
-              class="col-12 col-md-4"
+              class="col-6 col-md-3"
               label="Distance chrono"
               @live="onTest1000DistanceChronoLive"
             />
             <DecimalMeasureInput
               v-model="test1000.ecart_distance_pct"
-              class="col-12 col-md-4"
+              class="col-6 col-md-4"
               label="Écart distance (%)"
               signed-display
               @live="onTest1000EcartDistanceLive"
             />
-            <div class="col-12 col-md-6">
-              <div class="text-caption text-grey-7 q-mb-xs">Conformité vitesse</div>
-              <q-option-group :model-value="test1000VitesseConforme" :options="yesNoOptions" inline disable />
-            </div>
-            <div class="col-12 col-md-6">
-              <div class="text-caption text-grey-7 q-mb-xs">Conformité distance</div>
-              <q-option-group :model-value="test1000DistanceConforme" :options="yesNoOptions" inline disable />
+            <div class="col-6 col-md-2">
+              <div class="text-subtitle2 q-mb-xs">Conformité distance</div>
+              <q-chip
+                :color="test1000DistanceConforme === true ? 'positive' : (test1000DistanceConforme === false ? 'negative' : 'grey-5')"
+                text-color="white"
+                class="text-weight-medium"
+              >
+                {{ test1000DistanceConforme === true ? 'Conforme' : (test1000DistanceConforme === false ? 'Non conforme' : '—') }}
+              </q-chip>
             </div>
           </div>
         </q-card>
@@ -613,7 +775,14 @@
       </q-tab-panel>
     </q-tab-panels>
 
-    <div class="row q-gutter-sm q-mt-md">
+    <q-banner v-if="!currentStepValid && missingFields.length" rounded dense class="bg-warning text-dark q-mb-md">
+      <strong>Champs à compléter :</strong>
+      <ul class="q-ma-none q-pl-md">
+        <li v-for="f in missingFields" :key="f">{{ f }}</li>
+      </ul>
+    </q-banner>
+
+    <div class="row q-gutter-sm q-mt-md intervention-form-actions">
       <q-btn flat color="primary" label="Précédent" :disable="currentStep <= 1 || stepping" @click="goPrev" />
       <q-btn
         v-if="currentStep < 6"
@@ -623,17 +792,38 @@
         :loading="stepping"
         @click="goNext"
       />
-      <q-btn outline color="grey-8" :label="adminCorrectionMode ? 'Enregistrer les modifications' : 'Enregistrer brouillon'" :loading="saving" @click="saveDraft" />
+      <q-btn outline color="grey-8" :label="adminCorrectionMode ? 'Enregistrer les modifications' : 'Enregistrer brouillon'" :loading="saving" @click="handleSaveDraft" />
       <q-btn
         v-if="currentStep === 6 && !adminCorrectionMode"
         :color="nonConformRejetUiActive ? 'negative' : 'positive'"
         :label="finishButtonLabel"
         :loading="finishing"
-        :disable="!currentStepValid || stepping"
+        :disable="!currentStepValid || stepping || (!props.adminCorrectionMode && allMissingFields.length > 0)"
         @click="finish"
       />
       <q-btn v-if="showCloseButton" flat color="grey-8" label="Fermer" @click="$emit('close')" />
     </div>
+
+    <q-dialog v-model="missingFieldsDialogOpen">
+      <q-card style="min-width: 320px; max-width: 90vw">
+        <q-card-section class="row items-center q-gutter-sm">
+          <q-icon name="warning" color="warning" size="26px" />
+          <div class="text-subtitle1">Champs à compléter</div>
+        </q-card-section>
+        <q-separator />
+        <q-card-section>
+          <p class="text-body2 q-mb-sm">Les champs suivants ne sont pas encore remplis :</p>
+                    <ul class="q-ma-none q-pl-md">
+            <li v-for="f in allMissingFields" :key="f">{{ f }}</li>
+          </ul>
+          <p class="text-caption text-grey-7 q-mt-sm">Complétez tous les onglets avant d'enregistrer.</p>
+        </q-card-section>
+
+        <q-card-actions align="right">
+          <q-btn color="primary" label="Fermer" @click="missingFieldsDialogOpen = false" />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
 
     <q-dialog v-model="conflictUnavailableDialogOpen" persistent>
       <q-card style="min-width: 420px; max-width: 95vw">
@@ -1347,6 +1537,16 @@ const orderedVaiQuestions = computed(() =>
 const step1Questions = computed(() => orderedVaiQuestions.value.slice(0, 4))
 // Affiche toutes les questions VAI restantes dans l'étape 2 (plus de limite fixe à 12).
 const step2Questions = computed(() => orderedVaiQuestions.value.slice(4))
+const step1Progress = computed(() => {
+  const total = step1Questions.value.length
+  const done = step1Questions.value.filter((q) => repMap[q.id]?.reponse_ok_nok !== null && repMap[q.id]?.reponse_ok_nok !== undefined).length
+  return { done, total }
+})
+const step2Progress = computed(() => {
+  const total = step2Questions.value.length
+  const done = step2Questions.value.filter((q) => repMap[q.id]?.reponse_ok_nok !== null && repMap[q.id]?.reponse_ok_nok !== undefined).length
+  return { done, total }
+})
 const activeMateriels = computed(() =>
   (Array.isArray(materiels.value) ? materiels.value : [])
     .filter((m) => !(m?.actif === false || m?.actif === 0 || m?.actif === '0'))
@@ -1908,6 +2108,28 @@ const step6Valid = computed(() => {
   return step6PhotosComplete()
 })
 
+function isLogicalStepValid(ls) {
+  switch (ls) {
+    case 1: return step1Valid.value
+    case 2: return step2Valid.value
+    case 3: return step3Valid.value
+    case 4: return step4Valid.value
+    case 5: return step5Valid.value
+    case 6: return step6Valid.value
+    default: return true
+  }
+}
+
+function isVerifierTabDisabled(tab) {
+  if (props.adminCorrectionMode) return false
+  const idx = verifierStepOrder.value.indexOf(tab.logicalStep)
+  for (let i = 0; i < idx; i++) {
+    const ls = verifierStepOrder.value[i]
+    if (!isLogicalStepValid(ls)) return true
+  }
+  return false
+}
+
 const currentStepValid = computed(() => {
   if (props.adminCorrectionMode) return true
   switch (logicalStepAtDisplay(currentStep.value)) {
@@ -1924,6 +2146,101 @@ const currentStepValid = computed(() => {
     default:
       return step6Valid.value
   }
+})
+
+/** Champs manquants pour un onglet logique donné (retour utilisateur). */
+function missingFieldsForLogicalStep(ls) {
+  const list = []
+  if (ls === 1) {
+    if (metadataVai.conflit_interet === null) list.push("Présence de conflit d'intérêt")
+    if (!questionsValid(step1Questions.value)) list.push('Critères de conformité (toutes les questions)')
+    if (!hasValue(conditions.pression_ag)) list.push('Pression AG')
+    if (!hasValue(conditions.pression_ad)) list.push('Pression AD')
+    if (!hasValue(conditions.pression_arg)) list.push('Pression ARG')
+    if (!hasValue(conditions.pression_ard)) list.push('Pression ARD')
+    if (!hasValue(conditions.ptac_kg)) list.push('PTAC (kg)')
+    if (usurePtacEvaluation.value.allConforme !== true) list.push('Usure des pneus (PTAC)')
+    if (!usurePneusIsComplete(conditions.usure_pneus, hasValue)) list.push("Mesures d'usure par pneu")
+    if (!hasValue(conditions.marque_pneu)) list.push('Marque pneu')
+    if (!hasValue(conditions.reference_pneu)) list.push('Référence pneu')
+  } else if (ls === 2) {
+    if (!questionsValid(step2Questions.value)) list.push('Contrôles chronotachygraphe')
+    if (!hasValue(temperatureControle.value)) list.push('MESURE TEMPERATURE (°C)')
+    if (metadataVai.depose_echange_standard === null) list.push('DEPOSE POUR ECHANGE STANDARD')
+    if (metadataVai.voltage !== '12V' && metadataVai.voltage !== '24V') list.push('VOLTAGE')
+  } else if (ls === 3) {
+    if (!Array.isArray(metadataVai.equipements_codes) || metadataVai.equipements_codes.length === 0) list.push('Matériels contrôlés')
+    if (essais.compatible_etalonnage === null) list.push("Compatibilité avec plage d'étalonnage")
+    if (essais.compatible_etalonnage === false && !hasValue(essais.refus_incompatibilite)) list.push('Motif de refus')
+    if (metadataVai.inspection_sous_accreditation === null) list.push('Inspection sous accréditation')
+  } else if (ls === 4) {
+    if (!hasValue(disque.kilometrage_avant)) list.push('Kilométrage avant')
+    if (!hasValue(disque.kilometrage_apres)) list.push('Kilométrage après')
+    if (kilometrageOrderInvalid.value) list.push('Ordre des kilométrages')
+    if (!hasValue(disque.distance_parcourue)) list.push('Distance parcourue')
+    if (!step4HorlogeOk.value) list.push("Dérive d'horloge")
+    if (!hasValue(disque.distance_valeur)) list.push('Distance (valeur)')
+    if (metadataVai.distance_ecart == null) list.push('Écart distance')
+    if (!(disque.distance_conforme === true || disque.distance_conforme === false)) list.push('Distance conforme')
+  } else if (ls === 5) {
+    if (!lDansPlage1000_5000(metadataVai.metrologie_l)) list.push('L (mm)')
+    if (!metrologieLongL.value) {
+      if (!hasValue(essais.l_ins_mm)) list.push('Ld (mm)')
+      if (!hasValue(essais.l_cor_mm)) list.push('Lg (mm)')
+    }
+    if (effectiveTestsVitessePlageVp.value) {
+      if (!hasValue(essais.w_moyen)) list.push('W')
+      if (!hasValue(essais.k_ins)) list.push('k')
+    } else {
+      if (!hasValue(essais.w1)) list.push('W1')
+      if (!hasValue(essais.w2)) list.push('W2')
+      if (!hasValue(essais.w3)) list.push('W3')
+      if (!hasValue(essais.w_moyen)) list.push('W moyen')
+      if (!hasValue(essais.k_ins)) list.push('k')
+    }
+    if (!activityTestsStepComplete.value) list.push("Tests d'activité (toutes les lignes)")
+    if (!hasValue(test1000.vitesse_banc_kmh)) list.push('Vitesse banc')
+    if (!hasValue(test1000.vitesse_chrono_kmh)) list.push('Vitesse chrono')
+    if (!hasValue(test1000.ecart_vitesse_kmh)) list.push('Écart vitesse')
+    if (!hasValue(test1000.distance_banc_m)) list.push('Distance banc')
+    if (!hasValue(test1000.distance_chrono_m)) list.push('Distance chrono')
+    if (!hasValue(test1000.ecart_distance_pct)) list.push('Écart distance (%)')
+    if (test1000.conforme === null) list.push('Conformité test 1000m')
+  } else {
+    if (nonConformRejetUiActive.value) {
+      if (!nonConformRejetPhotosComplete(allInterventionPhotos.value)) list.push('Photos non-conformité')
+      if (!String(rejetMotifTerrain.value || '').trim()) list.push('Motif de non-conformité')
+    } else {
+      if (!step6PhotosComplete()) list.push('Photos obligatoires manquantes')
+    }
+  }
+  return list
+}
+
+const missingFields = computed(() => {
+  if (props.adminCorrectionMode) return []
+  const ls = logicalStepAtDisplay(currentStep.value)
+  return missingFieldsForLogicalStep(ls)
+})
+
+const allMissingFields = computed(() => {
+  if (props.adminCorrectionMode) return []
+  const out = []
+  const labels = {
+    1: 'Onglet 1',
+    2: 'Onglet 2',
+    3: 'Onglet 3',
+    4: 'Onglet 4',
+    5: 'Onglet 5',
+    6: 'Onglet 6',
+  }
+  for (let ls = 1; ls <= 6; ls++) {
+    const fields = missingFieldsForLogicalStep(ls)
+    if (fields.length) {
+      for (const f of fields) out.push(`${labels[ls]} : ${f}`)
+    }
+  }
+  return out
 })
 
 /** N’envoyer que les réponses des questions chargées pour cette prestation (évite les entrées résiduelles repMap / brouillon qui cassent `exists:questions_controle,id`). */
@@ -2035,6 +2352,16 @@ async function load() {
   } finally {
     loading.value = false
   }
+}
+
+const missingFieldsDialogOpen = ref(false)
+
+function handleSaveDraft() {
+  if (allMissingFields.value.length > 0) {
+    missingFieldsDialogOpen.value = true
+    return
+  }
+  saveDraft()
 }
 
 async function saveDraft() {
@@ -2561,8 +2888,17 @@ watch(
 <style scoped>
 .materiels-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
   gap: 10px;
+}
+
+@media (max-width: 599px) {
+  .materiels-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .materiel-item {
+    min-height: 48px;
+  }
 }
 
 .materiel-item {
@@ -2642,12 +2978,31 @@ watch(
   text-transform: uppercase;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 1023px) {
   .pneu-measure-grid {
     grid-template-columns: 1fr;
   }
   .pneu-measure-sides {
     grid-template-columns: 1fr;
+  }
+}
+
+
+@media (max-width: 1023px) {
+  /* Cibles tactiles plus grandes sur mobile/tablette */
+  .q-field--dense .q-field__control,
+  .q-btn--dense {
+    min-height: 44px;
+  }
+  .q-field__input,
+  .q-select__input {
+    font-size: 16px;
+  }
+  .q-btn:not(.q-btn--round) {
+    min-height: 44px;
+  }
+  .intervention-form-actions {
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   }
 }
 

@@ -473,6 +473,7 @@
                 <q-btn
                   outline
                   color="negative"
+                  icon="cancel"
                   label="Annuler l'affectation"
                   no-caps
                   dense
@@ -2326,6 +2327,48 @@ async function submitManagerUnassign() {
   align-items: flex-start;
   gap: 4px;
   padding: 2px 0;
+}
+
+/* Mobile : modale plein écran, colonnes uniques, cibles tactiles */
+@media (max-width: 600px) {
+  /* Cartes d'action : passage à la ligne pour éviter le débordement */
+  .demande-apercu-modify-card .q-card-section,
+  .demande-apercu-type-card .q-card-section,
+  .demande-apercu-affectation-banner > div {
+    flex-wrap: wrap;
+  }
+  .demande-apercu-modify-card .q-btn,
+  .demande-apercu-type-card .q-btn,
+  .demande-apercu-affectation-btn {
+    white-space: normal;
+    word-break: break-word;
+  }
+  .demande-apercu-card {
+    width: 100vw !important;
+    max-width: 100vw !important;
+    height: 100vh !important;
+    max-height: 100vh !important;
+    border-radius: 0 !important;
+    margin: 0 !important;
+  }
+  .demande-apercu-installer-kv,
+  .demande-apercu-doc-grid {
+    grid-template-columns: 1fr;
+  }
+  .demande-apercu-action-btn,
+  .demande-apercu-doc-btn,
+  .demande-apercu-affectation-btn,
+  .demande-apercu-modify-btn,
+  .demande-apercu-type-btn {
+    min-height: 44px;
+    width: 100%;
+  }
+  .demande-apercu-actions {
+    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+  .demande-apercu-toolbar-action {
+    min-height: 44px;
+  }
 }
 
 </style>

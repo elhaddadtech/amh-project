@@ -1,5 +1,9 @@
 <template>
   <div class="demandes-page">
+  <q-banner v-if="demandeStore.offlineMode" class="bg-warning text-dark q-mb-md" rounded>
+    <template #avatar><q-icon name="cloud_off" /></template>
+    Mode hors-ligne : affichage des dernières demandes en cache. Les modifications seront synchronisées au retour du réseau.
+  </q-banner>
   <div class="row items-center q-mb-md">
     <div class="text-h5 col demandes-page__title">{{ pageTitle }}</div>
     <q-btn
@@ -15,26 +19,8 @@
 
   <CreateDemandeModal v-model="createOpen" @created="onDemandeCreated" />
 
-  <!-- Installateur / vérificateur : bascule rapide À traiter vs Traitées. Autres rôles : onglets standards. -->
-  <div v-if="isTechRole" class="row items-center justify-between q-mb-md">
-    <q-btn-toggle
-      :model-value="isVerifierTreatedView ? 'traitees' : 'a_traiter'"
-      no-caps
-      rounded
-      unelevated
-      toggle-color="primary"
-      color="grey-2"
-      text-color="grey-8"
-      style="border: 1px solid var(--border); min-height: 38px;"
-      :options="[
-        { label: 'Demandes à traiter', value: 'a_traiter', icon: 'pending_actions' },
-        { label: 'Demandes traitées', value: 'traitees', icon: 'task_alt' },
-      ]"
-      @update:model-value="(val) => $router.push(val === 'traitees' ? '/demandes-traitees' : '/demandes')"
-    />
-  </div>
 
-  <q-tabs v-if="!isVerifierTreatedView && !isTechRole" v-model="tab" dense align="left" class="q-mb-md">
+  <q-tabs v-if="!isTechRole" v-model="tab" dense align="left" class="q-mb-md">
     <q-tab name="toutes" label="Toutes" />
     <q-tab name="installation_vai" label="Inst+VAI" />
     <q-tab name="vp" label="VP" />
@@ -185,7 +171,42 @@
     </div>
   </div>
 
-  <div class="demandes-table-wrap">
+  <div v-if="isTechRole && isMobile" class="tech-mobile-list q-mb-md">
+    <div
+      v-for="d in rows"
+      :key="d.id"
+      class="tech-mobile-card"
+      @click="openTraitement(d.id)"
+    >
+      <div class="row items-center justify-between q-mb-xs">
+        <span class="text-weight-bold">{{ demandeNumeroOrdreServiceAffiche(d) }}</span>
+        <BadgeStatut :statut="d.statut" />
+      </div>
+      <div class="text-caption text-grey-7 q-mb-xs">{{ formatDateFr(d.date_demande) }}</div>
+      <div class="row items-center q-gutter-x-xs q-mb-xs">
+        <q-icon name="directions_car" size="16px" color="grey-6" />
+        <span class="text-weight-medium">{{ displayUpperText(d.vehicule?.immatriculation) }}</span>
+      </div>
+      <div class="text-caption text-grey-7 q-mb-sm">{{ displayUpperText(proprietaireColonneListe(d)) }}</div>
+      <div class="row items-center justify-between">
+        <q-badge rounded outline color="primary" class="q-px-sm">{{ typeBadgeCode(d) }}</q-badge>
+        <q-btn
+          unelevated
+          dense
+          no-caps
+          size="sm"
+          color="primary"
+          :icon="authStore.hasRole('installateur') ? 'build' : 'fact_check'"
+          :label="authStore.hasRole('installateur') ? 'Installer' : 'Vérifier'"
+          @click.stop="openTraitement(d.id)"
+        />
+      </div>
+    </div>
+    <div v-if="!rows.length" class="demandes-empty q-pa-xl text-center">
+      {{ 'Aucune demande assignée' }}
+    </div>
+  </div>
+  <div v-else class="demandes-table-wrap">
     <q-table
       flat
       bordered
@@ -327,8 +348,7 @@
           <div class="row items-center no-wrap justify-end q-gutter-xs">
             <template v-if="isTechRole">
               <q-btn
-                v-if="!isVerifierTreatedView"
-                unelevated
+                            unelevated
                 dense
                 no-caps
                 size="sm"
@@ -344,7 +364,6 @@
                 </q-tooltip>
               </q-btn>
               <q-btn
-                v-else
                 flat
                 dense
                 no-caps
@@ -674,10 +693,10 @@
         <div v-else class="full-width column flex-center q-pa-xl text-grey-7 empty-table-state">
           <q-icon name="event_available" size="56px" color="grey-4" class="q-mb-md" />
           <div class="text-subtitle1 text-weight-medium text-grey-8 text-center q-mb-xs">
-            {{ isTechRole ? (isVerifierTreatedView ? "Aucune demande traitée" : "Aucune demande assignée") : "Aucune demande pour aujourd'hui" }}
+            {{ isTechRole ? "Aucune demande assignée" : "Aucune demande pour aujourd'hui" }}
           </div>
           <div class="text-caption text-grey-6 q-mb-md text-center" style="max-width: 440px; margin-left: auto; margin-right: auto;">
-            {{ isTechRole ? (isVerifierTreatedView ? "Aucune demande traitée dans votre historique pour le moment." : (authStore.hasRole('installateur') ? "Aucune demande d'installation ne vous est assignée pour le moment." : "Aucune demande de vérification ne vous est assignée pour le moment.")) : "Aucune demande n'a encore été créée pour la journée en cours." }}
+            {{ isTechRole ? (authStore.hasRole('installateur') ? "Aucune demande d'installation ne vous est assignée pour le moment." : "Aucune demande de vérification ne vous est assignée pour le moment.") : "Aucune demande n'a encore été créée pour la journée en cours." }}
           </div>
           <q-btn
             v-if="authStore.hasRole(['admin', 'dv'])"
@@ -829,6 +848,7 @@ import { prefetchDemandeTypes } from '../utils/demandeTypesCache'
 import { prefetchDemandeDetail } from '../utils/demandeDetailCache'
 import { formatCertificatNumeroAffichage, formatDocumentNumeroAnneeCourte } from '../utils/certificatNumeroDisplay'
 import AppDateField from '../components/ui/AppDateField.vue'
+import BadgeStatut from '../components/ui/BadgeStatut.vue'
 import LazyModalLoader from '../components/ui/LazyModalLoader.vue'
 import {
   formatDateFr,
@@ -897,12 +917,12 @@ const $q = useQuasar()
 const route = useRoute()
 const canViewOrdreService = computed(() => !authStore.hasRole(['installateur', 'verificateur']))
 const isTechRole = computed(() => authStore.hasRole(['installateur', 'verificateur']))
+const isMobile = computed(() => $q.screen.lt.md)
 const isRtsRole = computed(() => authStore.hasRole(['rts', 'sous_rts']))
 const isAdminRole = computed(() => authStore.hasRole('admin'))
 const canExportExcel = computed(() => authStore.hasRole(['admin', 'dv', 'rts', 'sous_rts']))
 const canVoirSignaleesReaffectation = computed(() => authStore.hasRole(['admin', 'dv']))
-const isVerifierTreatedView = computed(() => props.viewMode === 'treated_verificateur')
-const pageTitle = computed(() => (isVerifierTreatedView.value ? 'Demandes traitées' : 'Demandes'))
+const pageTitle = computed(() => 'Demandes')
 const searchTypeFieldClass = 'col-12 col-md-2'
 const searchFieldClass = computed(() => {
   if (isTechRole.value) return 'col-12 col-md-6'
@@ -1099,7 +1119,7 @@ const techColumns = computed(() => [
   { name: 'type', label: 'Prestation', field: (r) => r.demande_type?.code, align: 'left' },
   {
     name: 'decision_rts',
-    label: isVerifierTreatedView.value ? 'Statut / Décision RTC' : 'Statut',
+    label: 'Statut',
     field: (r) => decisionRtsColonne(r),
     align: 'left',
   },
@@ -1151,7 +1171,6 @@ function setViewCache(key, snap) {
 
 function currentScope() {
   if (!isTechRole.value) return null
-  if (isVerifierTreatedView.value) return 'technicien_traitees'
   if (authStore.hasRole('verificateur')) return 'verificateur_non_traitees'
   if (authStore.hasRole('installateur')) return 'technicien_non_traitees'
   return null
@@ -1242,6 +1261,7 @@ function buildListFilterParams(tabName = tab.value) {
     scope: scope || undefined,
     q: qApi || undefined,
     search_type: searchType.value || undefined,
+    
   }
 }
 
@@ -2025,4 +2045,15 @@ useDataRefreshListener(refresh)
   color: var(--text-secondary);
 }
 
+.tech-mobile-list {
+  display: grid;
+  gap: 12px;
+}
+.tech-mobile-card {
+  background: var(--bg-secondary, #fff);
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 12px;
+  padding: 14px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
 </style>

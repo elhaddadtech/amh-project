@@ -2561,6 +2561,51 @@ class DemandeController extends Controller {
     return new DemandeResource($demande->fresh());
   }
 
+  /**
+   * Marquage non conforme depuis le terrain (installateur / vérificateur) lorsque les données
+   * véhicule / chronotachygraphe ressaisies ne correspondent pas à la création de la demande.
+   */
+  public function marquerNonConformeTerrain(Request $request, Demande $demande): DemandeResource | \Illuminate\Http\JsonResponse {
+    $this->authorize('marquerNonConformeTerrain', $demande);
+
+    $data = $request->validate([
+      'description' => ['nullable', 'string'],
+    ]);
+
+    $demande->refresh();
+
+    if (!in_array($demande->statut, ['en_cours', 'en_attente_affectation'], true)) {
+      return response()->json(['message' => 'Cette demande ne peut plus être marquée non conforme depuis le terrain.'], 422);
+    }
+
+    $old                      = $demande->statut;
+    $demande->statut          = 'rejetee';
+    $demande->rejet_categorie = 'nok';
+    $demande->assigned_to     = null;
+    $demande->save();
+
+    \App\Models\RejetDemande::query()->create([
+      'demande_id'              => $demande->id,
+      'workflow_affectation_id' => null,
+      'cause_id'                => null,
+      'description'             => $data['description'] ?? 'Données véhicule / chronotachygraphe non conformes à la création de la demande.',
+      'commentaire_rejeteur'    => null,
+      'peut_etre_ressoumis'     => false,
+      'rejete_par'              => $request->user()->id,
+    ]);
+
+    $this->recordHistorique($demande, $old, $demande->statut, $request->user()->id, 'Marqué NOK (terrain)');
+    $this->clearDemandeNotifications($demande);
+
+    return response()->json([
+      'data' => [
+        'id' => $demande->id,
+        'statut' => $demande->statut,
+        'rejet_categorie' => $demande->rejet_categorie,
+      ],
+    ]);
+  }
+
   public function reaffecter(Request $request, Demande $demande): DemandeResource | \Illuminate\Http\JsonResponse {
     $this->authorize('reaffecterApresRejet', $demande);
 

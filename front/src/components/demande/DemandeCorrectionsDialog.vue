@@ -168,8 +168,8 @@
                   dense
                   class="corr-warn-banner q-mb-sm"
                 >
-                  Saisissez à nouveau la <strong>marque</strong>, l’<strong>immatriculation</strong> et le
-                  <strong>N° de châssis</strong> (identiques à la création de la demande). Les autres champs restent modifiables.
+                  Saisissez à nouveau <strong>toutes les données du véhicule</strong> (marque, propriétaire,
+                  immatriculation, N° de châssis, date de MEC, type) — identiques à la création de la demande.
                 </q-banner>
 
                 <q-banner
@@ -208,8 +208,6 @@
                       outlined
                       dense
                       label="Marque *"
-                      :error="fieldTechReverificationMode && vehiculeFieldContradictionKey('marque')"
-                      :error-message="fieldTechReverificationMode && vehiculeFieldContradictionKey('marque') ? 'Ne correspond pas à la création' : undefined"
                     />
                   </div>
                   <div class="col-12 col-md-6">
@@ -221,8 +219,6 @@
                       outlined
                       dense
                       label="Immatriculation *"
-                      :error="fieldTechReverificationMode && vehiculeFieldContradictionKey('immatriculation')"
-                      :error-message="fieldTechReverificationMode && vehiculeFieldContradictionKey('immatriculation') ? 'Ne correspond pas à la création' : undefined"
                     />
                   </div>
                   <div class="col-12 col-md-6">
@@ -231,17 +227,24 @@
                       outlined
                       dense
                       label="N° du châssis *"
-                      :error="fieldTechReverificationMode && vehiculeFieldContradictionKey('numero_chassis')"
-                      :error-message="fieldTechReverificationMode && vehiculeFieldContradictionKey('numero_chassis') ? 'Ne correspond pas à la création' : undefined"
                       @update:model-value="(val) => { form.vehicule.numero_chassis = sanitizeChassisVinInput(val) }"
                       @blur="form.vehicule.numero_chassis = normalizeChassisVinForStorage(form.vehicule.numero_chassis)"
                     />
                   </div>
                   <div class="col-12 col-md-6">
-                    <AppDateField v-model="form.vehicule.date_mec" label="Date de MEC *" />
+                    <AppDateField
+                      v-model="form.vehicule.date_mec"
+                      label="Date de MEC *"
+                    />
                   </div>
                   <div class="col-12 col-md-6">
-                    <q-input v-model="form.vehicule.type_vehicule" outlined dense label="Type véhicule" hint="RAS si sans objet" />
+                    <q-input
+                      v-model="form.vehicule.type_vehicule"
+                      outlined
+                      dense
+                      label="Type véhicule"
+                      hint="RAS si sans objet"
+                    />
                   </div>
                   <div class="col-12 col-md-6">
                     <q-input
@@ -308,8 +311,8 @@
                   dense
                   class="corr-warn-banner q-mb-sm"
                 >
-                  Saisissez à nouveau le <strong>N° de série</strong>, le <strong>type</strong> et le
-                  <strong>N° d’homologation</strong> (identiques à la création de la demande).
+                  Saisissez à nouveau <strong>toutes les données du chronotachygraphe</strong> (marque, type,
+                  N° de série, année de fabrication, V max, N° d’homologation) — identiques à la création de la demande.
                 </q-banner>
 
                 <q-banner
@@ -363,8 +366,6 @@
                       outlined
                       dense
                       :label="'N° de série' + chronoReqMark"
-                      :error="fieldTechReverificationMode && chronoFieldContradictionKey('numero_serie')"
-                      :error-message="fieldTechReverificationMode && chronoFieldContradictionKey('numero_serie') ? FIELD_VERIFY_ERROR_MSG : undefined"
                     />
                   </div>
                   <div class="col-12">
@@ -380,8 +381,6 @@
                       class="full-width"
                       :options="filteredTypes"
                       :disable="!isFieldTechRole && !form.chrono.marque"
-                      :error="fieldTechReverificationMode && chronoFieldContradictionKey('type_modele')"
-                      :error-message="fieldTechReverificationMode && chronoFieldContradictionKey('type_modele') ? FIELD_VERIFY_ERROR_MSG : undefined"
                       behavior="menu"
                       popup-content-class="corr-select-popup"
                       @filter="filterTypes"
@@ -430,8 +429,6 @@
                       :label="'N° homologation' + chronoReqMark"
                       :options="filteredHomolog"
                       :disable="!isFieldTechRole && !form.chrono.marque"
-                      :error="fieldTechReverificationMode && chronoFieldContradictionKey('numero_homologation')"
-                      :error-message="fieldTechReverificationMode && chronoFieldContradictionKey('numero_homologation') ? FIELD_VERIFY_ERROR_MSG : undefined"
                       behavior="menu"
                       popup-content-class="corr-select-popup"
                       @filter="filterHomolog"
@@ -519,9 +516,34 @@
         >
           <q-tooltip v-if="saveDisabledReason">{{ saveDisabledReason }}</q-tooltip>
         </q-btn>
+
       </q-card-actions>
       <q-card-actions v-else align="right" class="corr-foot q-px-md q-py-sm">
         <q-btn flat label="Fermer" color="grey-8" @click="close" />
+      </q-card-actions>
+    </q-card>
+  </q-dialog>
+
+  <q-dialog v-model="showMismatchModal" persistent>
+    <q-card style="min-width: 320px; max-width: 560px">
+      <q-card-section class="row items-center q-pb-none">
+        <q-icon name="warning" color="warning" size="24px" class="q-mr-sm" />
+        <div class="text-h6">Informations non identiques</div>
+        <q-space />
+        <q-btn icon="close" flat round dense v-close-popup />
+      </q-card-section>
+      <q-card-section class="text-body2">
+        Les informations ressaisies ne correspondent pas à celles de la création de la demande :
+        <ul class="q-mt-sm">
+          <li v-for="(r, i) in mismatchRows" :key="i">
+            <strong>{{ r.tab }} — {{ r.label }}</strong> :
+            saisi « {{ r.entered }} » ≠ création « {{ r.expected }} »
+          </li>
+        </ul>
+      </q-card-section>
+      <q-card-actions align="right">
+        <q-btn flat label="Corriger" color="primary" :loading="saving" @click="corrigerMismatch" />
+        <q-btn flat label="Marqué NOK" color="negative" :loading="saving" @click="marquerNokMismatch" />
       </q-card-actions>
     </q-card>
   </q-dialog>
@@ -563,15 +585,24 @@ import { WIZARD_META_VERIFICATEUR_FICHE_TERRAIN_OK } from '../../utils/demandeDa
 import { invalidateDemandeReportDataCacheByDemandeId } from '../../utils/demandeReportDataCache'
 import { invalidateDemandePdfBlobCacheByDemandeId } from '../../utils/ordreServicePdfActions'
 
+const FIELD_VEHICULE_REQUIRED_KEYS = ['marque', 'immatriculation', 'numero_chassis']
+
 const FIELD_VEHICULE_VERIFY_KEYS = [
   { key: 'marque', label: 'Marque' },
   { key: 'immatriculation', label: 'Immatriculation' },
   { key: 'numero_chassis', label: 'N° du châssis' },
+  { key: 'date_mec', label: 'Date de MEC' },
+  { key: 'type_vehicule', label: 'Type véhicule' },
 ]
 
+const FIELD_CHRONO_REQUIRED_KEYS = ['numero_serie', 'type_modele', 'numero_homologation']
+
 const FIELD_CHRONO_VERIFY_KEYS = [
-  { key: 'numero_serie', label: 'N° de série' },
+  { key: 'marque', label: 'Marque' },
   { key: 'type_modele', label: 'Type' },
+  { key: 'numero_serie', label: 'N° de série' },
+  { key: 'annee_fabrication', label: 'Année de fabrication' },
+  { key: 'v_max', label: 'V max' },
   { key: 'numero_homologation', label: 'N° homologation' },
 ]
 
@@ -710,14 +741,20 @@ const showDemandeSaveActions = computed(() => !isInterventionTab.value)
 /** Valeurs véhicule à la création (référence pour détecter les contradictions). */
 const vehiculeCreationBaseline = ref({
   marque: '',
+  proprietaire: '',
   immatriculation: '',
   numero_chassis: '',
+  date_mec: '',
+  type_vehicule: '',
 })
 
 /** Valeurs chrono à la création (référence installateur / vérificateur). */
 const chronoCreationBaseline = ref({
-  numero_serie: '',
+  marque: '',
   type_modele: '',
+  numero_serie: '',
+  annee_fabrication: '',
+  v_max: '',
   numero_homologation: '',
 })
 
@@ -887,15 +924,25 @@ function disp(v) {
 
 function extractVehiculeBaselineFromDemande(demande) {
   if (!demande) {
-    return { marque: '', immatriculation: '', numero_chassis: '' }
+    return {
+      marque: '',
+      proprietaire: '',
+      immatriculation: '',
+      numero_chassis: '',
+      date_mec: '',
+      type_vehicule: '',
+    }
   }
   const meta = demande.wizard_metadata?.vehicule || {}
   const v = demande.vehicule || {}
   const chassisRaw = String(v.numero_chassis ?? meta.numero_chassis ?? '').trim()
   return {
     marque: String(v.marque ?? meta.marque ?? '').trim(),
+    proprietaire: String(v.proprietaire ?? meta.proprietaire ?? '').trim(),
     immatriculation: String(v.immatriculation ?? meta.immatriculation ?? '').trim(),
     numero_chassis: normalizeChassisVinForStorage(chassisRaw) || chassisRaw.toUpperCase(),
+    date_mec: v.date_mec ? String(v.date_mec).slice(0, 10) : String(meta.date_mec ?? '').slice(0, 10),
+    type_vehicule: String(v.type_vehicule ?? meta.type_vehicule ?? '').trim(),
   }
 }
 
@@ -904,6 +951,9 @@ function normVehiculeFieldForCompare(key, value) {
   if (!s) return ''
   if (key === 'numero_chassis') {
     return normalizeChassisVinForStorage(s) || s.toUpperCase()
+  }
+  if (key === 'date_mec') {
+    return s.slice(0, 10)
   }
   return s.toLowerCase()
 }
@@ -914,18 +964,43 @@ function vehiculeFieldContradictionKey(key) {
 
 function extractChronoBaselineFromDemande(demande) {
   if (!demande) {
-    return { numero_serie: '', type_modele: '', numero_homologation: '' }
+    return {
+      marque: '',
+      type_modele: '',
+      numero_serie: '',
+      annee_fabrication: '',
+      v_max: '',
+      numero_homologation: '',
+    }
   }
   const mc = demande.wizard_metadata?.chronotachygraphe || {}
   const ch = demande.chronotachygraphe || {}
   return {
-    numero_serie: String(ch.numero_serie ?? mc.numero_serie ?? '').trim(),
+    marque: String(ch.marque ?? mc.marque ?? '').trim(),
     type_modele: String(ch.type_modele ?? mc.type ?? mc.type_modele ?? '').trim(),
+    numero_serie: String(ch.numero_serie ?? mc.numero_serie ?? '').trim(),
+    annee_fabrication:
+      ch?.annee_fabrication != null && ch.annee_fabrication !== ''
+        ? ch.annee_fabrication
+        : mc.annee_fabrication != null && mc.annee_fabrication !== ''
+          ? mc.annee_fabrication
+          : '',
+    v_max:
+      ch?.v_max != null && ch.v_max !== ''
+        ? ch.v_max
+        : mc.v_max != null && mc.v_max !== ''
+          ? mc.v_max
+          : '',
     numero_homologation: String(ch.numero_homologation ?? mc.numero_homologation ?? '').trim(),
   }
 }
 
-function normChronoFieldForCompare(value) {
+function normChronoFieldForCompare(key, value) {
+  if (key === 'annee_fabrication' || key === 'v_max') {
+    if (value == null || value === '') return ''
+    const n = Number(value)
+    return Number.isFinite(n) ? String(n) : String(value).trim().toLowerCase()
+  }
   return String(value ?? '').trim().toLowerCase()
 }
 
@@ -939,18 +1014,20 @@ const vehiculeContradictions = computed(() => {
   const cur = form.value?.vehicule || {}
   const rows = []
   for (const { key, label } of FIELD_VEHICULE_VERIFY_KEYS) {
-    const entered = String(cur[key] ?? '').trim()
+    const enteredRaw = cur[key]
+    const entered = key === 'date_mec' ? String(enteredRaw ?? '').trim() : String(enteredRaw ?? '').trim()
     if (!entered) continue
-    const expectedRaw = String(base[key] ?? '').trim()
-    if (!expectedRaw) continue
-    const enteredNorm = normVehiculeFieldForCompare(key, entered)
+    const expectedRaw = base[key]
+    const expectedStr = key === 'date_mec' ? String(expectedRaw ?? '').trim() : String(expectedRaw ?? '').trim()
+    if (!expectedStr) continue
+    const enteredNorm = normVehiculeFieldForCompare(key, enteredRaw)
     const expectedNorm = normVehiculeFieldForCompare(key, expectedRaw)
     if (enteredNorm !== expectedNorm) {
       rows.push({
         key,
         label,
         entered,
-        expected: expectedRaw,
+        expected: expectedStr,
       })
     }
   }
@@ -960,7 +1037,14 @@ const vehiculeContradictions = computed(() => {
 const fieldRoleVehiculeKeysIncomplete = computed(() => {
   if (!fieldTechReverificationMode.value) return false
   const v = form.value?.vehicule || {}
-  return FIELD_VEHICULE_VERIFY_KEYS.some(({ key }) => !String(v[key] ?? '').trim())
+  const base = vehiculeCreationBaseline.value || {}
+  return FIELD_VEHICULE_VERIFY_KEYS.some(({ key }) => {
+    const baselineVal = String(base[key] ?? '').trim()
+    const required = FIELD_VEHICULE_REQUIRED_KEYS.includes(key) || baselineVal !== ''
+    if (!required) return false
+    const val = v[key]
+    return !String(val ?? '').trim()
+  })
 })
 
 const chronoContradictions = computed(() => {
@@ -969,12 +1053,14 @@ const chronoContradictions = computed(() => {
   const cur = form.value?.chrono || {}
   const rows = []
   for (const { key, label } of FIELD_CHRONO_VERIFY_KEYS) {
-    const entered = String(cur[key] ?? '').trim()
+    const enteredRaw = cur[key]
+    const entered = String(enteredRaw ?? '').trim()
     if (!entered) continue
-    const expectedRaw = String(base[key] ?? '').trim()
-    if (!expectedRaw) continue
-    if (normChronoFieldForCompare(entered) !== normChronoFieldForCompare(expectedRaw)) {
-      rows.push({ key, label, entered, expected: expectedRaw })
+    const expectedRaw = base[key]
+    const expectedStr = String(expectedRaw ?? '').trim()
+    if (!expectedStr) continue
+    if (normChronoFieldForCompare(key, enteredRaw) !== normChronoFieldForCompare(key, expectedRaw)) {
+      rows.push({ key, label, entered, expected: expectedStr })
     }
   }
   return rows
@@ -983,41 +1069,61 @@ const chronoContradictions = computed(() => {
 const fieldRoleChronoKeysIncomplete = computed(() => {
   if (!fieldTechReverificationMode.value) return false
   const c = form.value?.chrono || {}
-  return FIELD_CHRONO_VERIFY_KEYS.some(({ key }) => !String(c[key] ?? '').trim())
+  const base = chronoCreationBaseline.value || {}
+  return FIELD_CHRONO_VERIFY_KEYS.some(({ key }) => {
+    const baselineVal = String(base[key] ?? '').trim()
+    const required = FIELD_CHRONO_REQUIRED_KEYS.includes(key) || baselineVal !== ''
+    if (!required) return false
+    const val = c[key]
+    if (key === 'annee_fabrication' || key === 'v_max') {
+      return val == null || val === '' || String(val).trim() === ''
+    }
+    return !String(val ?? '').trim()
+  })
 })
 
 const canSaveCorrections = computed(() => {
   if (!props.demande) return false
+  return missingFieldLabelsForSave.value.length === 0
+})
+
+const missingFieldLabelsForSave = computed(() => {
+  const out = []
   if (isFieldTechRole.value) {
     const km = parseDecimalInput(form.value.distance_parcourue)
-    if (km === null || km < 0) return false
+    if (km === null || km < 0) out.push('Kilométrage parcouru (km)')
   }
-  if (!fieldTechReverificationMode.value) return true
-  if (fieldRoleVehiculeKeysIncomplete.value) return false
-  if (vehiculeContradictions.value.length > 0) return false
-  if (fieldRoleChronoKeysIncomplete.value) return false
-  if (chronoContradictions.value.length > 0) return false
-  return true
+  if (fieldTechReverificationMode.value) {
+    const v = form.value?.vehicule || {}
+    const baseV = vehiculeCreationBaseline.value || {}
+    for (const { key, label } of FIELD_VEHICULE_VERIFY_KEYS) {
+      const baselineVal = String(baseV[key] ?? '').trim()
+      const required = FIELD_VEHICULE_REQUIRED_KEYS.includes(key) || baselineVal !== ''
+      if (!required) continue
+      const val = v[key]
+      const empty = (key === 'date_mec') ? !String(val ?? '').trim() : !String(val ?? '').trim()
+      if (empty) out.push(`Véhicule — ${label}`)
+    }
+    const c = form.value?.chrono || {}
+    const baseC = chronoCreationBaseline.value || {}
+    for (const { key, label } of FIELD_CHRONO_VERIFY_KEYS) {
+      const baselineVal = String(baseC[key] ?? '').trim()
+      const required = FIELD_CHRONO_REQUIRED_KEYS.includes(key) || baselineVal !== ''
+      if (!required) continue
+      const val = c[key]
+      const empty = (key === 'annee_fabrication' || key === 'v_max')
+        ? (val == null || val === '' || String(val).trim() === '')
+        : !String(val ?? '').trim()
+      if (empty) out.push(`Chrono — ${label}`)
+    }
+  }
+  return out
 })
 
 const saveDisabledReason = computed(() => {
   if (!props.demande) return 'Aucune demande chargée'
-  if (isFieldTechRole.value) {
-    const km = parseDecimalInput(form.value.distance_parcourue)
-    if (km === null || km < 0) return 'Saisissez le kilométrage parcouru (km).'
-  }
-  if (!fieldTechReverificationMode.value) return ''
-  if (fieldRoleVehiculeKeysIncomplete.value) {
-    return 'Saisissez la marque, l’immatriculation et le N° de châssis.'
-  }
-  if (vehiculeContradictions.value.length > 0) {
-    return 'Corrigez les contradictions véhicule avec la création de la demande.'
-  }
-  if (fieldRoleChronoKeysIncomplete.value) {
-    return 'Saisissez le N° de série, le type et le N° d’homologation.'
-  }
-  if (chronoContradictions.value.length > 0) {
-    return 'Corrigez les contradictions chrono avec la création de la demande.'
+  if (missingFieldLabelsForSave.value.length > 0) {
+    return 'Champs manquants : ' + missingFieldLabelsForSave.value.join(', ')
   }
   return ''
 })
@@ -1195,9 +1301,14 @@ function resetForm() {
     form.value.vehicule.marque = ''
     form.value.vehicule.immatriculation = ''
     form.value.vehicule.numero_chassis = ''
+    form.value.vehicule.date_mec = ''
+    form.value.vehicule.type_vehicule = ''
     chronoCreationBaseline.value = extractChronoBaselineFromDemande(props.demande)
-    form.value.chrono.numero_serie = ''
+    form.value.chrono.marque = ''
     form.value.chrono.type_modele = ''
+    form.value.chrono.numero_serie = ''
+    form.value.chrono.annee_fabrication = undefined
+    form.value.chrono.v_max = undefined
     form.value.chrono.numero_homologation = ''
   } else if (isFieldTechRole.value) {
     vehiculeCreationBaseline.value = extractVehiculeBaselineFromDemande(props.demande)
@@ -1444,7 +1555,70 @@ function ruleDistanceParcourueObligatoire(v) {
   return true
 }
 
+const showMismatchModal = ref(false)
+
+const mismatchRows = computed(() => {
+  const rows = []
+  for (const r of vehiculeContradictions.value) {
+    rows.push({ tab: 'Véhicule', label: r.label, entered: r.entered, expected: r.expected })
+  }
+  for (const r of chronoContradictions.value) {
+    rows.push({ tab: 'Chrono', label: r.label, entered: r.entered, expected: r.expected })
+  }
+  return rows
+})
+
 async function save() {
+  if (!props.demande?.id) return
+  if (!canSaveCorrections.value) {
+    if (saveDisabledReason.value) notify.error(saveDisabledReason.value)
+    if (isFieldTechRole.value) {
+      if (fieldRoleChronoKeysIncomplete.value || chronoContradictions.value.length > 0) {
+        tab.value = '3'
+      } else {
+        tab.value = '2'
+      }
+    }
+    return
+  }
+  syncDistanceParcourueToForm()
+  const kmParcouru = parseDecimalInput(form.value.distance_parcourue)
+  if (kmParcouru === null || kmParcouru < 0) {
+    notify.error('Le kilométrage parcouru (km) est obligatoire (ex. 4000 ou 400,5).')
+    tab.value = '2'
+    return
+  }
+  if (isFieldTechRole.value && fieldTechReverificationMode.value && mismatchRows.value.length > 0) {
+    showMismatchModal.value = true
+    return
+  }
+  await saveNow()
+}
+
+async function corrigerMismatch() {
+  showMismatchModal.value = false
+  await saveNow()
+}
+
+async function marquerNokMismatch() {
+  showMismatchModal.value = false
+  saving.value = true
+  try {
+    const updated = await demandeStore.marquerNonConforme(props.demande.id, {
+      description: 'Données véhicule / chronotachygraphe non conformes à la création de la demande.',
+    })
+    notify.success('Demande marquée non conforme.')
+    emit('saved', updated)
+    close()
+  } catch (e) {
+    const msg = e?.response?.data?.message
+    notify.error(msg || 'Marquage impossible.')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function saveNow() {
   if (!props.demande?.id) return
   if (!canSaveCorrections.value) {
     if (saveDisabledReason.value) notify.error(saveDisabledReason.value)

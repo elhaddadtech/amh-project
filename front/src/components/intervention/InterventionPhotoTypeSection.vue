@@ -8,6 +8,13 @@
       </q-badge>
       <q-spinner v-if="uploading" color="primary" size="20px" />
     </div>
+    <q-linear-progress
+      v-if="minCount > 0"
+      :value="Math.min(savedCount / minCount, 1)"
+      :color="countOk ? 'positive' : 'primary'"
+      class="q-mb-md"
+      rounded
+    />
 
     <q-file
       outlined
@@ -26,7 +33,7 @@
       dense
       icon="photo_camera"
       label="Prendre une photo"
-      class="q-mb-md"
+      class="q-mb-md mobile-camera-btn"
       :disable="uploading"
       @click="emit('take-camera')"
     />
@@ -57,20 +64,6 @@
               round
               size="sm"
               color="primary"
-              icon="print"
-              aria-label="Imprimer l'image"
-              :disable="!photo?.url && photo?.id == null"
-              :loading="printingPhotoKey === photoDownloadKey(photo)"
-              @click.stop="printPhoto(photo)"
-            >
-              <q-tooltip>Imprimer l'image</q-tooltip>
-            </q-btn>
-            <q-btn
-              flat
-              dense
-              round
-              size="sm"
-              color="primary"
               icon="download"
               aria-label="Télécharger l'image"
               :disable="!photo?.url && photo?.id == null"
@@ -89,6 +82,7 @@
               :loading="deletingPhotoIds.includes(photo.id)"
               :disable="uploading"
               @click="emit('delete', photo)"
+              class="mobile-delete-btn"
             />
           </q-card-actions>
         </q-card>
@@ -133,10 +127,37 @@ const badgeLabel = computed(() => {
   return `${savedCount.value} / ${props.minCount} minimum`
 })
 
-function onFilesPicked(value) {
+async function compressImage(file) {
+  if (!file || !file.type || !file.type.startsWith('image/')) return file
+  try {
+    const bitmap = await createImageBitmap(file)
+    const maxDim = 1920
+    let { width, height } = bitmap
+    if (width > maxDim || height > maxDim) {
+      const scale = maxDim / Math.max(width, height)
+      width = Math.round(width * scale)
+      height = Math.round(height * scale)
+    }
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    const ctx = canvas.getContext('2d')
+    ctx.drawImage(bitmap, 0, 0, width, height)
+    bitmap.close()
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.8))
+    if (!blob) return file
+    const name = (file.name || 'photo').replace(/\.[^.]+$/, '') + '.jpg'
+    return new File([blob], name, { type: 'image/jpeg', lastModified: Date.now() })
+  } catch (e) {
+    return file
+  }
+}
+
+async function onFilesPicked(value) {
   const list = (Array.isArray(value) ? value : value ? [value] : []).filter((f) => f instanceof File)
   if (!list.length) return
-  emit('files-picked', list)
+  const compressed = await Promise.all(list.map((f) => compressImage(f)))
+  emit('files-picked', compressed)
 }
 
 const viewerOpen = ref(false)
@@ -186,5 +207,31 @@ async function printPhoto(photo) {
 <style scoped>
 .intervention-photo-section {
   border-color: var(--border, rgba(255, 255, 255, 0.12));
+}
+
+@media (max-width: 1023px) {
+  /* Cibles tactiles plus grandes sur mobile/tablette */
+  .intervention-photo-section .q-field--dense .q-field__control,
+  .intervention-photo-section .q-btn--dense {
+    min-height: 44px;
+  }
+  .intervention-photo-section .q-field__input,
+  .intervention-photo-section .q-select__input {
+    font-size: 16px;
+  }
+  .mobile-camera-btn {
+    width: 100%;
+    min-height: 48px;
+    font-size: 16px;
+  }
+  .intervention-photo-section .q-btn--round {
+    min-width: 40px;
+    min-height: 40px;
+  }
+  .mobile-delete-btn {
+    width: 100%;
+    min-height: 44px;
+    justify-content: center;
+  }
 }
 </style>

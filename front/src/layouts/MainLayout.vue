@@ -3,7 +3,7 @@
     <q-header class="header-bar">
       <q-toolbar :class="{ 'toolbar--signature-only': isSignatureOnlyLayout }">
         <q-btn
-          v-if="!isSignatureOnlyLayout"
+          v-if="!isSignatureOnlyLayout && !isTechMobileNav"
           flat
           round
           dense
@@ -32,12 +32,12 @@
           >
             <q-tooltip>Recherche globale (Ctrl+K)</q-tooltip>
           </q-btn>
-          <q-btn v-if="!isSignatureOnlyLayout" flat round dense icon="mail_outline" class="action-btn" @click="$router.push('/messages')">
+          <q-btn v-if="!isSignatureOnlyLayout && !isTechMobileNav" flat round dense icon="mail_outline" class="action-btn" @click="$router.push('/messages')">
             <q-badge v-if="mailboxUnread > 0" floating color="negative" :label="mailboxUnread > 99 ? '99+' : String(mailboxUnread)" />
             <q-tooltip>Messages et notifications</q-tooltip>
           </q-btn>
           <q-btn
-            v-if="!isSignatureOnlyLayout"
+            v-if="!isSignatureOnlyLayout && !isTechMobileNav"
             flat
             round
             dense
@@ -116,7 +116,7 @@
             </q-menu>
           </q-btn>
           <q-btn
-            v-if="canSeeTypeChangeNotifications && typeChangeNotifCount > 0"
+            v-if="canSeeTypeChangeNotifications && typeChangeNotifCount > 0 && !isTechMobileNav"
             flat
             round
             dense
@@ -199,10 +199,10 @@
           >
             <q-tooltip>{{ serverOnline ? 'Serveur en ligne' : 'Serveur hors ligne' }} — cliquer pour vérifier</q-tooltip>
           </q-btn>
-          <q-btn flat round dense icon="refresh" class="action-btn" @click="manualRefresh">
+          <q-btn v-if="!isTechMobileNav" flat round dense icon="refresh" class="action-btn" @click="manualRefresh">
             <q-tooltip>Actualiser les données</q-tooltip>
           </q-btn>
-          <q-btn flat round dense icon="brightness_6" class="action-btn" @click="toggleTheme">
+          <q-btn v-if="!isTechMobileNav" flat round dense icon="brightness_6" class="action-btn" @click="toggleTheme">
             <q-tooltip>{{ isDark ? 'Mode clair' : 'Mode sombre' }}</q-tooltip>
           </q-btn>
           <q-separator vertical class="q-mx-md" />
@@ -220,7 +220,7 @@
           <q-btn flat round dense icon="account_circle" class="action-btn" @click="$router.push('/profil')">
             <q-tooltip>Profil</q-tooltip>
           </q-btn>
-          <span class="version-badge">{{ appVersionLabel }}</span>
+          <span v-if="!isTechMobileNav" class="version-badge">{{ appVersionLabel }}</span>
           <q-btn
             v-if="isSignatureOnlyLayout"
             flat
@@ -232,15 +232,34 @@
           >
             <q-tooltip>Déconnexion</q-tooltip>
           </q-btn>
-          <q-avatar v-if="!isSignatureOnlyLayout" size="36px" class="user-avatar">
+          <q-avatar v-if="!isSignatureOnlyLayout && !isTechMobileNav" size="36px" class="user-avatar">
             <div class="avatar-inner">{{ initials }}</div>
           </q-avatar>
         </div>
       </q-toolbar>
     </q-header>
 
+    <!-- Navigation mobile pour installateur / vérificateur -->
+    <q-footer
+      v-if="isTechMobileNav"
+      elevated
+      class="tech-mobile-footer"
+    >
+      <q-tabs
+        dense
+        class="tech-mobile-tabs"
+        active-color="primary"
+        indicator-color="primary"
+        align="justify"
+        no-caps
+      >
+        <q-route-tab icon="dashboard" label="Tableau" to="/tableau-de-bord" />
+        <q-route-tab icon="assignment" label="Demandes" to="/demandes" />
+      </q-tabs>
+    </q-footer>
+
     <q-drawer
-      v-if="!isSignatureOnlyLayout"
+      v-if="!isSignatureOnlyLayout && !isTechMobileNav"
       v-model="leftDrawerOpen"
       show-if-above
       :width="260"
@@ -476,6 +495,10 @@ const notifUnreadCount = computed(() => notifPollStore.unreadCount)
 
 /** Compte tablette dédié signature@amh.ma : pas de menu latéral ni messagerie. */
 const isSignatureOnlyLayout = computed(() => authStore.hasRole(['signature_client']))
+
+const isTechRole = computed(() => authStore.hasRole(['installateur', 'verificateur']))
+const isMobile = computed(() => $q.screen.lt.md)
+const isTechMobileNav = computed(() => isTechRole.value && isMobile.value && !isSignatureOnlyLayout.value)
 
 const isSuperAdminOnlyUser = computed(() => checkSuperAdminOnlyUser(authStore.user))
 
@@ -841,7 +864,6 @@ const navItems = computed(() => {
   const all = [
     { path: '/tableau-de-bord', icon: 'dashboard', label: 'Tableau de bord', roles: null },
     { path: '/demandes', icon: 'assignment', label: 'Demandes', roles: null },
-    { path: '/demandes-traitees', icon: 'inventory_2', label: 'Demandes traitées', roles: ['installateur', 'verificateur'] },
     {
       path: '/clients',
       icon: 'groups',
@@ -1247,5 +1269,21 @@ body {
 /* Poste signature : pas de bouton menu — léger décalage pour le logo */
 .toolbar--signature-only {
   padding-left: 8px;
+}
+
+/* Navigation mobile installateur / vérificateur */
+.tech-mobile-footer {
+  background: var(--bg-secondary) !important;
+  border-top: 1px solid var(--border) !important;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.tech-mobile-tabs .q-tab {
+  min-height: 56px;
+  font-size: 12px;
+}
+@media (max-width: 1023px) {
+  .page-container {
+    padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+  }
 }
 </style>

@@ -359,14 +359,6 @@
                   {{ techDemandesList.length }}
                 </q-badge>
               </q-btn>
-              <q-btn
-                outline
-                color="grey-8"
-                icon="task_alt"
-                label="Demandes traitées"
-                no-caps
-                to="/demandes-traitees"
-              />
             </div>
           </div>
         </section>
@@ -474,9 +466,11 @@
 
       <!-- ========== SECTION RTS ========== -->
       <div v-if="authStore.hasRole(['rts', 'sous_rts']) && rtsData" class="dashboard-section">
-        <div class="section-header">
-          <h2 class="section-title">En attente de validation RTC</h2>
-          <p class="section-subtitle">Demandes à vérifier avant validation finale</p>
+        <div class="section-header row items-center justify-between">
+          <div>
+            <h2 class="section-title">En attente de validation RTC</h2>
+            <p class="section-subtitle">Demandes à vérifier avant validation finale</p>
+          </div>
         </div>
         <div class="demandes-card">
           <div class="demandes-list">

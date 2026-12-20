@@ -25,6 +25,7 @@ export const useDemandeStore = defineStore('demande', {
       scope: null,
     },
     loading: false,
+    offlineMode: false,
   }),
   actions: {
     setFilters(partial) {
@@ -39,6 +40,7 @@ export const useDemandeStore = defineStore('demande', {
         date_from: filterParams.date_from || undefined,
         date_to: filterParams.date_to || undefined,
         scope: filterParams.scope || undefined,
+        traite_par: filterParams.traite_par || undefined,
         ...extra,
       }
     },
@@ -94,7 +96,32 @@ export const useDemandeStore = defineStore('demande', {
           typeof data.signalees_reaffectation_count === 'number' ? data.signalees_reaffectation_count : 0
         this.attenteActionDvCount =
           typeof data.attente_action_dv_count === 'number' ? data.attente_action_dv_count : 0
+        this.offlineMode = false
+        try {
+          localStorage.setItem('amh_demandes_cache', JSON.stringify({ list: this.list, meta: this.meta, rejeteesCount: this.rejeteesCount, nonConformesCount: this.nonConformesCount, nokCount: this.nokCount, signaleesReaffectationCount: this.signaleesReaffectationCount, attenteActionDvCount: this.attenteActionDvCount, savedAt: Date.now() }))
+        } catch (e) {}
         return data
+      } catch (e) {
+        // Mode hors-ligne : retomber sur le cache local si disponible.
+        try {
+          const raw = localStorage.getItem('amh_demandes_cache')
+          if (raw) {
+            const cached = JSON.parse(raw)
+            if (Array.isArray(cached?.list)) {
+              this.list = cached.list
+              this.meta = cached.meta ?? null
+              this.rejeteesCount = cached.rejeteesCount ?? 0
+              this.nonConformesCount = cached.nonConformesCount ?? 0
+              this.nokCount = cached.nokCount ?? 0
+              this.signaleesReaffectationCount = cached.signaleesReaffectationCount ?? 0
+              this.attenteActionDvCount = cached.attenteActionDvCount ?? 0
+              this.offlineMode = true
+              return { data: cached.list, meta: cached.meta }
+            }
+          }
+        } catch (err) {}
+        this.offlineMode = true
+        throw e
       } finally {
         this.loading = false
       }
@@ -150,6 +177,10 @@ export const useDemandeStore = defineStore('demande', {
     },
     async rejeter(id, payload) {
       const { data } = await http.post(`/demandes/${id}/rejeter`, payload)
+      return data.data ?? data
+    },
+    async marquerNonConforme(id, payload) {
+      const { data } = await http.post(`/demandes/${id}/marquer-non-conforme`, payload || {})
       return data.data ?? data
     },
     async reaffecter(id, payload) {

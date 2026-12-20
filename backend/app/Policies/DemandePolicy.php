@@ -164,11 +164,30 @@ class DemandePolicy
             && $demande->statut === 'rejetee';
     }
 
+        /**
+     * Marquage non conforme depuis le terrain (installateur / vérificateur) lors d'une différence
+     * entre les données ressaisies et celles de la création de la demande.
+     */
+    public function marquerNonConformeTerrain(User $user, Demande $demande): bool {
+        if (! $user->active || ! $user->hasRole(['installateur', 'verificateur'])) {
+            return false;
+        }
+
+        if (! in_array($demande->statut, ['en_cours', 'en_attente_affectation'], true)) {
+            return false;
+        }
+
+        if ((int) $demande->assigned_to === (int) $user->id) {
+            return true;
+        }
+
+        return $demande->isClaimableByRole(strtolower((string) $user->role));
+    }
+
     /**
      * Refus de la prise en charge par le technicien actuellement affecté (retour en attente d’affectation + signalement ADV).
      */
-    public function declinerAffectationTechnicien(User $user, Demande $demande): bool
-    {
+    public function declinerAffectationTechnicien(User $user, Demande $demande): bool {
         if (! $user->active || ! $user->hasRole(['installateur', 'verificateur'])) {
             return false;
         }

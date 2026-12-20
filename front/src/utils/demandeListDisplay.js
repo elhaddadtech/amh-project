@@ -357,7 +357,6 @@ export function assignePourRole(row, role) {
 /** Nom du RTC / S-RTC qui traite la demande (ou qui l'a validée), sinon vide si N/A. */
 export function rtcTraitementNom(row) {
   if (!row) return ''
-  if (decisionRtsColonne(row) === 'N/A') return ''
   const u = row.assigned_user
   if (u && ['rts', 'sous_rts'].includes(String(u.role || '').toLowerCase())) return String(u.nom || '')
   const validations = Array.isArray(row?.validations) ? row.validations : []

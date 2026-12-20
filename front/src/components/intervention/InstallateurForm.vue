@@ -19,8 +19,8 @@
       no-caps
     >
       <q-tab :name="1" label="1. PNEUS & CONTRÔLE DISQUE" />
-      <q-tab :name="2" label="2. TESTS ACTIVITÉ & ESSAIS MÉTROLOGIQUES" />
-      <q-tab :name="3" :label="step3TabLabel" />
+      <q-tab :name="2" label="2. TESTS ACTIVITÉ & ESSAIS MÉTROLOGIQUES" :disable="!props.adminCorrectionMode && !step1Valid" />
+      <q-tab :name="3" :label="step3TabLabel" :disable="!props.adminCorrectionMode && (!step1Valid || !step2Valid)" />
     </q-tabs>
 
     <q-tab-panels v-model="currentStep" animated keep-alive>
@@ -321,7 +321,7 @@
             outline
             icon="photo_camera"
             label="Prendre une photo"
-            class="q-mb-md"
+            class="q-mb-md mobile-camera-btn"
             @click="takePhotoWithCamera"
           />
 
@@ -334,19 +334,6 @@
                   <div class="text-caption ellipsis">{{ photo.name }}</div>
                 </q-card-section>
                 <q-card-actions align="right" class="q-pt-none q-px-sm q-pb-sm">
-                  <q-btn
-                    flat
-                    dense
-                    round
-                    size="sm"
-                    color="primary"
-                    icon="print"
-                    aria-label="Imprimer l'image"
-                    :disable="!photo?.url"
-                    @click.stop="printInstallerPhoto(photo)"
-                  >
-                    <q-tooltip>Imprimer l'image</q-tooltip>
-                  </q-btn>
                   <q-btn
                     flat
                     dense
@@ -372,6 +359,12 @@
             </q-badge>
             <q-spinner v-if="photosUploading" color="primary" size="20px" />
           </div>
+          <q-linear-progress
+            :value="Math.min((photoVehiculeList.length + pendingPhotoCount) / 2, 1)"
+            :color="(photoVehiculeList.length + pendingPhotoCount) >= 2 ? 'positive' : 'primary'"
+            class="q-mb-md"
+            rounded
+          />
 
           <div v-if="photoVehiculeList.length" class="install-photo-grid">
             <q-card v-for="photo in photoVehiculeList" :key="photo.id" flat bordered class="install-photo-card">
@@ -380,19 +373,6 @@
                 <div class="text-caption ellipsis">{{ photo.description || photo.type_photo || `Photo #${photo.id}` }}</div>
               </q-card-section>
               <q-card-actions align="right" class="q-pt-none q-px-sm q-pb-sm">
-                <q-btn
-                  flat
-                  dense
-                  round
-                  size="sm"
-                  color="primary"
-                  icon="print"
-                  aria-label="Imprimer l'image"
-                  :disable="!photo?.url && photo?.id == null"
-                  @click.stop="printInstallerPhoto(photo)"
-                >
-                  <q-tooltip>Imprimer l'image</q-tooltip>
-                </q-btn>
                 <q-btn
                   flat
                   dense
@@ -422,7 +402,14 @@
       </q-tab-panel>
     </q-tab-panels>
 
-    <div class="row q-gutter-sm q-mt-md">
+    <q-banner v-if="!currentStepValid && missingFields.length" rounded dense class="bg-warning text-dark q-mb-md">
+      <strong>Champs à compléter :</strong>
+      <ul class="q-ma-none q-pl-md">
+        <li v-for="f in missingFields" :key="f">{{ f }}</li>
+      </ul>
+    </q-banner>
+
+    <div class="row q-gutter-sm q-mt-md intervention-form-actions">
       <q-btn flat color="primary" label="Précédent" :disable="currentStep <= 1" @click="goPrev" />
       <q-btn
         v-if="currentStep < 3"
@@ -432,16 +419,36 @@
         :loading="stepping"
         @click="goNext"
       />
-      <q-btn outline color="grey-8" :label="adminCorrectionMode ? 'Enregistrer les modifications' : 'Enregistrer brouillon'" :loading="saving" @click="saveDraft" />
+      <q-btn outline color="grey-8" :label="adminCorrectionMode ? 'Enregistrer les modifications' : 'Enregistrer brouillon'" :loading="saving" @click="handleSaveDraft" />
       <q-btn
         v-if="currentStep === 3 && !adminCorrectionMode"
         color="positive"
         label="Enregistrer"
         :loading="finishing"
-        :disable="!currentStepValid || stepping"
+        :disable="!currentStepValid || stepping || (!props.adminCorrectionMode && allMissingFields.length > 0)"
         @click="finish"
       />
       <q-btn v-if="showCloseButton" flat color="grey-8" label="Fermer" @click="$emit('close')" />
+
+    <q-dialog v-model="missingFieldsDialogOpen">
+      <q-card style="min-width: 320px; max-width: 90vw">
+        <q-card-section class="row items-center q-gutter-sm">
+          <q-icon name="warning" color="warning" size="26px" />
+          <div class="text-subtitle1">Champs à compléter</div>
+        </q-card-section>
+        <q-separator />
+        <q-card-section>
+          <p class="text-body2 q-mb-sm">Les champs suivants ne sont pas encore remplis :</p>
+          <ul class="q-ma-none q-pl-md">
+            <li v-for="f in allMissingFields" :key="f">{{ f }}</li>
+          </ul>
+          <p class="text-caption text-grey-7 q-mt-sm">Complétez tous les onglets avant d'enregistrer.</p>
+        </q-card-section>
+        <q-card-actions align="right">
+          <q-btn color="primary" label="Fermer" @click="missingFieldsDialogOpen = false" />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
     </div>
 
     <q-dialog v-model="conflictUnavailableDialogOpen" persistent>
@@ -1364,6 +1371,57 @@ const currentStepValid = computed(() => {
   return step3Valid.value
 })
 
+function missingFieldsForStep(step) {
+  const list = []
+  if (step === 1) {
+    if (!hasValue(conditions.marque_pneu)) list.push('Marque pneu')
+    if (!hasValue(conditions.reference_pneu)) list.push('Dimension')
+    if (metadataInstallation.conflit_interet === null) list.push('Présence de conflit d\'intérêt')
+    if (!hasValue(disque.kilometrage_avant)) list.push('Kilométrage avant')
+    if (!hasValue(disque.kilometrage_apres)) list.push('Kilométrage après')
+    if (kilometrageOrderInvalid.value) list.push('Ordre des kilométrages')
+    if (!hasValue(disque.distance_parcourue)) list.push('Distance parcourue')
+    if (!horlogeStep1Ok.value) list.push("Dérive d'horloge")
+    if (!hasValue(disque.distance_valeur)) list.push('Distance (valeur)')
+    if (metadataInstallation.distance_ecart == null) list.push('Écart distance')
+    if (!(disque.distance_conforme === true || disque.distance_conforme === false)) list.push('Distance conforme')
+  } else if (step === 2) {
+    if (!activityTests.value.every((x) => hasValue(x.valeur_mesuree) && (x.conforme === true || x.conforme === false))) list.push("Tests d'activité (toutes les lignes)")
+    if (!lDansPlage1000_5000(metadataInstallation.l_mm)) list.push('L (mm)')
+    if (!metrologieLongL.value) {
+      if (!hasValue(essais.l_ins_mm)) list.push('Ld (mm)')
+      if (!hasValue(essais.l_cor_mm)) list.push('Lg (mm)')
+    }
+    if (!hasValue(essais.w1)) list.push('W1')
+    if (!hasValue(essais.w2)) list.push('W2')
+    if (!hasValue(essais.w3)) list.push('W3')
+    if (!hasValue(essais.w_moyen)) list.push('W moyen')
+    if (!hasValue(essais.k_ins)) list.push('k')
+  } else {
+    if (photoVehiculeList.value.length + pendingPhotoCount.value < 2) list.push('Photos du véhicule (minimum 2)')
+    if (scellementsApposes.value === null) list.push('Scellements apposés')
+  }
+  return list
+}
+
+const missingFields = computed(() => {
+  if (props.adminCorrectionMode) return []
+  return missingFieldsForStep(currentStep.value)
+})
+
+const allMissingFields = computed(() => {
+  if (props.adminCorrectionMode) return []
+  const out = []
+  const labels = ['Onglet 1', 'Onglet 2', 'Onglet 3']
+  for (let s = 1; s <= 3; s++) {
+    const fields = missingFieldsForStep(s)
+    if (fields.length) {
+      for (const f of fields) out.push(`${labels[s - 1]} : ${f}`)
+    }
+  }
+  return out
+})
+
 function toInstallateurActivityPayloadRow(row, index) {
   const vitesse = Number(row?.vitesse)
   const safeVitesse = Number.isFinite(vitesse) ? Math.round(vitesse * 100) / 100 : null
@@ -1477,6 +1535,16 @@ async function load() {
   } finally {
     loading.value = false
   }
+}
+
+const missingFieldsDialogOpen = ref(false)
+
+function handleSaveDraft() {
+  if (allMissingFields.value.length > 0) {
+    missingFieldsDialogOpen.value = true
+    return
+  }
+  saveDraft()
 }
 
 async function saveDraft() {
@@ -1718,5 +1786,29 @@ onBeforeUnmount(() => {
 
 .install-photo-card {
   overflow: hidden;
+}
+
+@media (max-width: 1023px) {
+  /* Cibles tactiles plus grandes sur mobile/tablette */
+  .q-field--dense .q-field__control,
+  .q-btn--dense {
+    min-height: 44px;
+  }
+  .q-field__input,
+  .q-select__input {
+    font-size: 16px;
+  }
+  .mobile-camera-btn {
+    width: 100%;
+    min-height: 48px;
+    font-size: 16px;
+  }
+  /* Boutons d'action en pied de formulaire */
+  .q-btn:not(.q-btn--round) {
+    min-height: 44px;
+  }
+  .intervention-form-actions {
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  }
 }
 </style>
