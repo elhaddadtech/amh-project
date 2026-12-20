@@ -869,6 +869,11 @@ class DemandeController extends Controller {
 
     $demande->ensureInterventionPhases($request->user()?->id);
 
+    // Données des documents (JSON + HTML des plaquettes) pour le store Pinia front.
+    if ($request->user() && $request->user()->can('viewOrdreService', $demande)) {
+      $request->attributes->set('demande_documents', $this->buildDemandeDocumentsBundle($demande, $request));
+    }
+
     $demande->load([
       'demandeType',
       'client',

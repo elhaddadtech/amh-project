@@ -55,6 +55,7 @@
 import { ref, watch } from 'vue'
 import OrdreService from './OrdreService.vue'
 import ReportPdfActionsBar from './ReportPdfActionsBar.vue'
+import { useQuasar } from 'quasar'
 import http from '../../api/http'
 import { useNotificationStore } from '../../stores/notification'
 import {
@@ -62,8 +63,11 @@ import {
   fetchOrdreServicePdfBlob,
   listAvailablePrinters,
   prefetchOrdreServicePdfBlob,
+  ensurePrinterSelected,
   printPdfBlobInHiddenFrame,
 } from '../../utils/ordreServicePdfActions'
+import { getPrinterForDoc, setPrinterForDoc } from '../../utils/printerPreferences'
+import { fetchDemandeReportDataCached } from '../../utils/demandeReportDataCache'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -72,11 +76,14 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue'])
 const notify = useNotificationStore()
+const $q = useQuasar()
 const pdfDownloadLoading = ref(false)
 const pdfPrintLoading = ref(false)
 const printersLoading = ref(false)
+const DOC_TYPE = 'ordre-service'
 const printerOptions = ref([])
-const selectedPrinter = ref(null)
+const selectedPrinter = ref(getPrinterForDoc(DOC_TYPE))
+watch(selectedPrinter, (v) => setPrinterForDoc(DOC_TYPE, v || null))
 
 function onClose(v) {
   emit('update:modelValue', v)
@@ -112,8 +119,13 @@ async function onPrintPdf() {
   try {
     // PDF déjà mis en cache (préchauffé à l’ouverture de la modale) → impression immédiate.
     // Le cache serveur est invalidé automatiquement si la demande a changé (updated_at).
+    const printerCheck = await ensurePrinterSelected($q, selectedPrinter.value || null)
+    if (printerCheck.cancelled) return
+    if (printerCheck.printerName && printerCheck.printerName !== selectedPrinter.value) {
+      selectedPrinter.value = printerCheck.printerName
+    }
     const blob = await fetchOrdreServicePdfBlob(http, props.demandeId)
-    await printPdfBlobInHiddenFrame(blob, { printerName: selectedPrinter.value || null })
+    await printPdfBlobInHiddenFrame(blob, { printerName: printerCheck.printerName })
   } catch (e) {
     notify.error(e?.message || e?.response?.data?.message || 'Impossible d’imprimer le PDF')
   } finally {
@@ -139,6 +151,8 @@ watch(
     if (open) {
       loadPrinters()
       if (id !== null && id !== undefined && id !== '') {
+        // Précharge en parallèle les données (JSON) et le PDF : ouverture et impression plus rapides.
+        fetchDemandeReportDataCached(http, `/demandes/${id}/ordre-service`).catch(() => {})
         prefetchOrdreServicePdfBlob(http, id)
       }
     }

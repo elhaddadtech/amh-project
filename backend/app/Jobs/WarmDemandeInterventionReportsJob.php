@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Http\Controllers\Api\DemandeController;
 use App\Models\Demande;
 use App\Services\InterventionReportCacheService;
 use Illuminate\Bus\Queueable;
@@ -25,6 +26,10 @@ class WarmDemandeInterventionReportsJob implements ShouldQueue
             return;
         }
 
+        // Ordre de service : disponible dès la création (pas seulement après validation).
+        app(DemandeController::class)->warmOrdreServiceCache($demande);
+
+        // Rapports terrain : uniquement une fois la demande validée.
         $reportCacheService->warmDemandeReports($demande);
     }
 }

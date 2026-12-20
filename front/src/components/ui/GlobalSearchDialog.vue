@@ -44,7 +44,7 @@
               <q-item-section>
                 <q-item-label>{{ d.numero_ordre_service || d.numero_demande || `#${d.id}` }}</q-item-label>
                 <q-item-label caption>
-                  {{ d.client_nom || '—' }} · {{ d.immatriculation || '—' }} · {{ d.statut }}
+                  {{ d.proprietaire || d.client_nom || '—' }} · {{ d.immatriculation || '—' }} · {{ d.statut }}
                 </q-item-label>
               </q-item-section>
             </q-item>

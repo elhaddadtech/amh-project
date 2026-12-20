@@ -88,7 +88,7 @@ class DemandeEnvoiDocumentsController extends Controller
             'message' => 'Lien WhatsApp pret.',
             'channel' => 'whatsapp',
             'phone' => $phone,
-            'whatsapp_url' => 'https://wa.me/'.$digits.'?text='.rawurlencode($text),
+            'whatsapp_url' => 'https://web.whatsapp.com/send?phone='.$digits.'&text='.rawurlencode($text),
             'links' => $links,
         ]);
     }

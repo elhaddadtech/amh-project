@@ -40,6 +40,7 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 
 trait DemandeDocumentsTrait {
 
@@ -54,7 +55,20 @@ trait DemandeDocumentsTrait {
       $this->authorize('viewOrdreService', $demande);
     }
 
-    return response()->json($this->loadOrdreServicePayload($demande, $request));
+    $forceFresh = $request->has('_') || $request->boolean('fresh');
+    $cacheKey   = $this->rapportPdfCacheKey('ordre_service', $demande, 'json');
+
+    if (!$forceFresh) {
+      $cached = $this->getCachedReportJson($cacheKey);
+      if ($cached !== null) {
+        return response()->json($this->absolutizeOrdreServiceSignatures($cached, $request));
+      }
+    }
+
+    $payload = $this->loadOrdreServicePayload($demande, $request);
+    $this->putCachedReportJson($cacheKey, $this->relativizeOrdreServiceSignatures($payload));
+
+    return response()->json($payload);
   }
 
   /**
@@ -148,7 +162,24 @@ trait DemandeDocumentsTrait {
       }
     }
 
-    $payload = $this->loadOrdreServicePayload($demande, $request);
+    $payload   = $this->loadOrdreServicePayload($demande, $request);
+    $pdfBinary = $this->buildOrdreServicePdfBinary($payload);
+
+    if ($pdfBinary !== '') {
+      $this->putCachedPdfBinary($cacheKey, $pdfBinary);
+    }
+
+    $actualRawNum = (string) ($payload['ordre_service'] ?? $rawNum);
+    $filename     = 'ordre-service-' . preg_replace('/[^a-zA-Z0-9_.-]+/', '-', $actualRawNum) . '.pdf';
+
+    return $this->pdfDownloadResponse($pdfBinary, $filename);
+  }
+
+  /**
+   * Construit le binaire PDF de l’ordre de service à partir de sa charge utile.
+   * Utilisé par l’endpoint PDF et par le préchauffage en arrière-plan.
+   */
+  private function buildOrdreServicePdfBinary(array $payload): string {
     if (isset($payload['signatures']) && is_array($payload['signatures'])) {
       $payload['signatures']['responsable_adv'] = $this->toPdfSignatureSrc($payload['signatures']['responsable_adv'] ?? null);
       $payload['signatures']['client']          = $this->toPdfSignatureSrc($payload['signatures']['client'] ?? null);
@@ -178,14 +209,40 @@ trait DemandeDocumentsTrait {
         ->output();
     });
 
-    if ($pdfBinary !== null && $pdfBinary !== '') {
-      $this->putCachedPdfBinary($cacheKey, $pdfBinary);
+    return is_string($pdfBinary) ? $pdfBinary : '';
+  }
+
+  /**
+   * Prégénère (en arrière-plan) les données + le PDF de l’ordre de service dans le cache serveur.
+   * Au clic, le document est servi depuis le cache au lieu d’être régénéré.
+   */
+  public function warmOrdreServiceCache(Demande $demande): void {
+    try {
+      $demande->refresh();
+      $jsonKey  = $this->rapportPdfCacheKey('ordre_service', $demande, 'json');
+      $pdfKey   = $this->rapportPdfCacheKey('ordre_service', $demande);
+      $needJson = $this->getCachedReportJson($jsonKey) === null;
+      $needPdf  = $this->getCachedPdfBinary($pdfKey) === null;
+      if (!$needJson && !$needPdf) {
+        return;
+      }
+
+      $payload = $this->loadOrdreServicePayload($demande, null);
+      if ($needJson) {
+        $this->putCachedReportJson($jsonKey, $this->relativizeOrdreServiceSignatures($payload));
+      }
+      if ($needPdf) {
+        $binary = $this->buildOrdreServicePdfBinary($payload);
+        if ($binary !== '') {
+          $this->putCachedPdfBinary($pdfKey, $binary);
+        }
+      }
+    } catch (\Throwable $e) {
+      Log::warning('Warm ordre de service cache failed', [
+        'demande_id' => $demande->id,
+        'message'    => $e->getMessage(),
+      ]);
     }
-
-    $actualRawNum = (string) ($payload['ordre_service'] ?? $rawNum);
-    $filename     = 'ordre-service-' . preg_replace('/[^a-zA-Z0-9_.-]+/', '-', $actualRawNum) . '.pdf';
-
-    return $this->pdfDownloadResponse($pdfBinary, $filename);
   }
 
   /**
@@ -1290,17 +1347,18 @@ trait DemandeDocumentsTrait {
   }
 
   private function rapportPdfCacheTtl(): int {
-    $ttl = (int) env('RAPPORT_PDF_CACHE_TTL', 300);
+    $ttl = (int) env('RAPPORT_PDF_CACHE_TTL', 3600);
 
     return max(0, $ttl);
   }
 
-  private function rapportPdfCacheKey(string $kind, Demande $demande): string {
+  private function rapportPdfCacheKey(string $kind, Demande $demande, string $prefix = 'pdf'): string {
     $demande->loadMissing('interventions');
     $interventionsMaxTs = (int) ($demande->interventions->max(fn(Intervention $iv) => $iv->updated_at?->getTimestamp() ?? 0) ?? 0);
 
     $parts = [
-      'pdf',
+      $prefix,
+      'subset-v1',
       'rapport',
       $kind,
       (string) $demande->id,
@@ -1365,6 +1423,69 @@ trait DemandeDocumentsTrait {
     } catch (\Throwable $e) {
       Log::warning('Failed to put PDF in cache', ['key' => $cacheKey, 'error' => $e->getMessage()]);
     }
+  }
+
+  private function getCachedReportJson(string $cacheKey): ?array {
+    $ttl = $this->rapportPdfCacheTtl();
+    if ($ttl <= 0) {
+      return null;
+    }
+    try {
+      $raw = Cache::get($cacheKey);
+      if (!is_string($raw) || $raw === '') {
+        return null;
+      }
+      $decoded = json_decode($raw, true);
+      return is_array($decoded) ? $decoded : null;
+    } catch (\Throwable) {
+      return null;
+    }
+  }
+
+  private function putCachedReportJson(string $cacheKey, array $payload): void {
+    $ttl = $this->rapportPdfCacheTtl();
+    if ($ttl <= 0) {
+      return;
+    }
+    try {
+      Cache::put($cacheKey, json_encode($payload), $ttl);
+    } catch (\Throwable $e) {
+      Log::warning('Failed to put report JSON in cache', ['key' => $cacheKey, 'error' => $e->getMessage()]);
+    }
+  }
+
+  /** Stocke les URLs de signature de l’ODS sous forme relative (indépendante de l’hôte qui a rempli le cache). */
+  private function relativizeOrdreServiceSignatures(array $payload): array {
+    if (!isset($payload['signatures']) || !is_array($payload['signatures'])) {
+      return $payload;
+    }
+    foreach (['responsable_adv', 'client'] as $k) {
+      $src = $payload['signatures'][$k] ?? null;
+      if (!is_string($src) || $src === '' || str_starts_with(strtolower($src), 'data:')) {
+        continue;
+      }
+      $path = $this->extractSignatureStoragePathFromSrc($src);
+      if ($path !== null) {
+        $payload['signatures'][$k] = '/api/signatures/fichier?path=' . rawurlencode($path);
+      }
+    }
+
+    return $payload;
+  }
+
+  /** Rend les URLs de signature relatives absolues pour l’hôte de la requête courante. */
+  private function absolutizeOrdreServiceSignatures(array $payload, Request $request): array {
+    if (!isset($payload['signatures']) || !is_array($payload['signatures'])) {
+      return $payload;
+    }
+    foreach (['responsable_adv', 'client'] as $k) {
+      $src = $payload['signatures'][$k] ?? null;
+      if (is_string($src) && $src !== '') {
+        $payload['signatures'][$k] = $this->finalizeSignatureSrcForClient($src, $request);
+      }
+    }
+
+    return $payload;
   }
 
   private function rememberRapportPdfBinary(string $cacheKey, callable $resolver): string {
@@ -5516,6 +5637,75 @@ trait DemandeDocumentsTrait {
     }
 
     return strtolower((string) $user->role) === 'verificateur';
+  }
+
+  /**
+   * Données d'affichage de tous les documents accessibles d'une demande.
+   * Renvoyées avec le détail (GET /demandes/{id}) pour que le front les garde
+   * dans le store Pinia et ouvre les pages documents sans nouvel appel API.
+   *
+   * @return array<string, mixed>
+   */
+  private function buildDemandeDocumentsBundle(Demande $demande, Request $request): array
+  {
+    $docs = [];
+
+    $captureJson = function (string $key, callable $fn) use (&$docs): void {
+      try {
+        $res = $fn();
+        if ($res instanceof JsonResponse) {
+          $data = $res->getData(true);
+          if (is_array($data)) {
+            $docs[$key] = $data;
+          }
+        }
+      } catch (\Throwable $e) {
+        // Document indisponible pour cette demande : on l'omet du bundle.
+      }
+    };
+
+    $captureJson('ordre-service', fn () => $this->ordreService($request, $demande));
+
+    try {
+      if ($demande->supportsRapportDemandeRejetee()) {
+        $captureJson('rapport-demande-rejetee', fn () => response()->json(
+          $this->loadRapportDemandeRejeteePayloadForDisplay($demande, $request),
+        ));
+      }
+    } catch (\Throwable $e) {
+      // ignore
+    }
+
+    $captureJson('rapport-verification', fn () => $this->rapportVerification($request, $demande));
+    $captureJson('fiche-installation', fn () => $this->ficheInstallation($request, $demande));
+    $captureJson('fiche-intervention-vai', fn () => $this->ficheInterventionVai($request, $demande));
+    $captureJson('fiche-intervention-vp', fn () => $this->ficheInterventionVp($request, $demande));
+    $captureJson('certificat-installation-provisoire', fn () => $this->certificatInstallationProvisoire($request, $demande));
+    $captureJson('certificat-installation', fn () => $this->certificatInstallation($request, $demande));
+    $captureJson('certificat-verification-periodique', fn () => $this->certificatVerificationPeriodique($request, $demande));
+
+    try {
+      if ($demande->isVpPrestationSeule()) {
+        $cvp = $this->loadCertificatVerificationPeriodiquePayloadForDisplay($demande, $request);
+        $data = $this->buildPlaquetteControleVpViewData($demande, $cvp);
+        $data['embed'] = true;
+        $docs['plaquette-controle-vp'] = view('pdf.plaquette-controle-vp', $data)->render();
+      }
+    } catch (\Throwable $e) {
+      // ignore
+    }
+
+    try {
+      if ($demande->supportsPlaquetteInstallation()) {
+        $data = $this->buildPlaquetteInstallationViewData($demande);
+        $data['embed'] = true;
+        $docs['plaquette-installation'] = view('pdf.plaquette-installation', $data)->render();
+      }
+    } catch (\Throwable $e) {
+      // ignore
+    }
+
+    return $docs;
   }
 
 }

@@ -55,6 +55,7 @@
 import { ref, watch } from 'vue'
 import CertificatInstallationProvisoire from './CertificatInstallationProvisoire.vue'
 import ReportPdfActionsBar from './ReportPdfActionsBar.vue'
+import { useQuasar } from 'quasar'
 import http from '../../api/http'
 import { useNotificationStore } from '../../stores/notification'
 import { demandeHasCertificatProvisoireKeyPhoto } from '../../utils/demandeListDisplay'
@@ -63,8 +64,10 @@ import {
   fetchCertificatInstallationProvisoirePdfBlob,
   listAvailablePrinters,
   prefetchCertificatInstallationProvisoirePdfBlob,
+  ensurePrinterSelected,
   printPdfBlobInHiddenFrame,
 } from '../../utils/ordreServicePdfActions'
+import { getPrinterForDoc, setPrinterForDoc } from '../../utils/printerPreferences'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -73,11 +76,14 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue'])
 const notify = useNotificationStore()
+const $q = useQuasar()
 const pdfDownloadLoading = ref(false)
 const pdfPrintLoading = ref(false)
 const printersLoading = ref(false)
 const printerOptions = ref([])
-const selectedPrinter = ref(null)
+const DOC_TYPE = 'certificat-installation-provisoire'
+const selectedPrinter = ref(getPrinterForDoc(DOC_TYPE))
+watch(selectedPrinter, (v) => setPrinterForDoc(DOC_TYPE, v || null))
 
 function onClose(v) {
   emit('update:modelValue', v)
@@ -123,8 +129,13 @@ async function onPrint() {
   if (pdfPrintLoading.value || pdfDownloadLoading.value || props.demandeId == null || props.demandeId === '') return
   pdfPrintLoading.value = true
   try {
+    const printerCheck = await ensurePrinterSelected($q, selectedPrinter.value || null)
+    if (printerCheck.cancelled) return
+    if (printerCheck.printerName && printerCheck.printerName !== selectedPrinter.value) {
+      selectedPrinter.value = printerCheck.printerName
+    }
     const blob = await fetchCertificatInstallationProvisoirePdfBlob(http, props.demandeId)
-    await printPdfBlobInHiddenFrame(blob, { printerName: selectedPrinter.value || null })
+    await printPdfBlobInHiddenFrame(blob, { printerName: printerCheck.printerName })
   } catch (e) {
     notify.error(e?.message || e?.response?.data?.message || 'Impossible d’imprimer le certificat')
   } finally {

@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\AuditLogController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CauseRejetController;
 use App\Http\Controllers\Api\DashboardAlertsController;
+use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\DemandeEnvoiDocumentsController;
 use App\Http\Controllers\Api\DemandeLockController;
 use App\Http\Controllers\Api\PublicDocumentController;
@@ -46,6 +47,7 @@ use App\Http\Controllers\Api\VehiculeController;
 use App\Http\Controllers\Api\WorkflowConfigController;
 use Illuminate\Support\Facades\Route;
 
+Route::get('/health', HealthController::class);
 Route::post('/login', [AuthController::class, 'login'])->middleware('device.guard');
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth:sanctum');
 Route::get('/user', [AuthController::class, 'user'])->middleware(['auth:sanctum', 'active.user', 'session.fresh', 'system.guard', 'super.scope']);

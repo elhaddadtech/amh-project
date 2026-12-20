@@ -55,6 +55,7 @@
 import { ref, watch } from 'vue'
 import RapportVerification from './RapportVerification.vue'
 import ReportPdfActionsBar from './ReportPdfActionsBar.vue'
+import { useQuasar } from 'quasar'
 import http from '../../api/http'
 import { useNotificationStore } from '../../stores/notification'
 import {
@@ -62,8 +63,10 @@ import {
   fetchRapportVerificationPdfBlob,
   listAvailablePrinters,
   prefetchRapportVerificationPdfBlob,
+  ensurePrinterSelected,
   printPdfBlobInHiddenFrame,
 } from '../../utils/ordreServicePdfActions'
+import { getPrinterForDoc, setPrinterForDoc } from '../../utils/printerPreferences'
 import { invalidateDemandeReportDataCacheByDemandeId } from '../../utils/demandeReportDataCache'
 
 const props = defineProps({
@@ -74,11 +77,14 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue'])
 const notify = useNotificationStore()
+const $q = useQuasar()
 const pdfDownloadLoading = ref(false)
 const pdfPrintLoading = ref(false)
 const printersLoading = ref(false)
 const printerOptions = ref([])
-const selectedPrinter = ref(null)
+const DOC_TYPE = 'rapport-verification'
+const selectedPrinter = ref(getPrinterForDoc(DOC_TYPE))
+watch(selectedPrinter, (v) => setPrinterForDoc(DOC_TYPE, v || null))
 const reportViewKey = ref(0)
 
 function onClose(v) {
@@ -109,8 +115,13 @@ async function onPrint() {
   if (pdfPrintLoading.value || pdfDownloadLoading.value || props.demandeId == null || props.demandeId === '') return
   pdfPrintLoading.value = true
   try {
+    const printerCheck = await ensurePrinterSelected($q, selectedPrinter.value || null)
+    if (printerCheck.cancelled) return
+    if (printerCheck.printerName && printerCheck.printerName !== selectedPrinter.value) {
+      selectedPrinter.value = printerCheck.printerName
+    }
     const blob = await fetchRapportVerificationPdfBlob(http, props.demandeId)
-    await printPdfBlobInHiddenFrame(blob, { printerName: selectedPrinter.value || null })
+    await printPdfBlobInHiddenFrame(blob, { printerName: printerCheck.printerName })
   } catch (e) {
     notify.error(e?.message || e?.response?.data?.message || 'Impossible d’imprimer le rapport')
   } finally {

@@ -43,11 +43,10 @@
             dense
             icon="notifications"
             class="action-btn"
-            @click="openNotifications"
           >
             <q-badge v-if="notifUnreadCount > 0" floating color="info" :label="notifUnreadCount > 99 ? '99+' : String(notifUnreadCount)" />
             <q-tooltip>Notifications</q-tooltip>
-            <q-menu v-model="notifMenuOpen" anchor="bottom right" self="top right" :offset="[0, 8]">
+            <q-menu v-model="notifMenuOpen" anchor="bottom right" self="top right" :offset="[0, 8]" @show="openNotifications">
               <div style="min-width: 380px; max-width: 480px">
                 <div class="notif-header row items-center justify-between q-px-md q-py-sm" style="border-bottom: 1px solid var(--border, #e0e0e0)">
                   <span>Mes notifications</span>
@@ -188,6 +187,18 @@
               </div>
             </q-menu>
           </q-btn>
+          <q-btn
+            flat
+            round
+            dense
+            :icon="serverOnline ? 'wifi' : 'wifi_off'"
+            :color="serverOnline ? 'positive' : 'negative'"
+            class="action-btn"
+            :loading="serverChecking"
+            @click="checkServerHealth(true)"
+          >
+            <q-tooltip>{{ serverOnline ? 'Serveur en ligne' : 'Serveur hors ligne' }} — cliquer pour vérifier</q-tooltip>
+          </q-btn>
           <q-btn flat round dense icon="refresh" class="action-btn" @click="manualRefresh">
             <q-tooltip>Actualiser les données</q-tooltip>
           </q-btn>
@@ -195,6 +206,17 @@
             <q-tooltip>{{ isDark ? 'Mode clair' : 'Mode sombre' }}</q-tooltip>
           </q-btn>
           <q-separator vertical class="q-mx-md" />
+          <q-btn
+            v-if="isTauriRuntime"
+            flat
+            round
+            dense
+            icon="print"
+            class="action-btn"
+            @click="printerPrefsOpen = true"
+          >
+            <q-tooltip>Imprimantes par document</q-tooltip>
+          </q-btn>
           <q-btn flat round dense icon="account_circle" class="action-btn" @click="$router.push('/profil')">
             <q-tooltip>Profil</q-tooltip>
           </q-btn>
@@ -337,21 +359,36 @@
     </q-dialog>
 
     <GlobalSearchDialog v-model="globalSearchOpen" />
+    <PrinterPreferencesModal v-model="printerPrefsOpen" />
 
     <q-page-container class="page-container">
       <q-banner
-        v-if="!isSignatureOnlyLayout && (offlineStore.pendingCount > 0 || !offlineStore.online)"
+        v-if="!isSignatureOnlyLayout && (offlineStore.pendingCount > 0 || !offlineStore.online || offlineStore.rejectedCount > 0)"
         dense
         class="bg-warning text-black row items-center q-gutter-sm"
       >
-        <q-icon name="cloud_off" />
+        <q-icon name="wifi_off" />
         <span v-if="!offlineStore.online">
           Hors ligne — les modifications sont enregistrées localement et seront synchronisées au retour du réseau.
         </span>
         <span v-if="offlineStore.online && offlineStore.pendingCount > 0">
           {{ offlineStore.pendingCount }} modification(s) hors ligne en attente de synchronisation.
         </span>
+        <span v-if="offlineStore.rejectedCount > 0">
+          {{ offlineStore.rejectedCount }} modification(s) rejetée(s) par le serveur :
+          {{ offlineStore.rejected[offlineStore.rejectedCount - 1]?.error || 'erreur inconnue.' }}
+        </span>
         <q-space />
+        <q-btn
+          v-if="offlineStore.rejectedCount > 0"
+          dense
+          flat
+          no-caps
+          color="black"
+          icon="delete_sweep"
+          label="Effacer"
+          @click="offlineStore.clearRejected()"
+        />
         <q-btn
           v-if="offlineStore.online && offlineStore.pendingCount > 0"
           dense
@@ -408,6 +445,7 @@ import { useNotificationPollStore } from '../stores/notificationPoll'
 import { useOfflineQueueStore } from '../stores/offlineQueue'
 import useNotificationSound from '../composables/useNotificationSound'
 import GlobalSearchDialog from '../components/ui/GlobalSearchDialog.vue'
+import PrinterPreferencesModal from '../components/ui/PrinterPreferencesModal.vue'
 import { runHttpInBackground } from '../api/http'
 import Breadcrumb from '../components/ui/Breadcrumb.vue'
 import { CENTRE_ASSET_KEYS, centreAssetUrl } from '../utils/centreAssets'
@@ -446,6 +484,8 @@ const navigating = ref(false)
 const notifMenuOpen = ref(false)
 const typeChangeMenuOpen = ref(false)
 const globalSearchOpen = ref(false)
+const printerPrefsOpen = ref(false)
+const isTauriRuntime = computed(() => typeof window !== 'undefined' && !!window.__TAURI_INTERNALS__)
 
 const {
   updateAvailable,
@@ -472,8 +512,42 @@ let removeOnErrorHook = null
 let firstNotifPollDone = false
 let visibilityHandler = null
 let keydownHandler = null
+let serverHealthTimerId = null
+let serverOnlineHandler = null
+let serverOfflineHandler = null
 
 const NOTIF_POLL_MS = 10000
+const SERVER_HEALTH_POLL_MS = 15000
+
+const serverOnline = ref(typeof navigator === 'undefined' ? true : navigator.onLine !== false)
+const serverChecking = ref(false)
+
+/** Vérifie que le serveur répond (endpoint public /health, sans notification automatique). */
+async function checkServerHealth(showFeedback = false) {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    serverOnline.value = false
+    if (showFeedback) {
+      $q.notify({ type: 'negative', message: 'Serveur hors ligne : aucun réseau.', timeout: 3000 })
+    }
+    return
+  }
+  if (serverChecking.value) return
+  serverChecking.value = true
+  try {
+    await http.get('/health', { skipErrorNotify: true, skipLoadingBar: true, timeout: 6000 })
+    serverOnline.value = true
+    if (showFeedback) {
+      $q.notify({ type: 'positive', message: 'Serveur en ligne.', timeout: 2000 })
+    }
+  } catch {
+    serverOnline.value = false
+    if (showFeedback) {
+      $q.notify({ type: 'negative', message: 'Serveur hors ligne. Vérifiez le réseau.', timeout: 3000 })
+    }
+  } finally {
+    serverChecking.value = false
+  }
+}
 
 function isDocumentHidden() {
   return typeof document !== 'undefined' && document.hidden === true
@@ -504,7 +578,6 @@ async function pollNotifications() {
 }
 
 function openNotifications() {
-  notifMenuOpen.value = true
   notifPollStore.poll().catch(() => {})
 }
 
@@ -519,6 +592,7 @@ function refreshTypeChangeNotifications() {
 }
 
 function manualRefresh() {
+  checkServerHealth()
   if (isSuperAdminOnlyUser.value) return
   dataRefreshStore.bump()
   if (!isSignatureOnlyLayout.value) {
@@ -533,6 +607,18 @@ const canSeeTypeChangeNotifications = computed(
 )
 
 onMounted(() => {
+  serverOnline.value = typeof navigator === 'undefined' ? true : navigator.onLine !== false
+  checkServerHealth()
+  serverHealthTimerId = window.setInterval(() => {
+    if (isDocumentHidden()) return
+    checkServerHealth()
+  }, SERVER_HEALTH_POLL_MS)
+  serverOnlineHandler = () => checkServerHealth()
+  serverOfflineHandler = () => {
+    serverOnline.value = false
+  }
+  window.addEventListener('online', serverOnlineHandler)
+  window.addEventListener('offline', serverOfflineHandler)
   if (isSuperAdminOnlyUser.value) {
     if (
       route.path !== '/configuration-centre' &&
@@ -569,6 +655,7 @@ onMounted(() => {
   offlineStore.init()
   visibilityHandler = () => {
     if (isDocumentHidden()) return
+    checkServerHealth()
     pollNotifications()
     if (!authStore.hasRole(['signature_client'])) {
       dataRefreshStore.bump()
@@ -604,6 +691,18 @@ onUnmounted(() => {
     window.clearInterval(refreshTimerId)
     refreshTimerId = null
   }
+  if (serverHealthTimerId != null) {
+    window.clearInterval(serverHealthTimerId)
+    serverHealthTimerId = null
+  }
+  if (serverOnlineHandler && typeof window !== 'undefined') {
+    window.removeEventListener('online', serverOnlineHandler)
+    serverOnlineHandler = null
+  }
+  if (serverOfflineHandler && typeof window !== 'undefined') {
+    window.removeEventListener('offline', serverOfflineHandler)
+    serverOfflineHandler = null
+  }
   if (notifPollTimerId != null) {
     window.clearInterval(notifPollTimerId)
     notifPollTimerId = null
@@ -624,15 +723,33 @@ onUnmounted(() => {
   }
 })
 
+watch(
+  () => offlineStore.lastSyncResult,
+  (res) => {
+    if (!res) return
+    if (res.synced > 0) {
+      $q.notify({ type: 'positive', message: `${res.synced} modification(s) synchronisée(s).`, timeout: 3000 })
+      dataRefreshStore.bump()
+    }
+    if (res.failed > 0) {
+      $q.notify({
+        type: 'warning',
+        message: `${res.failed} modification(s) rejetée(s) par le serveur. Consultez le bandeau pour le motif.`,
+        timeout: 5000,
+      })
+    }
+    if (res.kept > 0 && res.error) {
+      $q.notify({
+        type: 'warning',
+        message: `Synchronisation reportée : ${res.error}`,
+        timeout: 5000,
+      })
+    }
+  },
+)
+
 async function syncOfflineQueue() {
-  const res = await offlineStore.sync()
-  if (res.synced > 0) {
-    $q.notify({ type: 'positive', message: `${res.synced} modification(s) synchronisée(s).`, timeout: 3000 })
-    dataRefreshStore.bump()
-  }
-  if (res.failed > 0) {
-    $q.notify({ type: 'warning', message: `${res.failed} modification(s) rejetée(s) par le serveur.`, timeout: 4000 })
-  }
+  await offlineStore.sync().catch(() => {})
 }
 
 const isDark = computed(() => $q.dark.isActive)
@@ -723,7 +840,6 @@ const navItems = computed(() => {
   }
   const all = [
     { path: '/tableau-de-bord', icon: 'dashboard', label: 'Tableau de bord', roles: null },
-    { path: '/journal-audit', icon: 'history_edu', label: "Journal d'audit", roles: ['admin'] },
     { path: '/demandes', icon: 'assignment', label: 'Demandes', roles: null },
     { path: '/demandes-traitees', icon: 'inventory_2', label: 'Demandes traitées', roles: ['installateur', 'verificateur'] },
     {

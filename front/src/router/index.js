@@ -174,7 +174,7 @@ const routes = [
         component: () => import('../pages/JournalAuditPage.vue'),
         meta: {
           keepAlive: true,
-          roles: ['admin', 'super_admin'],
+          roles: ['super_admin'],
           breadcrumb: [{ label: "Journal d'audit" }],
         },
       },

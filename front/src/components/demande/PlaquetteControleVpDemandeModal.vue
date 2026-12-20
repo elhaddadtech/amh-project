@@ -52,7 +52,7 @@ import { ref, watch } from 'vue'
 import ReportPdfActionsBar from './ReportPdfActionsBar.vue'
 import http from '../../api/http'
 import { useNotificationStore } from '../../stores/notification'
-import { fetchPlaquetteControleVpHtml } from '../../utils/ordreServicePdfActions'
+import { fetchPlaquetteControleVpHtml, getCachedPlaquetteControleVpHtml } from '../../utils/ordreServicePdfActions'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -79,9 +79,14 @@ async function loadHtml() {
     loadError.value = ''
     return
   }
-  loading.value = true
+  const seed = getCachedPlaquetteControleVpHtml(props.demandeId)
+  if (seed != null && html.value === '') {
+    html.value = seed
+    loading.value = false
+  } else if (html.value === '') {
+    loading.value = true
+  }
   loadError.value = ''
-  html.value = ''
   try {
     html.value = await fetchPlaquetteControleVpHtml(http, props.demandeId, { embed: true, fresh: false })
   } catch (e) {

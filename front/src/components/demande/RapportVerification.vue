@@ -260,8 +260,9 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import http from '../../api/http'
-import { fetchDemandeReportDataCached, invalidateDemandeReportDataCache } from '../../utils/demandeReportDataCache'
+import { fetchDemandeReportDataCached, getCachedDemandeReportData, invalidateDemandeReportDataCache } from '../../utils/demandeReportDataCache'
 import { useNotificationStore } from '../../stores/notification'
+import { useDemandeStore } from '../../stores/demande'
 import { formatDateFr } from '../../utils/demandeListDisplay'
 import {
   rapportChronotachygrapheHasData,
@@ -282,6 +283,7 @@ const props = defineProps({
 })
 
 const notify = useNotificationStore()
+const demandeStore = useDemandeStore()
 const loading = ref(false)
 const p = ref(null)
 
@@ -456,16 +458,27 @@ const ligneK = computed(() => rapportMetrologieLigneK(c.value, isVpRapport.value
 async function load() {
   const id = props.demandeId
   if (id === undefined || id === null || id === '') return
-  loading.value = true
-  p.value = null
   semacLogoLoaded.value = true
+  const stored = demandeStore.getDemandeDocument(id, 'rapport-verification')
+  if (stored != null) {
+    p.value = stored
+    loading.value = false
+    return
+  }
+  const url = `/demandes/${id}/rapport-verification`
+  const seed = getCachedDemandeReportData(url)
+  if (seed != null) {
+    p.value = seed
+    loading.value = false
+  } else if (p.value == null) {
+    loading.value = true
+  }
   try {
-    const url = `/demandes/${id}/rapport-verification`
     invalidateDemandeReportDataCache(url)
     const data = await fetchDemandeReportDataCached(http, `${url}?_=${Date.now()}`)
     p.value = data
   } catch (e) {
-    notify.error(e?.response?.data?.message || 'Impossible de charger le rapport de vérification.')
+    if (seed == null && p.value == null) notify.error(e?.response?.data?.message || 'Impossible de charger le rapport de vérification.')
   } finally {
     loading.value = false
   }

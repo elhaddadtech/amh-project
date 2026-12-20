@@ -486,7 +486,52 @@ export function prewarmPdfPrintFrame(blob) {
  * @param {Blob} blob
  * @param {{ printerName?: string|null }} [options]
  */
+/**
+ * Vérifie qu'une imprimante est choisie avant impression silencieuse (Tauri).
+ * Si aucune imprimante n'est définie, ouvre une petite boîte de choix.
+ * @param {object} $q Quasar instance (useQuasar())
+ * @param {string|null} printerName Imprimante actuelle
+ * @param {{ title?: string }} [options]
+ * @returns {Promise<{ cancelled: boolean, printerName: string|null }>}
+ */
+export async function ensurePrinterSelected($q, printerName, options = {}) {
+  const current = typeof printerName === 'string' && printerName.trim() ? printerName.trim() : null
+  if (!isTauriRuntime()) return { cancelled: false, printerName: current }
+  if (current) return { cancelled: false, printerName: current }
+
+  let printers = []
+  try {
+    printers = await listAvailablePrinters()
+  } catch {
+    printers = []
+  }
+  if (!Array.isArray(printers) || printers.length === 0) {
+    throw new Error('Aucune imprimante détectée. Vérifiez que l’imprimante est installée et connectée.')
+  }
+
+  const { default: PrinterPickerDialog } = await import('../components/ui/PrinterPickerDialog.vue')
+  const chosen = await new Promise((resolve) => {
+    $q.dialog({
+      component: PrinterPickerDialog,
+      componentProps: {
+        title: options.title || 'Choisir une imprimante',
+        printers,
+        initial: current,
+      },
+    })
+      .onOk((val) => resolve(typeof val === 'string' && val.trim() ? val.trim() : null))
+      .onCancel(() => resolve(null))
+      .onDismiss(() => resolve(null))
+  })
+  if (!chosen) return { cancelled: true, printerName: null }
+  return { cancelled: false, printerName: chosen }
+}
+
 export async function printPdfBlobInHiddenFrame(blob, options = {}) {
+  // Impression silencieuse Tauri : une imprimante doit être choisie.
+  if (isTauriRuntime() && !(options.printerName && String(options.printerName).trim())) {
+    throw new Error('Aucune imprimante sélectionnée. Choisissez une imprimante avant d’imprimer.')
+  }
   try {
     const printed = await tryPrintViaTauri(blob, options)
     if (printed) return
@@ -519,6 +564,15 @@ export async function printPdfBlobInHiddenFrame(blob, options = {}) {
  * @param {{ embed?: boolean }} [options] embed=true → masque le bouton intégré (affichage dans modal)
  * @returns {Promise<string>}
  */
+const plaquetteControleVpHtmlCache = new Map()
+
+export function getCachedPlaquetteControleVpHtml(demandeId) {
+  const params = new URLSearchParams()
+  params.set('embed', '1')
+  const qs = `?${params.toString()}`
+  return plaquetteControleVpHtmlCache.get(`/demandes/${demandeId}/plaquette-controle-vp/html${qs}`) ?? null
+}
+
 export async function fetchPlaquetteControleVpHtml(http, demandeId, options = {}) {
   const params = new URLSearchParams()
   if (options.embed !== false) {
@@ -528,12 +582,21 @@ export async function fetchPlaquetteControleVpHtml(http, demandeId, options = {}
     params.set('_', String(Date.now()))
   }
   const qs = params.toString() ? `?${params.toString()}` : ''
-  const { data } = await http.get(`/demandes/${demandeId}/plaquette-controle-vp/html${qs}`, {
+  const url = `/demandes/${demandeId}/plaquette-controle-vp/html${qs}`
+  const { data } = await http.get(url, {
     responseType: 'text',
     skipLoadingBar: true,
     headers: { Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8' },
   })
-  return typeof data === 'string' ? data : String(data ?? '')
+  const result = typeof data === 'string' ? data : String(data ?? '')
+  // Cache la version stable (sans horodatage) pour affichage immédiat.
+  if (options.fresh === false) {
+    const stableParams = new URLSearchParams()
+    if (options.embed !== false) stableParams.set('embed', '1')
+    const stableQs = stableParams.toString() ? `?${stableParams.toString()}` : ''
+    plaquetteControleVpHtmlCache.set(`/demandes/${demandeId}/plaquette-controle-vp/html${stableQs}`, result)
+  }
+  return result
 }
 
 /**
@@ -542,6 +605,15 @@ export async function fetchPlaquetteControleVpHtml(http, demandeId, options = {}
  * @param {string|number} demandeId
  * @param {{ embed?: boolean }} [options]
  */
+const plaquetteInstallationHtmlCache = new Map()
+
+export function getCachedPlaquetteInstallationHtml(demandeId) {
+  const params = new URLSearchParams()
+  params.set('embed', '1')
+  const qs = `?${params.toString()}`
+  return plaquetteInstallationHtmlCache.get(`/demandes/${demandeId}/plaquette-installation/html${qs}`) ?? null
+}
+
 export async function fetchPlaquetteInstallationHtml(http, demandeId, options = {}) {
   const params = new URLSearchParams()
   if (options.embed !== false) {
@@ -551,10 +623,18 @@ export async function fetchPlaquetteInstallationHtml(http, demandeId, options = 
     params.set('_', String(Date.now()))
   }
   const qs = params.toString() ? `?${params.toString()}` : ''
-  const { data } = await http.get(`/demandes/${demandeId}/plaquette-installation/html${qs}`, {
+  const url = `/demandes/${demandeId}/plaquette-installation/html${qs}`
+  const { data } = await http.get(url, {
     responseType: 'text',
     skipLoadingBar: true,
     headers: { Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8' },
   })
-  return typeof data === 'string' ? data : String(data ?? '')
+  const result = typeof data === 'string' ? data : String(data ?? '')
+  if (options.fresh === false) {
+    const stableParams = new URLSearchParams()
+    if (options.embed !== false) stableParams.set('embed', '1')
+    const stableQs = stableParams.toString() ? `?${stableParams.toString()}` : ''
+    plaquetteInstallationHtmlCache.set(`/demandes/${demandeId}/plaquette-installation/html${stableQs}`, result)
+  }
+  return result
 }

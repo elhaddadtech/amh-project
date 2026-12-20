@@ -31,6 +31,8 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         GoogleDriveStorage::register();
+        // Sous-ensembles de polices dans les PDF : réduit fortement la taille (ouverture et impression plus rapides).
+        config(['dompdf.options.enable_font_subsetting' => true]);
         Demande::observe(DemandeObserver::class);
         Gate::policy(Demande::class, DemandePolicy::class);
 

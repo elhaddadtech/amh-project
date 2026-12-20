@@ -84,7 +84,8 @@
 <script setup>
 import { computed, defineComponent, h, ref, watch } from 'vue'
 import http from '../../api/http'
-import { fetchDemandeReportDataCached } from '../../utils/demandeReportDataCache'
+import { fetchDemandeReportDataCached, getCachedDemandeReportData } from '../../utils/demandeReportDataCache'
+import { useDemandeStore } from '../../stores/demande'
 import { formatCertificatNumeroAffichage } from '../../utils/certificatNumeroDisplay'
 import { CENTRE_ASSET_KEYS, centreAssetUrl } from '../../utils/centreAssets'
 
@@ -92,6 +93,7 @@ const props = defineProps({
   demandeId: { type: [Number, String], required: true },
 })
 
+const demandeStore = useDemandeStore()
 const labelConstanteK = 'La constant "k" de l\'instrument (tr/km , imp/km )'
 
 function formatCertValue(value) {
@@ -208,14 +210,31 @@ async function load() {
     c.value = null
     return
   }
-  loading.value = true
-  loadError.value = ''
-  c.value = null
+  const stored = demandeStore.getDemandeDocument(id, 'certificat-installation')
+  if (stored != null) {
+    c.value = stored?.data ?? stored
+    loading.value = false
+    loadError.value = ''
+    return
+  }
+  const url = `/demandes/${id}/certificat-installation`
+  const seed = getCachedDemandeReportData(url)
+  if (seed != null) {
+    c.value = seed?.data ?? seed
+    loading.value = false
+    loadError.value = ''
+  } else {
+    loading.value = true
+    loadError.value = ''
+    c.value = null
+  }
   try {
-    const data = await fetchDemandeReportDataCached(http, `/demandes/${id}/certificat-installation`)
+    const data = await fetchDemandeReportDataCached(http, url)
     c.value = data?.data ?? data
   } catch (e) {
-    loadError.value = e?.response?.data?.message || e?.message || 'Erreur de chargement'
+    if (seed == null && c.value == null) {
+      loadError.value = e?.response?.data?.message || e?.message || 'Erreur de chargement'
+    }
   } finally {
     loading.value = false
   }

@@ -20,6 +20,15 @@ function getCachedData(url) {
  * @param {string} url
  * @returns {Promise<any>}
  */
+/**
+ * Lecture synchrone du cache (si frais). Sert à afficher immédiatement les données déjà disponibles.
+ * @param {string} url
+ * @returns {any|null}
+ */
+export function getCachedDemandeReportData(url) {
+  return getCachedData(url)
+}
+
 export async function fetchDemandeReportDataCached(http, url) {
   const cached = getCachedData(url)
   if (cached != null) return cached

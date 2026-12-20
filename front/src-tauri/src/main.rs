@@ -27,13 +27,13 @@ fn powershell_command(script: &str) -> Command {
 }
 
 #[tauri::command(async)]
-fn print_pdf_silent(bytes: Vec<u8>, printer_name: Option<String>) -> Result<(), String> {
+fn print_pdf_silent(app: tauri::AppHandle, bytes: Vec<u8>, printer_name: Option<String>) -> Result<(), String> {
     if bytes.is_empty() {
         return Err("Le fichier PDF est vide.".to_string());
     }
 
     let tmp_path = write_temp_pdf(&bytes).map_err(|e| format!("Création du PDF temporaire impossible: {e}"))?;
-    let print_result = print_pdf_file(&tmp_path, printer_name.as_deref());
+    let print_result = print_pdf_file(&app, &tmp_path, printer_name.as_deref());
     schedule_temp_file_cleanup(tmp_path);
     print_result
 }
@@ -98,9 +98,12 @@ fn schedule_temp_file_cleanup(path: PathBuf) {
     });
 }
 
-fn print_pdf_file(path: &PathBuf, printer_name: Option<&str>) -> Result<(), String> {
+fn print_pdf_file(app: &tauri::AppHandle, path: &PathBuf, printer_name: Option<&str>) -> Result<(), String> {
     #[cfg(target_os = "windows")]
     {
+        if let Some(sumatra) = find_sumatra_pdf(app) {
+            return print_pdf_with_sumatra(&sumatra, path, printer_name);
+        }
         print_pdf_windows(path, printer_name)
     }
 
@@ -112,6 +115,68 @@ fn print_pdf_file(path: &PathBuf, printer_name: Option<&str>) -> Result<(), Stri
     #[cfg(target_os = "macos")]
     {
         print_pdf_posix(path, printer_name)
+    }
+}
+
+/// Localise SumatraPDF portable (ressource embarquée dans l'application).
+#[cfg(target_os = "windows")]
+fn find_sumatra_pdf(app: &tauri::AppHandle) -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Ok(dir) = app.path().resource_dir() {
+        candidates.push(dir.join("binaries").join("SumatraPDF.exe"));
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            candidates.push(dir.join("binaries").join("SumatraPDF.exe"));
+        }
+    }
+    candidates.push(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("binaries").join("SumatraPDF.exe"));
+    candidates.into_iter().find(|p| p.is_file())
+}
+
+/// Impression silencieuse directe via SumatraPDF (sans PowerShell ni navigateur).
+#[cfg(target_os = "windows")]
+fn print_pdf_with_sumatra(sumatra: &PathBuf, path: &PathBuf, printer_name: Option<&str>) -> Result<(), String> {
+    let mut cmd = Command::new(sumatra);
+    match printer_name.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(printer) => {
+            cmd.args(["-print-to", printer]);
+        }
+        None => {
+            cmd.arg("-print-to-default");
+        }
+    }
+    cmd.args(["-silent", "-exit-when-done"]);
+    cmd.arg(path.as_os_str());
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+
+    let mut child = cmd
+        .spawn()
+        .map_err(|e| format!("Lancement de SumatraPDF impossible: {e}"))?;
+
+    // Attend la fin de l'envoi au spouleur (30 s maximum).
+    let deadline = std::time::Instant::now() + Duration::from_secs(30);
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => {
+                if status.success() {
+                    return Ok(());
+                }
+                return Err(format!("SumatraPDF n'a pas pu imprimer (code {:?}).", status.code()));
+            }
+            Ok(None) => {
+                if std::time::Instant::now() >= deadline {
+                    let _ = child.kill();
+                    return Err("L'impression a dépassé 30 secondes.".to_string());
+                }
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            Err(e) => return Err(format!("Suivi de l'impression impossible: {e}")),
+        }
     }
 }
 

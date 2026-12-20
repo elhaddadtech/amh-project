@@ -217,6 +217,7 @@ import { ref, watch, computed } from 'vue'
 import http from '../../api/http'
 import { fetchDemandeReportDataCached, invalidateDemandeReportDataCache } from '../../utils/demandeReportDataCache'
 import { useNotificationStore } from '../../stores/notification'
+import { useDemandeStore } from '../../stores/demande'
 import { CENTRE_ASSET_KEYS, centreAssetUrl } from '../../utils/centreAssets'
 import SignatureImg from '../ui/SignatureImg.vue'
 
@@ -228,6 +229,7 @@ const props = defineProps({
 const emit = defineEmits(['ready'])
 
 const notify = useNotificationStore()
+const demandeStore = useDemandeStore()
 const r = ref(null)
 const loading = ref(false)
 const loadError = ref(false)
@@ -250,6 +252,14 @@ async function load() {
     r.value = null
     loadError.value = false
     emit('ready', false)
+    return
+  }
+  const stored = demandeStore.getDemandeDocument(id, 'rapport-demande-rejetee')
+  if (stored != null) {
+    r.value = stored?.data ?? stored
+    loadError.value = false
+    loading.value = false
+    emit('ready', true)
     return
   }
   const cacheKey = `${id}:${props.refreshKey}`

@@ -3,16 +3,6 @@
   <div class="row items-center q-mb-md">
     <div class="text-h5 col demandes-page__title">{{ pageTitle }}</div>
     <q-btn
-      v-if="canBatchPrint && selectedRows.length"
-      class="q-mr-sm"
-      color="teal"
-      icon="print"
-      :label="`Impression en lot (${selectedRows.length})`"
-      @click="batchPrintOpen = true"
-    >
-      <q-tooltip>Imprimer plusieurs ODS, rapports ou certificats en une action</q-tooltip>
-    </q-btn>
-    <q-btn
       v-if="authStore.hasRole(['admin', 'dv'])"
       color="primary"
       icon="add"
@@ -209,8 +199,6 @@
       :loading="tableLoading"
       hide-pagination
       v-model:pagination="pagination"
-      v-model:selected="selectedRows"
-      :selection="canBatchPrint ? 'multiple' : undefined"
       @request="onRequest"
       @row-click="onRowClick"
       @mouseover="onTableMouseOver"
@@ -825,40 +813,6 @@
     @updated="onDemandeUpdatedFromModal"
   />
 
-  <q-dialog v-model="batchPrintOpen">
-    <q-card style="width: min(520px, 95vw); border-radius: 12px;">
-      <q-card-section class="row items-center q-gutter-sm">
-        <q-icon name="print" color="teal" size="24px" />
-        <div class="text-subtitle1 text-weight-bold">Impression en lot</div>
-      </q-card-section>
-      <q-separator />
-      <q-card-section class="column q-gutter-sm">
-        <div class="text-caption text-grey-7">
-          {{ selectedRows.length }} demande(s) sélectionnée(s). Les documents seront téléchargés un par un.
-        </div>
-        <q-select
-          v-model="batchPrintType"
-          outlined
-          dense
-          emit-value
-          map-options
-          label="Document à imprimer"
-          :options="batchPrintTypeOptions"
-        />
-      </q-card-section>
-      <q-card-actions align="right">
-        <q-btn flat label="Annuler" v-close-popup :disable="batchPrinting" />
-        <q-btn
-          unelevated
-          color="teal"
-          icon="print"
-          label="Lancer l'impression"
-          :loading="batchPrinting"
-          @click="runBatchPrint"
-        />
-      </q-card-actions>
-    </q-card>
-  </q-dialog>
   </div>
 </template>
 
@@ -946,7 +900,6 @@ const isTechRole = computed(() => authStore.hasRole(['installateur', 'verificate
 const isRtsRole = computed(() => authStore.hasRole(['rts', 'sous_rts']))
 const isAdminRole = computed(() => authStore.hasRole('admin'))
 const canExportExcel = computed(() => authStore.hasRole(['admin', 'dv', 'rts', 'sous_rts']))
-const canBatchPrint = computed(() => authStore.hasRole(['admin', 'dv', 'rts', 'sous_rts']))
 const canVoirSignaleesReaffectation = computed(() => authStore.hasRole(['admin', 'dv']))
 const isVerifierTreatedView = computed(() => props.viewMode === 'treated_verificateur')
 const pageTitle = computed(() => (isVerifierTreatedView.value ? 'Demandes traitées' : 'Demandes'))
@@ -959,15 +912,6 @@ const searchFieldClass = computed(() => {
 const searchButtonWrapClass = computed(() => (isTechRole.value ? 'col-12 col-md-3' : 'col-12 col-md-2'))
 const createOpen = ref(false)
 const exportLoading = ref(false)
-const selectedRows = ref([])
-const batchPrintOpen = ref(false)
-const batchPrintType = ref('ods')
-const batchPrinting = ref(false)
-const batchPrintTypeOptions = [
-  { label: 'Ordre de service (ODS)', value: 'ods' },
-  { label: 'Rapport de vérification', value: 'rapport_verification' },
-  { label: 'Certificat', value: 'certificat' },
-]
 const ordreModalOpen = ref(false)
 const ordreDemandeId = ref(null)
 const rapportModalOpen = ref(false)
@@ -1058,8 +1002,7 @@ const totalPages = computed(() => {
   const per = Number(pagination.value.rowsPerPage) || 15
   return Math.max(1, Math.ceil(n / per))
 })
-/** Mémorise liste + pagination par combinaison onglet / filtres / recherche (évite un refetch à chaque changement d’onglet). */
-const tabViewCache = {}
+/** Cache Pinia (store demande) : liste + pagination par onglet / filtres / recherche, pour un affichage immédiat au clic. */
 const tableLoading = computed(() => demandeStore.loading)
 const debouncedRefresh = debounce(() => {
   refresh()
@@ -1195,7 +1138,15 @@ function restoreView(snap) {
 }
 
 function invalidateTabViewCache() {
-  Object.keys(tabViewCache).forEach((k) => delete tabViewCache[k])
+  demandeStore.clearListSnapshots()
+}
+
+function getViewCache(key) {
+  return demandeStore.getListSnapshot(key)
+}
+
+function setViewCache(key, snap) {
+  demandeStore.setListSnapshot(key, snap)
 }
 
 function currentScope() {
@@ -1243,12 +1194,12 @@ function applyTabNotifSync() {
   notifAttenteDvNew.value = notifAttenteDv
 }
 
-function buildListFilterParams() {
+function buildListFilterParams(tabName = tab.value) {
   const scope = currentScope()
   const search = String(q.value || '').trim()
   const qApi = search.length >= 2 ? search : null
   const isTech = isTechRole.value
-  const normalizedTab = normalizeDemandeTab(tab.value)
+  const normalizedTab = normalizeDemandeTab(tabName)
   const isRefusClientTab = !isTech && normalizedTab === 'refus_client'
   const isRefusTab = !isTech && normalizedTab === 'refus'
   const isNonConformeTab = !isTech && normalizedTab === 'non_conformes'
@@ -1295,73 +1246,26 @@ function buildListFilterParams() {
 }
 
 async function refresh(_opts = {}) {
+  const requestedKey = cacheKeyForView(tab.value)
+  const requestedPage = pagination.value.page
+  const requestedPerPage = pagination.value.rowsPerPage
   demandeStore.setFilters(buildListFilterParams())
-  const data = await demandeStore.fetchList({ page: pagination.value.page, per_page: pagination.value.rowsPerPage })
-  rows.value = data.data || []
-  pagination.value.rowsNumber = data.meta?.total ?? rows.value.length
-
-  applyTabNotifSync()
-
-  tabViewCache[cacheKeyForView(tab.value)] = snapshotView()
-}
-
-async function runBatchPrint() {
-  const list = [...selectedRows.value]
-  if (!list.length || batchPrinting.value) return
-  batchPrinting.value = true
-  let done = 0
-  let skipped = 0
-  let failed = 0
-  try {
-    for (const row of list) {
-      let url = null
-      if (batchPrintType.value === 'ods') {
-        url = `/demandes/${row.id}/ordre-service/pdf`
-      } else if (batchPrintType.value === 'rapport_verification') {
-        if (!row.numero_rapport_verification) {
-          skipped += 1
-          continue
-        }
-        url = `/demandes/${row.id}/rapport-verification/pdf`
-      } else if (batchPrintType.value === 'certificat') {
-        if (!row.numero_certificat) {
-          skipped += 1
-          continue
-        }
-        const isVp = String(row.demande_type?.code || '').toLowerCase() === 'vp'
-        url = isVp
-          ? `/demandes/${row.id}/certificat-verification-periodique/pdf`
-          : `/demandes/${row.id}/certificat-installation/pdf`
-      }
-      if (!url) {
-        skipped += 1
-        continue
-      }
-      try {
-        const response = await http.get(url, { responseType: 'blob', skipErrorNotify: true })
-        const blob = new Blob([response.data], { type: 'application/pdf' })
-        const objUrl = URL.createObjectURL(blob)
-        const a = document.createElement('a')
-        a.href = objUrl
-        a.download = `${batchPrintType.value}-${row.numero_ordre_service || row.id}.pdf`
-        document.body.appendChild(a)
-        a.click()
-        a.remove()
-        setTimeout(() => URL.revokeObjectURL(objUrl), 5000)
-        done += 1
-      } catch {
-        failed += 1
-      }
-    }
-    $q.notify({
-      type: failed ? 'warning' : 'positive',
-      message: `${done} document(s) téléchargé(s)${skipped ? `, ${skipped} ignoré(s)` : ''}${failed ? `, ${failed} en erreur` : ''}.`,
-      timeout: 5000,
-    })
-    if (done > 0) batchPrintOpen.value = false
-  } finally {
-    batchPrinting.value = false
+  const data = await demandeStore.fetchList({ page: requestedPage, per_page: requestedPerPage })
+  const nextRows = data.data || []
+  const nextPagination = {
+    page: requestedPage,
+    rowsPerPage: requestedPerPage,
+    rowsNumber: data.meta?.total ?? nextRows.length,
   }
+  setViewCache(requestedKey, { rows: nextRows, pagination: nextPagination })
+  // Si l’utilisateur a changé d’onglet / filtre pendant l’appel, ne pas écraser la vue courante.
+  if (cacheKeyForView(tab.value) !== requestedKey) return
+  rows.value = nextRows
+  pagination.value = { ...pagination.value, rowsNumber: nextPagination.rowsNumber }
+
+  // Préchauffage global désactivé : générer le PDF de chaque ligne visible saturait le serveur
+  // (file d’attente) et ralentissait le clic réel. Le préchauffage se fait au survol d’une ligne.
+  applyTabNotifSync()
 }
 
 async function exportDemandesExcel() {
@@ -1716,10 +1620,10 @@ watch(tab, async (newTab, oldTab) => {
     tab.value = normalizedNewTab
     return
   }
-  tabViewCache[cacheKeyForView(oldTab)] = snapshotView()
+  setViewCache(cacheKeyForView(oldTab), snapshotView())
   pagination.value.page = 1
   demandeStore.setFilters({ tab: newTab })
-  /* Refus / Refus client / Non conforme / onglets RTC-DV : toujours recharger l’API (évite un cache « Toutes » affiché par erreur). */
+  /* Refus / Refus client / Non conforme / onglets RTC-DV : afficher le cache Pinia s’il existe, puis recharger en arrière-plan. */
   const tabNeedsFreshList =
     newTab === 'rejetees' ||
     newTab === 'refus' ||
@@ -1729,10 +1633,11 @@ watch(tab, async (newTab, oldTab) => {
     newTab === 'validees' ||
     newTab === 'attente_action_dv' ||
     newTab === 'signalees_reaffectation'
-  const hit = tabNeedsFreshList ? null : tabViewCache[cacheKeyForView(newTab)]
+  const hit = getViewCache(cacheKeyForView(newTab))
   if (hit) {
     restoreView(hit)
     applyTabNotifSync()
+    if (tabNeedsFreshList) refresh()
     return
   }
   await refresh()
@@ -1777,11 +1682,60 @@ watch(rtsAuditOpen, (open, wasOpen) => {
   }
 })
 
+/**
+ * Précharge en arrière-plan uniquement Inst+VAI puis VP, une liste à la fois,
+ * pour ne pas charger le serveur. Les autres onglets se chargent au clic.
+ */
+async function prefetchTabSnapshots() {
+  if (isTechRole.value) return
+  if (String(q.value || '').trim() || statut.value !== null || dateRange.value !== null) return
+  const tabs = ['installation_vai', 'vp']
+  for (const t of tabs) {
+    if (t === normalizeDemandeTab(tab.value)) continue
+    if (demandeStore.loading) return
+    const key = cacheKeyForView(t)
+    if (getViewCache(key)) continue
+    try {
+      await demandeStore.prefetchListSnapshot(key, buildListFilterParams(t), {
+        page: 1,
+        per_page: pagination.value.rowsPerPage,
+      })
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
 onMounted(() => {
   demandeStore.setFilters({ tab: tab.value })
   refresh()
+    .then(() => {
+      setTimeout(() => {
+        if (!demandeStore.loading) prefetchTabSnapshots()
+      }, 1500)
+    })
+    .catch(() => {})
   if (authStore.hasRole(['admin', 'dv'])) {
     prefetchDemandeTypes()
+  }
+  // Précharge les composants de documents (chunks) pour éviter le délai au premier clic.
+  const preloadChunks = () => {
+    import('../components/demande/OrdreServiceDemandeModal.vue').catch(() => {})
+    import('../components/demande/RapportVerificationDemandeModal.vue').catch(() => {})
+    import('../components/demande/RapportDemandeRejeteeDemandeModal.vue').catch(() => {})
+    import('../components/demande/FicheInstallationDemandeModal.vue').catch(() => {})
+    import('../components/demande/FicheInterventionVaiDemandeModal.vue').catch(() => {})
+    import('../components/demande/FicheInterventionVpDemandeModal.vue').catch(() => {})
+    import('../components/demande/CertificatInstallationDemandeModal.vue').catch(() => {})
+    import('../components/demande/CertificatInstallationProvisoireDemandeModal.vue').catch(() => {})
+    import('../components/demande/CertificatVerificationPeriodiqueDemandeModal.vue').catch(() => {})
+    import('../components/demande/PlaquetteControleVpDemandeModal.vue').catch(() => {})
+    import('../components/demande/PlaquetteInstallationDemandeModal.vue').catch(() => {})
+  }
+  if (typeof requestIdleCallback === 'function') {
+    requestIdleCallback(preloadChunks, { timeout: 4000 })
+  } else {
+    setTimeout(preloadChunks, 1000)
   }
   autoRefreshTimer = setInterval(() => {
     // Auto-refresh périodique pour garder la liste à jour sans action utilisateur.

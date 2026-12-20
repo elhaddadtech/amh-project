@@ -317,14 +317,18 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
+import { useQuasar } from 'quasar'
 import http from '../../api/http'
-import { fetchDemandeReportDataCached } from '../../utils/demandeReportDataCache'
+import { fetchDemandeReportDataCached, getCachedDemandeReportData } from '../../utils/demandeReportDataCache'
 import { useNotificationStore } from '../../stores/notification'
+import { useDemandeStore } from '../../stores/demande'
 import {
   createPdfFileSaver,
   fetchOrdreServicePdfBlob,
+  ensurePrinterSelected,
   printPdfBlobInHiddenFrame,
 } from '../../utils/ordreServicePdfActions'
+import { getPrinterForDoc, setPrinterForDoc } from '../../utils/printerPreferences'
 import { CENTRE_ASSET_KEYS, centreAssetUrl } from '../../utils/centreAssets'
 import SignatureImg from '../ui/SignatureImg.vue'
 import ReportPdfActionsBar from './ReportPdfActionsBar.vue'
@@ -336,6 +340,8 @@ const props = defineProps({
 })
 
 const notify = useNotificationStore()
+const demandeStore = useDemandeStore()
+const $q = useQuasar()
 const loading = ref(false)
 const pdfDownloadLoading = ref(false)
 const pdfPrintLoading = ref(false)
@@ -520,8 +526,11 @@ async function onPrintPdf() {
   try {
     // PDF déjà mis en cache (préchauffé au chargement) → impression immédiate.
     // Le cache serveur est invalidé automatiquement si la demande a changé (updated_at).
+    const printerCheck = await ensurePrinterSelected($q, getPrinterForDoc('ordre-service'))
+    if (printerCheck.cancelled) return
+    if (printerCheck.printerName) setPrinterForDoc('ordre-service', printerCheck.printerName)
     const blob = await fetchOrdreServicePdfBlob(http, props.demandeId)
-    await printPdfBlobInHiddenFrame(blob)
+    await printPdfBlobInHiddenFrame(blob, { printerName: printerCheck.printerName })
   } catch (e) {
     notify.error(e?.message || e?.response?.data?.message || 'Impossible d’imprimer le PDF')
   } finally {
@@ -532,14 +541,30 @@ async function onPrintPdf() {
 async function load() {
   const id = props.demandeId
   if (id === undefined || id === null || id === '') return
-  loading.value = true
-  payload.value = null
+  // Données déjà présentes dans le store Pinia (chargées avec le détail) → affichage immédiat.
+  const stored = demandeStore.getDemandeDocument(id, 'ordre-service')
+  if (stored != null) {
+    payload.value = stored
+    loading.value = false
+    return
+  }
+  const url = `/demandes/${id}/ordre-service`
+  // Affichage immédiat si déjà en cache (pas d'attente).
+  const seed = getCachedDemandeReportData(url)
+  if (seed != null) {
+    payload.value = seed
+    loading.value = false
+  } else if (payload.value == null) {
+    loading.value = true
+  }
   try {
-    const data = await fetchDemandeReportDataCached(http, `/demandes/${id}/ordre-service`)
+    const data = await fetchDemandeReportDataCached(http, url)
     payload.value = data
     fetchOrdreServicePdfBlob(http, id).catch(() => {})
   } catch (e) {
-    notify.error(e?.response?.data?.message || 'Impossible de charger l’ordre de service.')
+    if (seed == null && payload.value == null) {
+      notify.error(e?.response?.data?.message || 'Impossible de charger l’ordre de service.')
+    }
   } finally {
     loading.value = false
   }

@@ -629,7 +629,9 @@
       <q-separator />
       <q-card-actions class="demande-apercu-actions q-pa-md">
         <div v-if="canViewOrdreService" class="demande-apercu-doc-actions">
-          <div class="text-caption text-uppercase demande-apercu-doc-actions__title">Documents</div>
+          <div class="row items-center justify-between demande-apercu-doc-actions__head">
+            <div class="text-caption text-uppercase demande-apercu-doc-actions__title">Documents</div>
+          </div>
           <div class="demande-apercu-doc-grid">
             <q-btn
               outline
@@ -765,16 +767,6 @@
           </div>
         </div>
         <div class="demande-apercu-actions__footer row items-center q-gutter-sm">
-          <q-btn
-            v-if="canSendDocuments"
-            outline
-            dense
-            no-caps
-            color="primary"
-            icon="send"
-            label="Envoyer au client"
-            @click="sendDocsOpen = true"
-          />
           <q-space />
           <q-btn flat label="Fermer" color="grey-8" @click="close" />
         </div>
@@ -817,8 +809,6 @@
     </q-card>
   </q-dialog>
 
-  <DemandeEnvoiDocumentsDialog v-model="sendDocsOpen" :demande="detail" />
-
   <DemandeCorrectionsDialog
     v-if="correctionsOpen"
     v-model="correctionsOpen"
@@ -826,6 +816,15 @@
     @saved="onCorrectionsSaved"
     @documents-changed="onCorrectionsDocumentsChanged"
     @intervention-saved="onInterventionSaved"
+  />
+
+  <DemandeDocumentPages
+    v-if="detail"
+    v-model:open="docPageOpen"
+    :demande-id="detail?.id"
+    :document-keys="documentPageKeys"
+    :initial-key="docPageKey"
+    :refresh-key="documentsRefreshKey"
   />
 
   <RapportVerificationDemandeModal
@@ -1032,7 +1031,6 @@ import {
 // Chargé à la demande : l'aperçu s'ouvre plus vite (le dialogue n'est utile
 // qu'au clic sur « Modifier la demande »).
 const DemandeCorrectionsDialog = defineAsyncComponent(() => import('./DemandeCorrectionsDialog.vue'))
-const DemandeEnvoiDocumentsDialog = defineAsyncComponent(() => import('./DemandeEnvoiDocumentsDialog.vue'))
 import RapportVerificationDemandeModal from './RapportVerificationDemandeModal.vue'
 import RapportDemandeRejeteeDemandeModal from './RapportDemandeRejeteeDemandeModal.vue'
 import FicheInstallationDemandeModal from './FicheInstallationDemandeModal.vue'
@@ -1043,6 +1041,7 @@ import CertificatInstallationDemandeModal from './CertificatInstallationDemandeM
 import CertificatVerificationPeriodiqueDemandeModal from './CertificatVerificationPeriodiqueDemandeModal.vue'
 import PlaquetteControleVpDemandeModal from './PlaquetteControleVpDemandeModal.vue'
 import PlaquetteInstallationDemandeModal from './PlaquetteInstallationDemandeModal.vue'
+import DemandeDocumentPages from './DemandeDocumentPages.vue'
 import BadgeStatut from '../ui/BadgeStatut.vue'
 import InstallateurForm from '../intervention/InstallateurForm.vue'
 import VaiVerifierForm from '../intervention/VaiVerifierForm.vue'
@@ -1122,8 +1121,10 @@ const selectedUserId = ref(null)
 const selectedRtsUserId = ref(null)
 const assignSubmitting = ref(false)
 const correctionsOpen = ref(false)
-const sendDocsOpen = ref(false)
-const canSendDocuments = computed(() => !!detail.value && authStore.hasRole(['admin', 'dv', 'rts', 'sous_rts']))
+// La vue pages est toujours utilisée pour ouvrir les documents.
+const docPagesMode = ref(true)
+const docPageOpen = ref(false)
+const docPageKey = ref(null)
 const rapportOpen = ref(false)
 const rapportRejetOpen = ref(false)
 const ficheInstallOpen = ref(false)
@@ -1152,6 +1153,34 @@ const changeTypeSelected = ref(null)
 const changeTypeSubmitting = ref(false)
 
 const canViewOrdreService = computed(() => !authStore.hasRole(['installateur', 'verificateur']))
+
+/** Liste ordonnée des documents affichables en pages dans la modale (mode test). */
+const documentPageKeys = computed(() => {
+  const d = detail.value
+  if (!d || !canViewOrdreService.value) return []
+  const keys = []
+  const add = (key, ok) => {
+    if (ok) keys.push(key)
+  }
+  add('ordre-service', true)
+  add('rapport-demande-rejetee', demandeSupportsRapportDemandeRejetee(d) && demandeRapportDemandeRejeteeAccessible(d))
+  add('rapport-verification', demandeSupportsRapportVerification(d) && demandeRapportVerificationAccessible(d) && !isDemandeNonConforme(d))
+  add('fiche-installation', demandeSupportsFicheInstallation(d) && demandeFicheInstallationAccessible(d))
+  add('fiche-intervention-vai', demandeSupportsFicheInterventionVai(d) && demandeFicheInterventionVaiAccessible(d))
+  add('fiche-intervention-vp', demandeSupportsFicheInterventionVp(d) && demandeFicheInterventionVpAccessible(d))
+  add('plaquette-installation', demandeSupportsPlaquetteInstallation(d) && !isDemandeNonConforme(d) && test1000mEstConforme(d))
+  add('certificat-installation-provisoire', demandeInstallationPrestationSeule(d) && demandeCertificatInstallationProvisoireAccessible(d))
+  add('certificat-installation', demandeSupportsCertificatInstallation(d) && demandeCertificatInstallationAccessible(d))
+  add('certificat-verification-periodique', demandeVpPrestationSeule(d) && demandeCertificatVerificationPeriodiqueAccessible(d))
+  add('plaquette-controle-vp', demandeVpPrestationSeule(d))
+  return keys
+})
+
+function openDocPage(key) {
+  docPageKey.value = key
+  docPageOpen.value = true
+}
+
 const canUploadCertProvKeyPhoto = computed(() => authStore.hasRole(['admin', 'dv']))
 const isInstallateur = computed(() => authStore.hasRole('installateur'))
 const isVerificateur = computed(() => authStore.hasRole('verificateur'))
@@ -1512,26 +1541,46 @@ function openTraitementFromToolbar() {
 
 function tryOpenRapportVerification() {
   if (!detail.value || !demandeRapportVerificationAccessible(detail.value) || isDemandeNonConforme(detail.value)) return
+  if (docPagesMode.value) {
+    openDocPage('rapport-verification')
+    return
+  }
   rapportOpen.value = true
 }
 
 function tryOpenRapportDemandeRejetee() {
   if (!detail.value || !demandeRapportDemandeRejeteeAccessible(detail.value)) return
+  if (docPagesMode.value) {
+    openDocPage('rapport-demande-rejetee')
+    return
+  }
   rapportRejetOpen.value = true
 }
 
 function tryOpenFicheInstallation() {
   if (!detail.value || !demandeFicheInstallationAccessible(detail.value)) return
+  if (docPagesMode.value) {
+    openDocPage('fiche-installation')
+    return
+  }
   ficheInstallOpen.value = true
 }
 
 function tryOpenFicheInterventionVai() {
   if (!detail.value || !demandeFicheInterventionVaiAccessible(detail.value)) return
+  if (docPagesMode.value) {
+    openDocPage('fiche-intervention-vai')
+    return
+  }
   ficheInterventionVaiOpen.value = true
 }
 
 function tryOpenFicheInterventionVp() {
   if (!detail.value || !demandeFicheInterventionVpAccessible(detail.value)) return
+  if (docPagesMode.value) {
+    openDocPage('fiche-intervention-vp')
+    return
+  }
   ficheInterventionVpOpen.value = true
 }
 
@@ -1548,21 +1597,37 @@ function tryOpenCertificatInstallationProvisoire() {
     certProvUploadDialogOpen.value = true
     return
   }
-  certProvOpen.value = true
+  if (docPagesMode.value) {
+    openDocPage('certificat-installation-provisoire')
+  } else {
+    certProvOpen.value = true
+  }
 }
 
 function tryOpenCertificatInstallation() {
   if (!detail.value || !demandeCertificatInstallationAccessible(detail.value)) return
+  if (docPagesMode.value) {
+    openDocPage('certificat-installation')
+    return
+  }
   certDefOpen.value = true
 }
 
 function tryOpenCertificatVerificationPeriodique() {
   if (!detail.value || !demandeCertificatVerificationPeriodiqueAccessible(detail.value)) return
+  if (docPagesMode.value) {
+    openDocPage('certificat-verification-periodique')
+    return
+  }
   cvpOpen.value = true
 }
 
 function tryOpenPlaquetteControleVp() {
   if (!detail.value || !demandeVpPrestationSeule(detail.value)) return
+  if (docPagesMode.value) {
+    openDocPage('plaquette-controle-vp')
+    return
+  }
   plaquetteOpen.value = true
 }
 
@@ -1574,8 +1639,13 @@ function tryOpenPlaquetteInstallation() {
     || !test1000mEstConforme(detail.value)
   )
     return
+  if (docPagesMode.value) {
+    openDocPage('plaquette-installation')
+    return
+  }
   plaquetteInstallOpen.value = true
 }
+
 
 async function submitCertProvImageUpload() {
   if (certProvUploadSubmitting.value) return
@@ -1605,7 +1675,11 @@ async function submitCertProvImageUpload() {
     await loadDetail()
     emit('updated')
     notify.success("Image uploadée avec succès.")
-    certProvOpen.value = true
+    if (docPagesMode.value) {
+      openDocPage('certificat-installation-provisoire')
+    } else {
+      certProvOpen.value = true
+    }
   } catch (e) {
     notify.error(e?.response?.data?.message || "Upload image impossible.")
   } finally {
@@ -1621,24 +1695,41 @@ async function loadDetail(options = {}) {
     return
   }
 
-  // 1) Donnée déjà connue : cache mémoire (ouverture suivante) ou ligne de la
+  // 1) Donnée déjà connue : cache mémoire, store Pinia (current) ou ligne de la
   //    liste déjà chargée → l'en-tête s'affiche immédiatement, sans attendre l'API.
   const cached = getCachedDemandeDetail(id)
-  const fromList = cached
-    ? null
-    : (demandeStore.list || []).find((r) => String(r?.id) === String(id)) || null
-  const seed = cached || fromList
+  const fromStore =
+    !cached && demandeStore.current && String(demandeStore.current?.id) === String(id)
+      ? demandeStore.current
+      : null
+  const fromList =
+    !cached && !fromStore
+      ? (demandeStore.list || []).find((r) => String(r?.id) === String(id)) || null
+      : null
+  const seed = cached || fromStore || fromList
   if (seed) {
     detail.value = seed
+    if (seed.documents && typeof seed.documents === 'object') {
+      demandeStore.setDemandeDocuments(id, seed.documents)
+    }
   } else if (!keepPrevious) {
     detail.value = null
   }
-  loading.value = true
+  // Affiche immédiatement si une donnée est déjà disponible (pas d'attente).
+  loading.value = !(seed || detail.value)
 
   try {
     const { data } = await http.get(`/demandes/${id}`)
     detail.value = data.data ?? data
     setCachedDemandeDetail(id, detail.value)
+    if (detail.value?.documents && typeof detail.value.documents === 'object') {
+      demandeStore.setDemandeDocuments(id, detail.value.documents)
+    } else {
+      demandeStore.clearDemandeDocuments(id)
+    }
+    if (demandeStore.current && String(demandeStore.current?.id) === String(id)) {
+      demandeStore.current = detail.value
+    }
   } catch (e) {
     if (seed) {
       notify.warning('Données partielles : actualisation impossible pour le moment.')
@@ -1717,6 +1808,8 @@ watch(
       certProvUploadSubmitting.value = false
       certDefOpen.value = false
       traitementModalOpen.value = false
+      docPageOpen.value = false
+      docPageKey.value = null
     }
   },
   { immediate: true },
@@ -1749,6 +1842,10 @@ watch(
 
 function emitOpenOrdreService() {
   if (detail.value?.id != null) {
+    if (docPagesMode.value) {
+      openDocPage('ordre-service')
+      return
+    }
     emit('open-ordre-service', detail.value.id)
   }
 }
@@ -1756,6 +1853,7 @@ function emitOpenOrdreService() {
 function invalidateDocumentsForDemande(id) {
   invalidateDemandeReportDataCacheByDemandeId(id)
   invalidateDemandePdfBlobCacheByDemandeId(id)
+  demandeStore.clearDemandeDocuments(id)
   documentsRefreshKey.value += 1
 }
 
@@ -2050,10 +2148,18 @@ async function submitManagerUnassign() {
   width: 100%;
 }
 
+.demande-apercu-doc-actions__head {
+  margin-bottom: 8px;
+}
+
 .demande-apercu-doc-actions__title {
   color: var(--text-secondary);
   letter-spacing: 0.04em;
   margin-bottom: 8px;
+}
+
+.demande-apercu-doc-actions__head .demande-apercu-doc-actions__title {
+  margin-bottom: 0;
 }
 
 .demande-apercu-doc-grid {

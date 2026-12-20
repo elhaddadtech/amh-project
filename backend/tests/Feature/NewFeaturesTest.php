@@ -235,7 +235,7 @@ class NewFeaturesTest extends TestCase
             'documents' => ['ods', 'rapport_verification'],
         ]);
         $wa = $controller->send($waRequest, $this->demande)->getData(true);
-        $this->assertStringStartsWith('https://wa.me/2126', $wa['whatsapp_url']);
+        $this->assertStringStartsWith('https://web.whatsapp.com/send?phone=2126', $wa['whatsapp_url']);
     }
 
     public function test_audit_journal_records_model_changes(): void

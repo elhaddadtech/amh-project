@@ -30,16 +30,29 @@ class SearchController extends Controller
         $term = '%'.$q.'%';
         $isTech = $user->hasRole(['installateur', 'verificateur']);
 
+        // Abréviation d'année : « 2431/26 » = « 2431/2026 ».
+        $searchTerms = [$q];
+        $expanded = preg_replace('/(\d+)\/(\d{2})(?!\d)/', '$1/20$2', $q);
+        if (is_string($expanded) && $expanded !== $q) {
+            $searchTerms[] = $expanded;
+        }
+        $searchTerms = array_values(array_unique($searchTerms));
+
         $demandesQuery = Demande::query()
-            ->with(['client:id,nom', 'vehicule:id,immatriculation', 'demandeType:id,code,libelle'])
-            ->where(function ($w) use ($term): void {
-                $w->where('numero_demande', 'like', $term)
-                    ->orWhere('numero_ordre_service', 'like', $term)
-                    ->orWhere('numero_certificat', 'like', $term)
-                    ->orWhere('numero_rapport_verification', 'like', $term)
-                    ->orWhereHas('client', fn ($c) => $c->where('nom', 'like', $term))
-                    ->orWhereHas('vehicule', fn ($v) => $v->where('immatriculation', 'like', $term)
-                        ->orWhere('numero_chassis', 'like', $term));
+            ->with(['client:id,nom', 'vehicule:id,immatriculation,proprietaire', 'demandeType:id,code,libelle'])
+            ->where(function ($w) use ($searchTerms): void {
+                foreach ($searchTerms as $t) {
+                    $like = '%'.$t.'%';
+                    $w->orWhere(function ($q2) use ($like): void {
+                        $q2->where('numero_demande', 'like', $like)
+                            ->orWhere('numero_ordre_service', 'like', $like)
+                            ->orWhere('numero_certificat', 'like', $like)
+                            ->orWhere('numero_rapport_verification', 'like', $like)
+                            ->orWhereHas('client', fn ($c) => $c->where('nom', 'like', $like))
+                            ->orWhereHas('vehicule', fn ($v) => $v->where('immatriculation', 'like', $like)
+                                ->orWhere('numero_chassis', 'like', $like));
+                    });
+                }
             });
         if ($isTech) {
             $demandesQuery->where('assigned_to', $user->id);
@@ -50,6 +63,7 @@ class SearchController extends Controller
             'numero_ordre_service' => $d->numero_ordre_service,
             'statut' => $d->statut,
             'client_nom' => $d->client?->nom,
+            'proprietaire' => $d->vehicule?->proprietaire,
             'immatriculation' => $d->vehicule?->immatriculation,
             'type' => $d->demandeType?->code,
         ])->values()->all();

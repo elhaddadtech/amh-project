@@ -41,6 +41,8 @@ class DemandeResource extends JsonResource
 
     public function toArray(Request $request): array
     {
+        $documents = $request->attributes->get('demande_documents');
+
         return [
             'id' => $this->id,
             'numero_demande' => $this->numero_demande,
@@ -91,6 +93,7 @@ class DemandeResource extends JsonResource
             'signalement_reaffectation_motif' => $this->signalement_reaffectation_motif,
             'a_signalement_reaffectation' => $this->signalement_reaffectation_at !== null,
             'can_resend_signature' => $this->computeCanResendSignature(),
+            'documents' => $this->when(is_array($documents), fn () => $documents),
         ];
     }
 

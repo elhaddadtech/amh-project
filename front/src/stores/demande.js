@@ -11,6 +11,10 @@ export const useDemandeStore = defineStore('demande', {
     signaleesReaffectationCount: 0,
     attenteActionDvCount: 0,
     current: null,
+    /** Données d'affichage des documents par demande (clé document → JSON ou HTML). */
+    documentPayloadsByDemande: {},
+    /** Listes de demandes en cache par onglet / filtres (affichage immédiat au clic sur un onglet). */
+    listSnapshots: {},
     filters: {
       tab: 'toutes',
       q: '',
@@ -26,19 +30,60 @@ export const useDemandeStore = defineStore('demande', {
     setFilters(partial) {
       this.filters = { ...this.filters, ...partial }
     },
+    listSnapshotParams(filterParams = {}, extra = {}) {
+      return {
+        tab: filterParams.tab,
+        q: filterParams.q || undefined,
+        search_type: filterParams.search_type || undefined,
+        statut: filterParams.statut || undefined,
+        date_from: filterParams.date_from || undefined,
+        date_to: filterParams.date_to || undefined,
+        scope: filterParams.scope || undefined,
+        ...extra,
+      }
+    },
+    setListSnapshot(key, snapshot) {
+      if (!key) return
+      this.listSnapshots = {
+        ...this.listSnapshots,
+        [key]: {
+          rows: Array.isArray(snapshot?.rows) ? snapshot.rows.slice() : [],
+          pagination: { ...(snapshot?.pagination || {}) },
+        },
+      }
+    },
+    getListSnapshot(key) {
+      if (!key) return null
+      return this.listSnapshots[key] || null
+    },
+    clearListSnapshots() {
+      this.listSnapshots = {}
+    },
+    /**
+     * Charge une liste en arrière-plan et la range dans le cache Pinia, sans toucher à la liste affichée.
+     * N'écrase jamais un snapshot déjà présent (donc pas de conflit avec refresh / auto-refresh).
+     */
+    async prefetchListSnapshot(key, filterParams = {}, extra = {}) {
+      if (!key || this.listSnapshots[key]) return null
+      const { data } = await http.get('/demandes', {
+        params: this.listSnapshotParams(filterParams, extra),
+        skipLoadingBar: true,
+      })
+      // Un refresh ou un auto-refresh a pu remplir le cache pendant l'appel : on garde sa version.
+      if (this.listSnapshots[key]) return data
+      const rows = data.data ?? []
+      const pagination = {
+        page: extra.page ?? 1,
+        rowsPerPage: extra.per_page ?? 15,
+        rowsNumber: data.meta?.total ?? rows.length,
+      }
+      this.setListSnapshot(key, { rows, pagination })
+      return data
+    },
     async fetchList(extra = {}) {
       this.loading = true
       try {
-        const params = {
-          tab: this.filters.tab,
-          q: this.filters.q || undefined,
-          search_type: this.filters.search_type || undefined,
-          statut: this.filters.statut || undefined,
-          date_from: this.filters.date_from || undefined,
-          date_to: this.filters.date_to || undefined,
-          scope: this.filters.scope || undefined,
-          ...extra,
-        }
+        const params = this.listSnapshotParams(this.filters, extra)
         const { data } = await http.get('/demandes', { params })
         this.list = data.data ?? []
         this.meta = data.meta ?? null
@@ -53,6 +98,25 @@ export const useDemandeStore = defineStore('demande', {
       } finally {
         this.loading = false
       }
+    },
+    setDemandeDocuments(id, documents) {
+      if (id == null || id === '') return
+      this.documentPayloadsByDemande = {
+        ...this.documentPayloadsByDemande,
+        [String(id)]: documents && typeof documents === 'object' ? { ...documents } : {},
+      }
+    },
+    clearDemandeDocuments(id) {
+      if (id == null || id === '') return
+      const next = { ...this.documentPayloadsByDemande }
+      delete next[String(id)]
+      this.documentPayloadsByDemande = next
+    },
+    getDemandeDocument(id, key) {
+      if (id == null || id === '' || !key) return null
+      const docs = this.documentPayloadsByDemande[String(id)]
+      if (!docs || !(key in docs)) return null
+      return docs[key] ?? null
     },
     async fetchOne(id) {
       const { data } = await http.get(`/demandes/${id}`)

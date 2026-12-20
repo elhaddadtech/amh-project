@@ -89,6 +89,7 @@
 <script setup>
 import { ref, computed, watch, defineAsyncComponent } from 'vue'
 import { useDemandeStore } from '../../stores/demande'
+import { getCachedDemandeDetail } from '../../utils/demandeDetailCache'
 import { useAuthStore } from '../../stores/auth'
 import { useNotificationStore } from '../../stores/notification'
 import RtsReviewPanel from './RtsReviewPanel.vue'
@@ -179,13 +180,35 @@ async function loadDetail() {
     demande.value = null
     return
   }
-  loading.value = true
-  demande.value = null
+  const cached = getCachedDemandeDetail(id)
+  const fromStore =
+    !cached && demandeStore.current && String(demandeStore.current?.id) === String(id)
+      ? demandeStore.current
+      : null
+  const fromList =
+    !cached && !fromStore
+      ? (demandeStore.list || []).find((r) => String(r?.id) === String(id)) || null
+      : null
+  const seed = cached || fromStore || fromList
+  if (seed) {
+    demande.value = seed
+    loading.value = false
+  } else {
+    loading.value = true
+    demande.value = null
+  }
   try {
     demande.value = await demandeStore.fetchOne(id)
+    if (demande.value) {
+      // cache update not required; fetchOne updates store
+    }
   } catch (e) {
-    notify.error(e?.response?.data?.message || 'Impossible de charger la demande.')
-    close()
+    if (seed) {
+      // keep seed, warn
+    } else {
+      notify.error(e?.response?.data?.message || 'Impossible de charger la demande.')
+      close()
+    }
   } finally {
     loading.value = false
   }
