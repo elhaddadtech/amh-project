@@ -120,8 +120,14 @@
                 signed-display
               />
               <div class="col-12 col-md-6">
-                <div class="text-caption text-grey-7 q-mb-xs">Conforme (auto.)</div>
-                <q-option-group :model-value="disque.horloge_conforme" :options="yesNoOptions" inline disable />
+                <div class="text-subtitle2 q-mb-xs">Conforme (auto.)</div>
+                <q-chip
+                  :color="disque.horloge_conforme === true ? 'positive' : (disque.horloge_conforme === false ? 'negative' : 'grey-5')"
+                  text-color="white"
+                  class="text-weight-medium"
+                >
+                  {{ disque.horloge_conforme === true ? 'Conforme' : (disque.horloge_conforme === false ? 'Non conforme' : '—') }}
+                </q-chip>
               </div>
             </template>
             <template v-else>
@@ -147,8 +153,14 @@
               :hint="distanceConformiteHintText"
             />
             <div class="col-12 col-md-8">
-              <div class="text-caption text-grey-7 q-mb-xs">Distance conforme (auto.)</div>
-              <q-option-group :model-value="disque.distance_conforme" :options="yesNoOptions" inline disable />
+              <div class="text-subtitle2 q-mb-xs">Distance conforme (auto.)</div>
+              <q-chip
+                :color="disque.distance_conforme === true ? 'positive' : (disque.distance_conforme === false ? 'negative' : 'grey-5')"
+                text-color="white"
+                class="text-weight-medium"
+              >
+                {{ disque.distance_conforme === true ? 'Conforme' : (disque.distance_conforme === false ? 'Non conforme' : '—') }}
+              </q-chip>
             </div>
           </div>
         </q-card>
@@ -167,47 +179,62 @@
               (V max non renseignée sur la fiche — 125 km/h par défaut pour la ligne 1.)
             </span>
           </div>
-          <div class="row text-caption text-grey-7 q-px-sm q-pb-sm install-tests-head">
-            <div class="col-3">Vitesse (km/h)</div>
-            <div class="col-3">Valeur mesurée</div>
-            <div class="col-3">Écart (auto.)</div>
-            <div class="col-3">Conforme (auto. ±4 km/h)</div>
-          </div>
-          <div
-            v-for="(test, index) in activityTests"
-            :key="test._id || `activite-${test.vitesse}-${index}`"
-            class="row q-col-gutter-sm q-mb-sm items-start"
-          >
-            <div class="col-12 col-md-3">
-              <q-input :model-value="test.vitesse_label" outlined dense readonly />
-            </div>
-            <DecimalMeasureInput
-              :model-value="test.valeur_mesuree"
-              class="col-12 col-md-3"
-              label="Valeur mesurée (km/h)"
-              :allow-negative="false"
-              @update:model-value="(v) => onActivityMesureeUpdate(index, v)"
-              @focus="onActivityValeurFocus"
-              @blur="onActivityValeurBlur"
-            />
-            <q-input
-              :model-value="test.ecart"
-              class="col-12 col-md-3"
-              outlined
-              dense
-              readonly
-              type="number"
-              label="Écart = V − mesurée"
-            />
-            <q-input
-              :model-value="conformeActiviteLigne(test.conforme)"
-              class="col-12 col-md-3"
-              outlined
-              dense
-              readonly
-              label="Conforme"
-            />
-          </div>
+          <q-markup-table flat dense bordered class="q-mb-md install-tests-table">
+            <thead>
+              <tr>
+                <th class="text-left">Test</th>
+                <th class="text-left">Valeur mesurée (km/h)</th>
+                <th class="text-left">Écart (km/h)</th>
+                <th class="text-center">Résultat</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="(test, index) in activityTests"
+                :key="test._id || `activite-${test.vitesse}-${index}`"
+              >
+                <td class="text-weight-medium">
+                  <div>{{ test.vitesse_label || test.point_test }} km/h</div>
+                  <div v-if="test.test_type" class="text-caption text-grey-7">{{ test.test_type }}</div>
+                </td>
+                <td>
+                  <q-input
+                    :model-value="test.valeur_mesuree"
+                    type="number"
+                    step="any"
+                    inputmode="decimal"
+                    dense
+                    outlined
+                    hide-bottom-space
+                    @update:model-value="(v) => onActivityMesureeUpdate(index, v)"
+                    @focus="onActivityValeurFocus"
+                    @blur="onActivityValeurBlur"
+                  />
+                </td>
+                <td>
+                  <q-input
+                    :model-value="test.ecart"
+                    type="number"
+                    step="any"
+                    dense
+                    outlined
+                    readonly
+                    hide-bottom-space
+                  />
+                </td>
+                <td class="text-center">
+                  <q-chip
+                    :color="test.conforme === true ? 'positive' : (test.conforme === false ? 'negative' : 'grey-5')"
+                    text-color="white"
+                    class="text-weight-medium"
+                    dense
+                  >
+                    {{ test.conforme === true ? 'Conforme' : (test.conforme === false ? 'Non conforme' : '—') }}
+                  </q-chip>
+                </td>
+              </tr>
+            </tbody>
+          </q-markup-table>
         </q-card>
 
         <q-card flat bordered class="q-pa-md">
@@ -299,104 +326,45 @@
       </q-tab-panel>
 
       <q-tab-panel :name="3" class="q-pa-none q-pt-sm">
-        <q-card v-if="adminCorrectionMode" flat bordered class="q-pa-md q-mb-md">
-          <div class="text-subtitle2 q-mb-sm">Photos du véhicule</div>
-          <div class="text-caption text-grey-7 q-mb-md">
-            Minimum 2 photos. Sur mobile, le même champ permet la <strong>caméra</strong> ou la <strong>galerie</strong> (selon l’appareil).
-          </div>
+        <q-banner v-if="!adminCorrectionMode" rounded dense class="bg-info text-white q-mb-md">
+          Vérifiez les <strong>scellements apposés</strong> et ajoutez des observations si nécessaire avant de valider la fiche d'intervention.
+        </q-banner>
 
-          <q-file
-            outlined
-            dense
-            multiple
-            accept="image/*"
-            label="Ajouter des photos (caméra ou fichiers)"
-            class="full-width q-mb-md"
-            :disable="photosUploading"
-            @update:model-value="onPhotoFilesPicked"
-          />
-          <q-btn
-            v-if="showCameraButton"
-            color="primary"
-            outline
-            icon="photo_camera"
-            label="Prendre une photo"
-            class="q-mb-md mobile-camera-btn"
-            @click="takePhotoWithCamera"
-          />
-
-          <div v-if="selectedPhotoPreviews.length" class="q-mb-md">
-            <div class="text-subtitle2 q-mb-sm">Prévisualisation des photos sélectionnées</div>
-            <div class="install-photo-grid">
-              <q-card v-for="(photo, index) in selectedPhotoPreviews" :key="photo.key" flat bordered class="install-photo-card">
-                <q-img :src="photo.url" ratio="1.15" fit="cover" style="cursor: zoom-in" @click="openPreviewViewer(photo)" />
-                <q-card-section class="q-pa-sm">
-                  <div class="text-caption ellipsis">{{ photo.name }}</div>
-                </q-card-section>
-                <q-card-actions align="right" class="q-pt-none q-px-sm q-pb-sm">
-                  <q-btn
-                    flat
-                    dense
-                    round
-                    size="sm"
-                    color="primary"
-                    icon="download"
-                    aria-label="Télécharger l'image"
-                    :disable="!photo?.url"
-                    @click.stop="downloadInstallerPhoto(photo)"
-                  >
-                    <q-tooltip>Télécharger l'image</q-tooltip>
-                  </q-btn>
-                  <q-btn flat dense color="warning" icon="delete" label="Supprimer" @click="removeSelectedPhoto(index)" />
-                </q-card-actions>
-              </q-card>
-            </div>
-          </div>
-
-          <div class="row items-center q-gutter-sm q-mb-md">
-            <q-badge color="primary" outline>
-              {{ photoVehiculeList.length + pendingPhotoCount }}/2 photos minimum
-            </q-badge>
-            <q-spinner v-if="photosUploading" color="primary" size="20px" />
-          </div>
-          <q-linear-progress
-            :value="Math.min((photoVehiculeList.length + pendingPhotoCount) / 2, 1)"
-            :color="(photoVehiculeList.length + pendingPhotoCount) >= 2 ? 'positive' : 'primary'"
-            class="q-mb-md"
-            rounded
-          />
-
-          <div v-if="photoVehiculeList.length" class="install-photo-grid">
-            <q-card v-for="photo in photoVehiculeList" :key="photo.id" flat bordered class="install-photo-card">
-              <q-img :src="photo.url" ratio="1.15" fit="cover" style="cursor: zoom-in" @click="openSavedPhotoViewer(photo)" />
-              <q-card-section class="q-pa-sm">
-                <div class="text-caption ellipsis">{{ photo.description || photo.type_photo || `Photo #${photo.id}` }}</div>
-              </q-card-section>
-              <q-card-actions align="right" class="q-pt-none q-px-sm q-pb-sm">
-                <q-btn
-                  flat
-                  dense
-                  round
-                  size="sm"
-                  color="primary"
-                  icon="download"
-                  aria-label="Télécharger l'image"
-                  :disable="!photo?.url && photo?.id == null"
-                  :loading="downloadingPhotoId === String(photo.id ?? '')"
-                  @click.stop="downloadInstallerPhoto(photo)"
-                >
-                  <q-tooltip>Télécharger l'image</q-tooltip>
-                </q-btn>
-                <q-btn flat dense color="negative" icon="delete" label="Supprimer" :loading="deletingPhotoIds.includes(photo.id)" @click="deleteVehiclePhoto(photo)" />
-              </q-card-actions>
-            </q-card>
-          </div>
-        </q-card>
+        <InterventionPhotoTypeSection
+          v-if="adminCorrectionMode"
+          title="Photos du véhicule"
+          caption="Minimum 2 photos. Sur mobile, le même champ permet la caméra ou la galerie (selon l’appareil)."
+          :min-count="2"
+          :photos="photoVehiculeList"
+          :uploading="photosUploading"
+          :show-camera="showCameraButton"
+          :deleting-photo-ids="deletingPhotoIds"
+          @files-picked="onPhotoFilesPicked"
+          @take-camera="takePhotoWithCamera"
+          @delete="deleteVehiclePhoto"
+        />
 
         <q-card flat bordered class="q-pa-md">
           <div class="text-subtitle2 q-mb-sm">Apposition des scellements</div>
-          <div class="text-caption text-grey-7 q-mb-xs">Scellements apposés</div>
-          <q-option-group v-model="scellementsApposes" :options="yesNoOptions" inline />
+          <div class="text-subtitle2 q-mb-xs">Scellements apposés</div>
+          <div class="row q-gutter-sm q-mb-sm">
+            <q-btn
+              class="col"
+              no-caps
+              :color="scellementsApposes === true ? 'positive' : 'grey-4'"
+              :text-color="scellementsApposes === true ? 'white' : 'dark'"
+              label="Oui"
+              @click="scellementsApposes = true"
+            />
+            <q-btn
+              class="col"
+              no-caps
+              :color="scellementsApposes === false ? 'negative' : 'grey-4'"
+              :text-color="scellementsApposes === false ? 'white' : 'dark'"
+              label="Non"
+              @click="scellementsApposes = false"
+            />
+          </div>
           <q-input v-model="plombages.observations" class="q-mt-sm" outlined dense type="textarea" autogrow label="Observations" />
         </q-card>
       </q-tab-panel>
@@ -504,6 +472,7 @@ import {
   normalizeHorlogeEcartFromLegacyDisque,
 } from '../../utils/controleDisqueHorloge85p7'
 import DecimalMeasureInput from './DecimalMeasureInput.vue'
+import InterventionPhotoTypeSection from './InterventionPhotoTypeSection.vue'
 import {
   KILOMETRAGE_ORDER_ERROR,
   effectiveKilometrageFromDraft,
@@ -1398,7 +1367,6 @@ function missingFieldsForStep(step) {
     if (!hasValue(essais.w_moyen)) list.push('W moyen')
     if (!hasValue(essais.k_ins)) list.push('k')
   } else {
-    if (photoVehiculeList.value.length + pendingPhotoCount.value < 2) list.push('Photos du véhicule (minimum 2)')
     if (scellementsApposes.value === null) list.push('Scellements apposés')
   }
   return list
