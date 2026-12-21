@@ -252,4 +252,13 @@ Ce document enregistre les décisions métier et techniques validées pour **év
 
 ---
 
+## Page Contact (idées, propositions, réclamations)
+
+- **Accès** : tous les rôles sauf `installateur` et `verificateur` (route `/contact`, entrée « Contact » dans le pied du menu latéral, juste au-dessus de « Mise à jour » ; le compte tablette `signature_client` reste limité à son espace).
+- **Contenu** : numéros `+212775504195` et `+212667650809` (liens `tel:`), e-mail `elhaddadtech@gmail.com` (lien `mailto:`), et formulaire (type : Idée / Proposition / Réclamation, sujet, message, téléphone optionnel). L'expéditeur (nom, rôle, e-mail du compte connecté) est joint automatiquement.
+- **API** : `POST /api/contact` (`ContactController::send`) — valide et envoie l'e-mail `ContactMessageMail` vers `elhaddadtech@gmail.com` (Reply-To = e-mail de l'utilisateur). Aucun stockage en base. En cas d'échec SMTP, l'API renvoie `500` avec un message lisible.
+- **Fichiers** : `front/src/pages/ContactPage.vue`, `backend/app/Http/Controllers/Api/ContactController.php`, `backend/app/Mail/ContactMessageMail.php`, `backend/resources/views/emails/contact-message.blade.php`.
+
+---
+
 *Dernière mise à jour : référence figée sur demande utilisateur — toute évolution ultérieure doit être explicite et reflétée ici.*

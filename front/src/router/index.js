@@ -114,6 +114,15 @@ const routes = [
         meta: { keepAlive: true, roles: ['admin'], breadcrumb: [{ label: 'Utilisateurs' }] },
       },
       {
+        path: 'contact',
+        name: 'contact',
+        component: () => import('../pages/ContactPage.vue'),
+        meta: {
+          forbiddenRoles: ['installateur', 'verificateur'],
+          breadcrumb: [{ label: 'Contact' }],
+        },
+      },
+      {
         path: 'profil',
         name: 'profil',
         component: () => import('../pages/ProfilPage.vue'),
@@ -277,7 +286,7 @@ router.beforeEach(async (to) => {
       }
     }
     if (isSuperAdminOnlyUser(auth.user)) {
-      const allowed = ['/configuration-centre', '/backup-admin', '/license/admin', '/parametres/application', '/ip-whitelist', '/demand_hystorique', '/journal-audit']
+      const allowed = ['/configuration-centre', '/backup-admin', '/license/admin', '/parametres/application', '/ip-whitelist', '/demand_hystorique', '/journal-audit', '/contact']
       if (!allowed.some((p) => to.path === p || to.path.startsWith(`${p}/`))) {
         return { path: '/configuration-centre' }
       }

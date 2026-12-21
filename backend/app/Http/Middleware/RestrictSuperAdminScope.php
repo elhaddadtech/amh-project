@@ -20,6 +20,7 @@ class RestrictSuperAdminScope
         $allowed = [
             'api/logout',
             'api/user',
+            'api/contact',
             'api/utilisateurs',
             'api/demandes-historique',
             'api/audit-logs',

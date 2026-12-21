@@ -324,6 +324,14 @@
       <q-separator />
 
       <q-list padding class="sidebar-footer-actions">
+        <q-item v-if="canUseContact" clickable v-ripple to="/contact" class="nav-item">
+          <q-item-section avatar>
+            <div class="relative-position nav-icon-wrap">
+              <q-icon name="forum" />
+            </div>
+          </q-item-section>
+          <q-item-section>Contact</q-item-section>
+        </q-item>
         <q-item clickable v-ripple class="nav-item" @click="openUpdateDialog">
           <q-item-section avatar>
             <div class="relative-position nav-icon-wrap">
@@ -531,6 +539,7 @@ const isTechRole = computed(() => authStore.hasRole(['installateur', 'verificate
 const isMobile = computed(() => $q.screen.lt.md)
 const isTechMobileNav = computed(() => isTechRole.value && isMobile.value && !isSignatureOnlyLayout.value)
 const canSeeTreatedDemands = computed(() => authStore.hasRole(['installateur', 'verificateur', 'rts', 'sous_rts']))
+const canUseContact = computed(() => !authStore.hasRole(['installateur', 'verificateur']))
 const needsIdleLogout = computed(() => authStore.hasRole(['installateur', 'verificateur', 'rts', 'sous_rts']))
 
 const isSuperAdminOnlyUser = computed(() => checkSuperAdminOnlyUser(authStore.user))

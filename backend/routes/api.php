@@ -19,6 +19,7 @@ use App\Http\Controllers\Api\CentreAssetController;
 use App\Http\Controllers\Api\CentreConfigurationController;
 use App\Http\Controllers\Api\ChronotachygrapheController;
 use App\Http\Controllers\Api\ClientController;
+use App\Http\Controllers\Api\ContactController;
 use App\Http\Controllers\Api\ConversationController;
 use App\Http\Controllers\Api\DemandeController;
 use App\Http\Controllers\Api\DemandeHistoriqueController;
@@ -72,6 +73,7 @@ Route::middleware(['auth:sanctum', 'active.user', 'device.guard', 'session.fresh
     Route::apiResource('vehicules', VehiculeController::class);
     Route::get('search', [SearchController::class, 'index']);
     Route::get('dashboard/alerts', [DashboardAlertsController::class, 'index']);
+    Route::post('contact', [ContactController::class, 'send']);
     Route::get('audit-logs', [AuditLogController::class, 'index']);
     Route::apiResource('chronotachygraphes', ChronotachygrapheController::class);
     Route::post('demandes/creation-transactionnelle', [DemandeController::class, 'storeTransactionnel']);
