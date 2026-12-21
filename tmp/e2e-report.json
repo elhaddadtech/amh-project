@@ -1,0 +1,151 @@
+{
+  "tests": 202,
+  "passed": 200,
+  "failed": 2,
+  "failures": [
+    {
+      "name": "Inst+VAI: document html",
+      "detail": "status=403 body={\n    \"message\": \"Cette plaquette concerne uniquement les demandes \\u00e0 prestation VP seule.\",\n    \"exception\": \"Symfony\\\\Component\\\\HttpKernel\\\\Exception\\\\HttpException\",\n    \"file\": \"D:\\\\P_Projet\\\\AMH_Project\\\\backend\\\\vendor\\\\laravel\\\\"
+    },
+    {
+      "name": "Inst+VAI: recherche dans la liste des demandes",
+      "detail": "status=500 body={\n    \"message\": \"Undefined variable $raw\",\n    \"exception\": \"ErrorException\",\n    \"file\": \"D:\\\\P_Projet\\\\AMH_Project\\\\backend\\\\app\\\\Http\\\\Controllers\\\\Api\\\\DemandeController.php\",\n    \"line\": 425,\n    \"trace\": [\n        {\n            \"file"
+    }
+  ],
+  "scenarios": {
+    "installationVai": {
+      "steps": [],
+      "demandeId": 1123,
+      "ok": true
+    },
+    "vpTablet": {
+      "demandeId": 1124,
+      "ok": true
+    },
+    "rejetRtc": {
+      "demandeId": 1125,
+      "ok": true
+    }
+  },
+  "roleMatrix": {
+    "admin": {
+      "GET /user": 200,
+      "GET /demandes": 200,
+      "GET /dashboard/alerts": 200,
+      "GET /notifications/pending": 200,
+      "GET /clients (1)": 200,
+      "GET /search": 200,
+      "GET /questions": 200,
+      "GET /app-settings/terrain": 200,
+      "GET /statistiques/dv": 200,
+      "GET /statistiques/admin": 200,
+      "GET /statistiques/rts": 200,
+      "GET /statistiques/technicien": 403,
+      "GET /utilisateurs": 200,
+      "POST /contact (charge invalide)": 422,
+      "GET /demandes/export/excel": 200
+    },
+    "dv": {
+      "GET /user": 200,
+      "GET /demandes": 200,
+      "GET /dashboard/alerts": 200,
+      "GET /notifications/pending": 200,
+      "GET /clients (1)": 200,
+      "GET /search": 200,
+      "GET /questions": 200,
+      "GET /app-settings/terrain": 200,
+      "GET /statistiques/dv": 200,
+      "GET /statistiques/admin": 403,
+      "GET /statistiques/rts": 403,
+      "GET /statistiques/technicien": 403,
+      "GET /utilisateurs": 200,
+      "POST /contact (charge invalide)": 422,
+      "GET /demandes/export/excel": 200
+    },
+    "installateur": {
+      "GET /user": 200,
+      "GET /demandes": 200,
+      "GET /dashboard/alerts": 403,
+      "GET /notifications/pending": 200,
+      "GET /clients (1)": 200,
+      "GET /search": 200,
+      "GET /questions": 200,
+      "GET /app-settings/terrain": 200,
+      "GET /statistiques/dv": 403,
+      "GET /statistiques/admin": 403,
+      "GET /statistiques/rts": 403,
+      "GET /statistiques/technicien": 200,
+      "GET /utilisateurs": 403,
+      "POST /contact (charge invalide)": 403,
+      "GET /demandes-traitees (scope)": 200
+    },
+    "verificateur": {
+      "GET /user": 200,
+      "GET /demandes": 200,
+      "GET /dashboard/alerts": 403,
+      "GET /notifications/pending": 200,
+      "GET /clients (1)": 200,
+      "GET /search": 200,
+      "GET /questions": 200,
+      "GET /app-settings/terrain": 200,
+      "GET /statistiques/dv": 403,
+      "GET /statistiques/admin": 403,
+      "GET /statistiques/rts": 403,
+      "GET /statistiques/technicien": 200,
+      "GET /utilisateurs": 403,
+      "POST /contact (charge invalide)": 403,
+      "GET /demandes-traitees (scope)": 200
+    },
+    "rts": {
+      "GET /user": 200,
+      "GET /demandes": 200,
+      "GET /dashboard/alerts": 200,
+      "GET /notifications/pending": 200,
+      "GET /clients (1)": 200,
+      "GET /search": 200,
+      "GET /questions": 200,
+      "GET /app-settings/terrain": 200,
+      "GET /statistiques/dv": 200,
+      "GET /statistiques/admin": 403,
+      "GET /statistiques/rts": 200,
+      "GET /statistiques/technicien": 403,
+      "GET /utilisateurs": 403,
+      "POST /contact (charge invalide)": 422,
+      "GET /demandes/export/excel": 200
+    },
+    "sous_rts": {
+      "GET /user": 200,
+      "GET /demandes": 200,
+      "GET /dashboard/alerts": 200,
+      "GET /notifications/pending": 200,
+      "GET /clients (1)": 200,
+      "GET /search": 200,
+      "GET /questions": 200,
+      "GET /app-settings/terrain": 200,
+      "GET /statistiques/dv": 200,
+      "GET /statistiques/admin": 403,
+      "GET /statistiques/rts": 200,
+      "GET /statistiques/technicien": 403,
+      "GET /utilisateurs": 403,
+      "POST /contact (charge invalide)": 422,
+      "GET /demandes/export/excel": 200
+    },
+    "signature_client": {
+      "GET /user": 200,
+      "GET /demandes": 403,
+      "GET /dashboard/alerts": 403,
+      "GET /notifications/pending": 403,
+      "GET /clients (1)": 403,
+      "GET /search": 403,
+      "GET /questions": 403,
+      "GET /app-settings/terrain": 403,
+      "GET /statistiques/dv": 403,
+      "GET /statistiques/admin": 403,
+      "GET /statistiques/rts": 403,
+      "GET /statistiques/technicien": 403,
+      "GET /utilisateurs": 403,
+      "POST /contact (charge invalide)": 403,
+      "GET /public-signature/me": 200
+    }
+  }
+}

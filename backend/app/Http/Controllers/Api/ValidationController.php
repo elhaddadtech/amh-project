@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\ValidationResource;
 use App\Models\Demande;
 use App\Models\Intervention;
+use App\Models\UserNotification;
 use App\Models\Validation;
 use App\Services\DemandeDefaultConversationSyncService;
 use Illuminate\Http\JsonResponse;
@@ -81,6 +82,7 @@ class ValidationController extends Controller
                         $request->user()->id,
                         'Validation RTC — toutes les étapes du contrôle sont conformes',
                     );
+                    $this->notifyValidatedAfterAutoRtc($demande);
                 }
             }
 
@@ -97,6 +99,37 @@ class ValidationController extends Controller
                     'demande_statut' => $demandeStatut,
                 ],
             ]);
+    }
+
+    /**
+     * Validation RTC automatique (6 étapes conformes) : même notification
+     * `validated` que la validation manuelle (DemandeController::valider).
+     */
+    private function notifyValidatedAfterAutoRtc(Demande $demande): void
+    {
+        $demande->refresh();
+        $demande->loadMissing(['demandeType', 'vehicule']);
+
+        $type   = $demande->demandeType?->libelle ?? 'Demande';
+        $numero = $demande->numero_demande ?? '#' . $demande->id;
+        $message = "Votre {$type} n°{$numero} a été validée par le RTC";
+
+        UserNotification::query()->where('demande_id', $demande->id)->delete();
+
+        $userIds = collect([$demande->creator?->id, $demande->assignedUser?->id])
+            ->filter()
+            ->unique()
+            ->values();
+
+        foreach ($userIds as $userId) {
+            UserNotification::create([
+                'user_id'    => $userId,
+                'type'       => 'validated',
+                'demande_id' => $demande->id,
+                'message'    => $message,
+                'created_at' => now(),
+            ]);
+        }
     }
 
     private function isRtsStepAuditType(string $type): bool

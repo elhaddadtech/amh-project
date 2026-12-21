@@ -411,7 +411,7 @@ class DemandeController extends Controller {
 
         $like     = '%' . $raw . '%';
         $patterns = $this->demandeNumeroSearchPatterns($raw);
-        $query->where(function ($qq) use ($like, $patterns) {
+        $query->where(function ($qq) use ($like, $patterns, $raw) {
           $qq->where('numero_demande', 'like', $like)
              ->orWhere('numero_certificat', 'like', $like)
              ->orWhere('numero_rapport_verification', 'like', $like)
@@ -641,7 +641,7 @@ class DemandeController extends Controller {
       $demande->load(['demandeType', 'client', 'vehicule', 'chronotachygraphe', 'creator', 'assignedUser']);
 
       $this->notifyRole('admin', 'new_demande', $demande);
-      $this->notifyRole('adv', 'new_demande', $demande);
+      $this->notifyRole('dv', 'new_demande', $demande);
 
       return new DemandeResource($demande);
     });
@@ -854,7 +854,7 @@ class DemandeController extends Controller {
 
       if (!$isClientRefusal && !$forSignatureOnly) {
         $this->notifyRole('admin', 'new_demande', $demande);
-        $this->notifyRole('adv', 'new_demande', $demande);
+        $this->notifyRole('dv', 'new_demande', $demande);
         if ($assignedToId) {
           $this->createNotification($assignee, 'assignment', $demande, $user);
         }
@@ -1007,12 +1007,15 @@ class DemandeController extends Controller {
       $ancien              = (string) $demande->statut;
       $requeueForSignature = in_array($ancien, ['validee', 'rejetee'], true);
 
+      if ($requeueForSignature) {
+        // Mémorise la décision d'origine pour la restaurer après re-signature client.
+        $meta['statut_avant_renvoi_signature'] = $ancien;
+      }
+
       $demande->wizard_metadata         = $meta;
       $demande->date_acceptation_client = null;
 
       if ($requeueForSignature) {
-        // Mémorise la décision d'origine pour la restaurer après re-signature client.
-        $meta['statut_avant_renvoi_signature'] = $ancien;
         $demande->statut                       = 'brouillon';
         $demande->rejet_categorie              = null;
         $demande->date_fin_traitement          = null;
@@ -1289,7 +1292,7 @@ class DemandeController extends Controller {
           $demande->statut = 'en_attente_affectation';
         }
         $this->notifyRole('admin', 'new_demande', $demande);
-        $this->notifyRole('adv', 'new_demande', $demande);
+        $this->notifyRole('dv', 'new_demande', $demande);
         $this->recordHistorique($demande, 'brouillon', (string) $demande->statut, $actor->id, 'Création et validation finale de la demande (Étape 7).');
       }
       $demande->save();
@@ -1673,7 +1676,7 @@ class DemandeController extends Controller {
     $this->clearDemandeNotifications($claimed);
     $this->createNotification($user, 'assignment', $claimed, $user);
     $this->notifyRole('admin', 'demande_claimed', $claimed, $user);
-    $this->notifyRole('adv', 'demande_claimed', $claimed, $user);
+    $this->notifyRole('dv', 'demande_claimed', $claimed, $user);
 
     /* La demande quitte la file réclamable : purge du cache pour que les collègues
      * connectés la voient retirée de la liste dès le prochain rafraîchissement. */

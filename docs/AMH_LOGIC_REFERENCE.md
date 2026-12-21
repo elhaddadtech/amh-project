@@ -261,4 +261,27 @@ Ce document enregistre les décisions métier et techniques validées pour **év
 
 ---
 
+## Corrections décembre 2026 (bugs signalés)
+
+- **Rôle ADV** : la clé technique en base reste `dv` ; le libellé affiché est **ADV** (`UserResource::roleLabelFr`, alias `adv` accepté pour l’affichage). Les notifications destinées à l’ADV ciblent le rôle `dv` (`new_demande`, `demande_claimed`, `demande_completed`, rappels `notifications:send-reminders`).
+- **Recherche demandes** : `GET /api/demandes?q=…` fonctionne (variable `$raw` transmise à la closure de recherche).
+- **Renvoi pour signature client** : `statut_avant_renvoi_signature` est enregistré avant la sauvegarde de `wizard_metadata`, donc la re-signature restaure bien `validee` / `rejetee`.
+- **Validation RTC automatique** (6 étapes conformes, `ValidationController::store`) : même comportement que la validation manuelle — purge des notifications de la demande et notification `validated` au créateur et à l’utilisateur affecté.
+- **Paramètres de sauvegarde** : les champs Google chiffrés utilisent le cast `App\Casts\EncryptedOrNull` (une valeur chiffrée avec une ancienne `APP_KEY` est lue `null` au lieu de provoquer `The MAC is invalid.`). `POST /api/super-admin/backup-settings/test-mail` est autorisé par `RestrictSuperAdminScope`.
+- **Compte super admin** : mot de passe réel `CenterAMH@2030` (connexion via `SUPER_ADMIN_EMAIL`).
+
+---
+
+## Licence MAC : durée de validité, verrouillage et alertes d'expiration
+
+- **Configuration (super admin)** : page « Licence MAC » (`/license/admin`, onglet « Licence MAC & Sérial »), carte « Durée de Validité de la Licence ». Choix : Illimitée, Période d'essai 7 jours, 6 mois (180 jours), 1 an (365 jours), ou durée personnalisée (1 à 3650 jours). Bouton « Renouveler la période » pour redémarrer la durée depuis la date du jour. Champs API `license_days` (null = illimitée) et `renew` (booléen) sur `PUT /api/super-admin/license`.
+- **Base** : `license_keys.license_days` (unsigned int nullable) et `license_keys.expires_at` (timestamp nullable), migration `2026_12_21_000003_add_expiry_to_license_keys.php`. `LicenseKey::isExpired()` et `LicenseKey::daysRemaining()` ; champs `is_expired`, `days_remaining`, `expires_at`, `license_days` dans la réponse API.
+- **Calcul de la date** : quand la licence est activée (ou réactivée / renouvelée, ou quand la durée change), `expires_at = now() + license_days` et `activated_at = now()`. Sans changement de durée, la date existante est conservée. Une licence illimitée garde `expires_at = null`.
+- **Verrouillage** : `SystemAccessGate::isConfigured()` exige `is_activated`, un sérial valide, la MAC de la machine, et `! isExpired()`. Une licence expirée renvoie `503 Système verrouillé` à la connexion (`AuthController::login`) et à toutes les API (`EnsureSystemAccessConfigured`), sauf pour le super admin (accès à la page Licence pour réactiver).
+- **Notifications admin / ADV** : `App\Support\LicenseExpiryNotifier` crée des notifications `user_notifications` (types `license_expiry` / `license_expired`, `demande_id = null`) pour les utilisateurs actifs `admin` et `dv`. À J-15 (≤ 15 jours restants) : notification unique par période, envoyée par la commande planifiée `license:notify-expiry` (tous les jours à 08:00, `routes/console.php`). À J-7 (≤ 7 jours restants, ou licence expirée) : notification à chaque connexion (`AuthController::login`, jamais bloquante).
+- **Tableau de bord et page Demandes** : `GET /api/dashboard/alerts` expose `licence` (`LicenseExpiryNotifier::buildStatus()` : `expires_at`, `is_expired`, `days_remaining`, `warning`, `critical`, `message`). `TableauBordPage.vue` et `DemandesPage.vue` affichent une bannière aux rôles `admin` / `dv` quand il reste 15 jours ou moins (ou licence expirée) : « La licence sera terminée le jj/mm/aaaa (dans X jours). Veuillez contacter l'équipe d'application pour l'activer de nouveau. » (ou « La licence a expiré le … Le système est verrouillé… »). Sur la page Demandes, l'alerte est rechargée à l'ouverture de la page (`onMounted` / `onActivated`).
+- **Icônes notifications** : `license_expiry` (orange) et `license_expired` (rouge) dans `MainLayout.vue` ; le clic sur une notification de licence ne redirige pas vers les demandes.
+
+---
+
 *Dernière mise à jour : référence figée sur demande utilisateur — toute évolution ultérieure doit être explicite et reflétée ici.*

@@ -1,0 +1,16 @@
+{
+  "tests": 47,
+  "passed": 46,
+  "failed": 1,
+  "failures": [
+    {
+      "name": "Extra: statut rejetee restauré après re-signature",
+      "detail": "statut=brouillon"
+    }
+  ],
+  "extra": {
+    "clientId": 900,
+    "vehiculeId": 1119,
+    "affId": 1126
+  }
+}

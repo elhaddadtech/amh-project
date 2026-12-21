@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\BackupRun;
 use App\Models\Demande;
+use App\Support\LicenseExpiryNotifier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -76,6 +77,7 @@ class DashboardAlertsController extends Controller
             'signatures_manquantes' => $signaturesManquantes,
             'signatures_manquantes_liste' => $signaturesListe,
             'sauvegarde' => $sauvegarde,
+            'licence' => LicenseExpiryNotifier::buildStatus(),
             'seuil_jours' => 3,
         ]);
     }

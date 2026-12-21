@@ -783,7 +783,7 @@ class InterventionController extends Controller {
       if (!$autoRouted) {
         /* Routage manuel : l'ADV / l'administrateur doit assigner le prochain rôle. */
         $this->notifyRole('admin', 'demande_completed', $demande, $request->user());
-        $this->notifyRole('adv', 'demande_completed', $demande, $request->user());
+        $this->notifyRole('dv', 'demande_completed', $demande, $request->user());
       }
 
       app(DemandeDefaultConversationSyncService::class)->syncForDemande($demande);

@@ -4,6 +4,21 @@
     <template #avatar><q-icon name="cloud_off" /></template>
     Mode hors-ligne : affichage des dernières demandes en cache. Les modifications seront synchronisées au retour du réseau.
   </q-banner>
+  <q-banner
+    v-if="licenseAlert && authStore.hasRole(['admin', 'dv'])"
+    rounded
+    class="license-alert-banner q-mb-md"
+    :class="licenseAlert.is_expired || licenseAlert.critical ? 'license-alert-banner--danger' : 'license-alert-banner--warning'"
+  >
+    <template #avatar>
+      <q-icon
+        :name="licenseAlert.is_expired ? 'lock' : 'event_busy'"
+        size="24px"
+        :color="licenseAlert.is_expired || licenseAlert.critical ? 'negative' : 'warning'"
+      />
+    </template>
+    <div class="text-weight-medium">{{ licenseAlert.message }}</div>
+  </q-banner>
   <div class="row items-center q-mb-md">
     <div class="text-h5 col demandes-page__title">{{ pageTitle }}</div>
     <q-btn
@@ -836,7 +851,7 @@
 </template>
 
 <script setup>
-import { ref, watch, onMounted, onUnmounted, computed, defineAsyncComponent } from 'vue'
+import { ref, watch, onMounted, onActivated, onUnmounted, computed, defineAsyncComponent } from 'vue'
 import { useRoute } from 'vue-router'
 import { debounce, useQuasar } from 'quasar'
 import { storeToRefs } from 'pinia'
@@ -1743,7 +1758,24 @@ async function prefetchTabSnapshots() {
   }
 }
 
+const licenseAlert = ref(null)
+
+async function loadLicenseAlert() {
+  if (!authStore.hasRole(['admin', 'dv'])) return
+  try {
+    const { data } = await http.get('/dashboard/alerts', { skipLoadingBar: true })
+    licenseAlert.value = data?.licence || null
+  } catch {
+    // silencieux : l'alerte de licence ne bloque pas la page
+  }
+}
+
+onActivated(() => {
+  loadLicenseAlert()
+})
+
 onMounted(() => {
+  loadLicenseAlert()
   demandeStore.setFilters({ tab: tab.value })
   refresh()
     .then(() => {
@@ -1795,6 +1827,34 @@ useDataRefreshListener(refresh)
 
 .demandes-page__title {
   color: var(--text-primary);
+}
+
+.license-alert-banner {
+  border: 1px solid transparent;
+}
+
+.license-alert-banner--warning {
+  background: #fff7ed;
+  border-color: #fdba74;
+  color: #9a3412;
+}
+
+.license-alert-banner--danger {
+  background: #fef2f2;
+  border-color: #fca5a5;
+  color: #991b1b;
+}
+
+:global(.body--dark) .license-alert-banner--warning {
+  background: rgba(154, 52, 18, 0.25);
+  border-color: rgba(251, 146, 60, 0.4);
+  color: #fdba74;
+}
+
+:global(.body--dark) .license-alert-banner--danger {
+  background: rgba(153, 27, 27, 0.25);
+  border-color: rgba(248, 113, 113, 0.4);
+  color: #fca5a5;
 }
 
 .demandes-page__tab-with-badge {

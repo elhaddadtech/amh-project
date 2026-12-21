@@ -18,6 +18,7 @@ class UserResource extends JsonResource
             'super_admin' => 'Super administrateur',
             'admin' => 'Administrateur',
             'dv' => 'ADV',
+            'adv' => 'ADV',
             'verificateur' => 'Vérificateur',
             'installateur' => 'Installateur',
             'rts' => 'RTC',

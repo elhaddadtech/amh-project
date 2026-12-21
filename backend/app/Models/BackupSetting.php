@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\EncryptedOrNull;
 use App\Support\SuperAdminIdentity;
 use Illuminate\Database\Eloquent\Model;
 
@@ -38,9 +39,9 @@ class BackupSetting extends Model
         'auto_db_backup_compress' => 'boolean',
         'local_enabled' => 'boolean',
         'drive_enabled' => 'boolean',
-        'google_client_id' => 'encrypted',
-        'google_client_secret' => 'encrypted',
-        'google_refresh_token' => 'encrypted',
+        'google_client_id' => EncryptedOrNull::class,
+        'google_client_secret' => EncryptedOrNull::class,
+        'google_refresh_token' => EncryptedOrNull::class,
         'include_public_storage' => 'boolean',
         'include_private_storage' => 'boolean',
         'include_public_symlink' => 'boolean',

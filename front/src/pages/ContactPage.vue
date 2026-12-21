@@ -10,7 +10,7 @@
           <div>
             <div class="contact-hero-title">Contact &amp; Suggestions</div>
             <div class="contact-hero-sub">
-              Une idée, une proposition ou une réclamation ? Écrivez-nous, votre message arrive directement à l'équipe AMH.
+              Une idée, une proposition ou une réclamation ? Écrivez-nous, votre message arrive directement à l'équipe du Developpement.
             </div>
           </div>
         </div>
@@ -79,7 +79,7 @@
             </div>
             <div class="contact-success-title">Message envoyé !</div>
             <div class="contact-success-text">
-              Merci pour votre contribution. Votre message a bien été transmis à l'équipe AMH.
+              Merci pour votre contribution. Votre message a bien été transmis à l'équipe du Development.
             </div>
             <q-btn
               color="primary"

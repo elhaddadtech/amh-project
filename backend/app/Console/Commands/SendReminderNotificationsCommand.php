@@ -41,7 +41,7 @@ class SendReminderNotificationsCommand extends Command
         }
 
         $roleUsers = User::query()
-            ->whereIn('role', ['admin', 'adv'])
+            ->whereIn('role', ['admin', 'dv'])
             ->where('active', true)
             ->pluck('id');
 

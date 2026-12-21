@@ -32,6 +32,7 @@ class RestrictSuperAdminScope
             'api/super-admin/centre-assets',
             'api/super-admin/backup-settings',
             'api/super-admin/backup-settings/test-drive',
+            'api/super-admin/backup-settings/test-mail',
             'api/super-admin/backup-settings/test-db-path',
             'api/super-admin/backup-settings/clear-key',
             'api/super-admin/backup-runs',

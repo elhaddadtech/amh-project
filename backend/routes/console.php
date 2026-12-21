@@ -64,6 +64,11 @@ Schedule::command('notifications:send-reminders')
     ->withoutOverlapping(300)
     ->appendOutputTo(storage_path('logs/notifications-reminders.log'));
 
+Schedule::command('license:notify-expiry')
+    ->dailyAt('08:00')
+    ->withoutOverlapping(3600)
+    ->appendOutputTo(storage_path('logs/license-expiry.log'));
+
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');

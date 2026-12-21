@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use App\Services\AuditLogService;
+use App\Support\LicenseExpiryNotifier;
 use App\Support\SuperAdminIdentity;
 use App\Support\SystemAccessGate;
 use Illuminate\Support\Facades\RateLimiter;
@@ -72,6 +73,13 @@ class AuthController extends Controller
             return response()->json([
                 'message' => 'Système verrouillé',
             ], 403);
+        }
+
+        // Licence : notification admin / ADV à chaque connexion s'il reste 7 jours ou moins.
+        try {
+            LicenseExpiryNotifier::notifyOnConnection();
+        } catch (\Throwable) {
+            // Ne bloque jamais la connexion.
         }
 
         // Single active session per account: new login invalidates all previous devices.

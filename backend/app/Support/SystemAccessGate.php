@@ -16,6 +16,7 @@ class SystemAccessGate
         $license = LicenseKey::query()->first();
         $hasActiveLicense = $license
             && (bool) $license->is_activated
+            && ! $license->isExpired()
             && $license->hasValidSerial()
             && static::machineMacMatchesLicense($license);
 

@@ -312,6 +312,87 @@
             </q-card-section>
           </q-card>
 
+          <!-- Carte Durée de Validité de la Licence -->
+          <q-card flat bordered class="config-card">
+            <q-card-section class="config-card-header row items-center justify-between">
+              <div class="row items-center q-gutter-x-sm">
+                <div class="header-icon-wrap bg-orange-1 text-orange">
+                  <q-icon name="event_busy" size="20px" />
+                </div>
+                <div>
+                  <div class="text-subtitle1 text-weight-bold">Durée de Validité de la Licence</div>
+                  <div class="text-caption text-grey-6">
+                    Période d'essai, 6 mois, 1 an, durée personnalisée ou illimitée. À l'expiration, le système se verrouille jusqu'à une nouvelle activation.
+                  </div>
+                </div>
+              </div>
+              <q-badge
+                :color="licenseExpired ? 'negative' : (form.license_days === null ? 'positive' : 'primary')"
+                text-color="white"
+                class="q-px-sm q-py-xs text-weight-medium"
+              >
+                {{ licenseExpired ? 'Licence expirée' : (form.license_days === null ? 'Illimitée' : `Valide ${form.license_days} j`) }}
+              </q-badge>
+            </q-card-section>
+            <q-separator />
+            <q-card-section class="q-pa-md column q-gutter-y-md">
+              <div class="row q-col-gutter-md">
+                <div class="col-12 col-md-5">
+                  <q-select
+                    v-model="licenseMode"
+                    :options="licenseModeOptions"
+                    emit-value
+                    map-options
+                    outlined
+                    dense
+                    label="Type de licence / durée *"
+                    :disable="saving"
+                  >
+                    <template #prepend><q-icon name="timer" color="orange" size="20px" /></template>
+                  </q-select>
+                </div>
+                <div v-if="licenseMode === 'custom'" class="col-12 col-md-3">
+                  <q-input
+                    v-model.number="customLicenseDays"
+                    type="number"
+                    min="1"
+                    max="3650"
+                    outlined
+                    dense
+                    label="Nombre de jours *"
+                    :disable="saving"
+                  />
+                </div>
+                <div class="col-12 col-md-4">
+                  <q-input :model-value="expiryLabel" label="Date d'expiration" outlined dense readonly>
+                    <template #prepend><q-icon name="event" color="primary" size="20px" /></template>
+                  </q-input>
+                </div>
+              </div>
+              <div
+                v-if="licenseAlertInfo"
+                class="mac-banner row items-center justify-between q-pa-sm q-gutter-sm"
+                :class="licenseAlertInfo.is_expired || licenseAlertInfo.critical ? 'mac-banner--mismatch' : 'mac-banner--match'"
+              >
+                <div class="row items-center q-gutter-x-sm col-12 col-md">
+                  <q-icon :name="licenseAlertInfo.is_expired ? 'lock' : 'warning'" size="20px" />
+                  <span class="text-caption text-weight-medium">{{ licenseAlertInfo.message }}</span>
+                </div>
+                <q-btn
+                  v-if="form.license_days !== null"
+                  dense
+                  unelevated
+                  color="primary"
+                  icon="restart_alt"
+                  label="Renouveler la période"
+                  no-caps
+                  :loading="saving"
+                  @click="renewLicense"
+                />
+              </div>
+            </q-card-section>
+          </q-card>
+
           <!-- Carte Génération du Sérial -->
           <q-card flat bordered class="config-card">
             <q-card-section class="config-card-header row items-center justify-between">
@@ -789,11 +870,74 @@ const soundFile = ref(null)
 const uploadingSound = ref(false)
 const soundInfo = ref({ exists: false, filename: 'notification.mp3', size_bytes: 0, url: '' })
 
+const licenseMode = ref('unlimited')
+const customLicenseDays = ref(7)
+const licenseExpired = ref(false)
+const licenseExpiresAt = ref('')
+const licenseDaysRemaining = ref(null)
+const licenseModeOptions = [
+  { label: 'Illimitée (aucune expiration)', value: 'unlimited' },
+  { label: "Période d'essai — 7 jours", value: '7' },
+  { label: '6 mois (180 jours)', value: '180' },
+  { label: '1 an (365 jours)', value: '365' },
+  { label: 'Durée personnalisée (jours)', value: 'custom' },
+]
+
 const form = reactive({
   mac_address: '',
   notes: '',
   is_activated: false,
+  license_days: null,
 })
+
+const selectedLicenseDays = computed(() => {
+  if (licenseMode.value === 'unlimited') return null
+  if (licenseMode.value === 'custom') {
+    const n = parseInt(customLicenseDays.value, 10)
+    return Number.isFinite(n) && n > 0 ? n : 7
+  }
+  return parseInt(licenseMode.value, 10) || null
+})
+
+const expiryLabel = computed(() => {
+  if (selectedLicenseDays.value === null) return 'Illimitée (aucune expiration)'
+  if (!licenseExpiresAt.value) return "Calculée à l'enregistrement"
+  const dateFr = new Date(licenseExpiresAt.value).toLocaleDateString('fr-FR')
+  if (licenseExpired.value) return `Expirée le ${dateFr}`
+  const days = licenseDaysRemaining.value
+  return days !== null ? `${dateFr} (${days} jour(s) restant(s))` : dateFr
+})
+
+const licenseAlertInfo = computed(() => {
+  if (form.license_days === null || !licenseExpiresAt.value) return null
+  const dateFr = new Date(licenseExpiresAt.value).toLocaleDateString('fr-FR')
+  if (licenseExpired.value) {
+    return {
+      is_expired: true,
+      critical: true,
+      message: `La licence a expiré le ${dateFr}. Le système est verrouillé. Veuillez contacter l'équipe d'application pour l'activer de nouveau.`,
+    }
+  }
+  const days = licenseDaysRemaining.value
+  if (days === null || days > 15) return null
+  return {
+    is_expired: false,
+    critical: days <= 7,
+    message: `La licence sera terminée le ${dateFr} (dans ${days} jour(s)). Veuillez contacter l'équipe d'application pour l'activer de nouveau.`,
+  }
+})
+
+function syncLicenseMode(days) {
+  const d = days === null || days === undefined ? null : Number(days)
+  if (d === null) {
+    licenseMode.value = 'unlimited'
+  } else if ([7, 180, 365].includes(d)) {
+    licenseMode.value = String(d)
+  } else {
+    licenseMode.value = 'custom'
+    customLicenseDays.value = d
+  }
+}
 
 function useDetectedMac(mac) {
   if (!mac) return
@@ -815,7 +959,12 @@ async function load() {
     form.mac_address = data?.data?.mac_address ?? ''
     form.notes = data?.data?.notes ?? ''
     form.is_activated = !!data?.data?.is_activated
-    activated.value = form.is_activated
+    form.license_days = data?.data?.license_days ?? null
+    syncLicenseMode(form.license_days)
+    licenseExpired.value = !!data?.data?.is_expired
+    licenseExpiresAt.value = data?.data?.expires_at ?? ''
+    licenseDaysRemaining.value = data?.data?.days_remaining ?? null
+    activated.value = form.is_activated && !licenseExpired.value
     currentSerial.value = data?.data?.serial ?? ''
     serialValid.value = !!data?.data?.serial_valid
     machineMacMatches.value = !!data?.data?.machine_mac_matches
@@ -932,21 +1081,33 @@ async function saveTerrainSettings(val) {
   }
 }
 
-async function save() {
+async function save(opts = {}) {
   saving.value = true
   try {
-    await http.put('/super-admin/license', {
+    const licenseDays = selectedLicenseDays.value
+    const payload = {
       mac_address: form.mac_address,
       notes: form.notes || null,
-      is_activated: !!form.is_activated,
+      is_activated: opts.renew ? true : !!form.is_activated,
+      license_days: licenseDays,
+    }
+    if (opts.renew) payload.renew = true
+    await http.put('/super-admin/license', payload)
+    $q.notify({
+      type: 'positive',
+      icon: 'check_circle',
+      message: opts.renew ? 'Licence renouvelée avec succès.' : 'Licence MAC enregistrée avec succès.',
     })
-    $q.notify({ type: 'positive', icon: 'check_circle', message: 'Licence MAC enregistrée avec succès.' })
     await load()
   } catch (error) {
     $q.notify({ type: 'negative', message: error?.response?.data?.message || 'Enregistrement impossible.' })
   } finally {
     saving.value = false
   }
+}
+
+async function renewLicense() {
+  await save({ renew: true })
 }
 
 async function loadSoundInfo() {

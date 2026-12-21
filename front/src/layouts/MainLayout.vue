@@ -890,6 +890,8 @@ function notifIcon(type) {
     demande_claimed: 'assignment_ind',
     rtc_released: 'assignment_return',
     reminder: 'alarm',
+    license_expiry: 'event_busy',
+    license_expired: 'gpp_bad',
   }
   return icons[type] || 'notifications'
 }
@@ -905,6 +907,8 @@ function notifIconColor(type) {
     demande_claimed: 'secondary',
     rtc_released: 'negative',
     reminder: 'warning',
+    license_expiry: 'warning',
+    license_expired: 'negative',
   }
   return colors[type] || 'grey-7'
 }
@@ -1135,6 +1139,10 @@ async function markTypeChangeNotifTreated(id) {
 /** Ouvre la page demandes ciblée sur la demande (query ?demande_id=). */
 function openDemandeFromNotif(item) {
   if (!item?.id) return
+  if (String(item.type || '').startsWith('license_')) {
+    notifPollStore.markRead(item.id)
+    return
+  }
   const demandeId = item.demande_id || item.id
   notifPollStore.markRead(item.id)
   router.push({ path: '/demandes', query: { demande_id: String(demandeId) } })

@@ -2,6 +2,23 @@
   <div class="dashboard-page" :class="{ 'dashboard-page--dark': isDarkMode }">
     <div class="text-h5 q-mb-md">Tableau de bord</div>
 
+    <!-- Alerte expiration de licence (admin / ADV) -->
+    <q-banner
+      v-if="licenseAlert && authStore.hasRole(['admin', 'dv'])"
+      rounded
+      class="license-alert-banner q-mb-md"
+      :class="licenseAlert.is_expired || licenseAlert.critical ? 'license-alert-banner--danger' : 'license-alert-banner--warning'"
+    >
+      <template #avatar>
+        <q-icon
+          :name="licenseAlert.is_expired ? 'lock' : 'event_busy'"
+          size="24px"
+          :color="licenseAlert.is_expired || licenseAlert.critical ? 'negative' : 'warning'"
+        />
+      </template>
+      <div class="text-weight-medium">{{ licenseAlert.message }}</div>
+    </q-banner>
+
 
     <!-- Chargement -->
     <div v-if="loading" class="loading-container">
@@ -527,6 +544,7 @@ const dvData = ref(null)
 const adminData = ref(null)
 const techData = ref(null)
 const rtsData = ref(null)
+const licenseAlert = ref(null)
 const chartRef = ref(null)
 const barRef = ref(null)
 const pieRef = ref(null)
@@ -859,6 +877,14 @@ async function load(opts = {}) {
     }
     if (authStore.hasRole(['rts', 'sous_rts'])) {
       promises.push(fetchDashboardData('/statistiques/rts').then((data) => { rtsData.value = data }))
+    }
+    if (authStore.hasRole(['admin', 'dv'])) {
+      promises.push(
+        http
+          .get('/dashboard/alerts', { skipLoadingBar: true })
+          .then(({ data }) => { licenseAlert.value = data?.licence || null })
+          .catch(() => { licenseAlert.value = null }),
+      )
     }
 
     await Promise.all(promises)
@@ -1259,6 +1285,34 @@ useDataRefreshListener(load)
   padding: 1.5rem;
   max-width: 1400px;
   margin: 0 auto;
+}
+
+.license-alert-banner {
+  border: 1px solid transparent;
+}
+
+.license-alert-banner--warning {
+  background: #fff7ed;
+  border-color: #fdba74;
+  color: #9a3412;
+}
+
+.license-alert-banner--danger {
+  background: #fef2f2;
+  border-color: #fca5a5;
+  color: #991b1b;
+}
+
+.dashboard-page--dark .license-alert-banner--warning {
+  background: rgba(154, 52, 18, 0.25);
+  border-color: rgba(251, 146, 60, 0.4);
+  color: #fdba74;
+}
+
+.dashboard-page--dark .license-alert-banner--danger {
+  background: rgba(153, 27, 27, 0.25);
+  border-color: rgba(248, 113, 113, 0.4);
+  color: #fca5a5;
 }
 
 .dashboard-header {

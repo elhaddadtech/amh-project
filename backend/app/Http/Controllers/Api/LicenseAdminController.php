@@ -41,6 +41,8 @@ class LicenseAdminController extends Controller
             'mac_address' => ['required', 'string', 'max:100'],
             'serial' => ['nullable', 'string', 'max:100'],
             'is_activated' => ['sometimes', 'boolean'],
+            'license_days' => ['nullable', 'integer', 'min:1', 'max:3650'],
+            'renew' => ['sometimes', 'boolean'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
 
@@ -52,6 +54,7 @@ class LicenseAdminController extends Controller
 
         $mac = strtoupper(trim((string) $data['mac_address']));
         $wasActivated = (bool) $license->is_activated;
+        $wasExpired = $license->isExpired();
 
         $license->mac_address = $mac;
         $license->notes = $data['notes'] ?? null;
@@ -62,14 +65,38 @@ class LicenseAdminController extends Controller
         }
         $license->serial = $serial;
 
+        $daysChanged = false;
+        if (array_key_exists('license_days', $data)) {
+            $newDays = $data['license_days'] !== null ? (int) $data['license_days'] : null;
+            $daysChanged = $newDays !== $license->license_days;
+            $license->license_days = $newDays;
+        }
+
+        $renew = (bool) ($data['renew'] ?? false);
+
+        $startNewPeriod = function () use ($license): void {
+            $license->activated_at = now();
+            $license->deactivated_at = null;
+            $license->expires_at = $license->license_days !== null
+                ? now()->addDays((int) $license->license_days)
+                : null;
+        };
+
         if (array_key_exists('is_activated', $data)) {
             $activated = (bool) $data['is_activated'];
-            $license->is_activated = $activated;
-            if ($activated && ! $wasActivated) {
-                $license->activated_at = now();
-            } elseif (! $activated && $wasActivated) {
-                $license->deactivated_at = now();
+            if ($activated) {
+                if (! $wasActivated || $wasExpired || $renew || $daysChanged) {
+                    $startNewPeriod();
+                }
+                $license->is_activated = true;
+            } else {
+                $license->is_activated = false;
+                if ($wasActivated) {
+                    $license->deactivated_at = now();
+                }
             }
+        } elseif ($wasActivated && ($renew || $daysChanged)) {
+            $startNewPeriod();
         }
 
         $license->updated_by = $request->user()->id;
