@@ -266,7 +266,8 @@
 
         <!-- Tableau des véhicules associés -->
         <q-card-section class="q-pa-none">
-          <div v-if="getUniqueVehicules(client.vehicules).length" class="cv-table-wrapper">
+          <template v-if="getUniqueVehicules(client.vehicules).length">
+          <div v-if="!isMobile" class="cv-table-wrapper">
             <q-markup-table
               flat
               dense
@@ -341,6 +342,44 @@
               </tbody>
             </q-markup-table>
           </div>
+
+          <!-- Mobile / tablette : véhicules en cartes -->
+          <div v-else class="cv-veh-cards">
+            <div v-for="v in getUniqueVehicules(client.vehicules)" :key="v.id" class="cv-veh-card">
+              <div class="row items-center justify-between q-gutter-xs q-mb-xs">
+                <div class="immat-badge">{{ (v.immatriculation || '').trim() || '—' }}</div>
+                <div class="row items-center no-wrap">
+                  <q-btn dense flat round icon="edit" color="primary" size="sm" @click="openVehiculeModal(v, client.id)">
+                    <q-tooltip>Modifier ce véhicule</q-tooltip>
+                  </q-btn>
+                  <q-btn dense flat round icon="delete_outline" color="negative" size="sm" @click="confirmRemoveVehicule(v, client)">
+                    <q-tooltip>Supprimer ce véhicule</q-tooltip>
+                  </q-btn>
+                </div>
+              </div>
+              <div class="text-weight-bold cv-up">{{ v.marque || '—' }}</div>
+              <div v-if="v.type_vehicule" class="text-caption text-grey-6 q-mb-xs">{{ v.type_vehicule }}</div>
+              <div class="text-caption q-mb-xs">
+                <q-icon name="person_outline" size="14px" color="grey-6" class="q-mr-xs" />
+                <span class="cv-up">{{ (v.proprietaire || '').trim() || '—' }}</span>
+              </div>
+              <div class="text-caption q-mb-xs">
+                <q-icon name="tag" size="14px" color="grey-6" class="q-mr-xs" />
+                <span class="chassis-code">{{ v.numero_chassis || '—' }}</span>
+              </div>
+              <div class="row items-center q-gutter-md flex-wrap text-caption">
+                <span v-if="v.date_mec" class="row items-center no-wrap q-gutter-xs">
+                  <q-icon name="calendar_today" size="13px" color="grey-6" />
+                  <span>{{ formatMec(v.date_mec) }}</span>
+                </span>
+                <span v-if="v.kilometrage_actuel != null" class="row items-center no-wrap q-gutter-xs">
+                  <q-icon name="speed" size="13px" color="grey-6" />
+                  <span>{{ formatKilometrage(v.kilometrage_actuel) }}</span>
+                </span>
+              </div>
+            </div>
+          </div>
+          </template>
 
           <!-- État quand aucun véhicule pour ce client -->
           <div v-else class="empty-vehicules-box q-pa-md text-center">
@@ -742,6 +781,7 @@ const ModalForm = defineAsyncComponent({
 const notify = useNotificationStore()
 const queryClient = useQueryClient()
 const $q = useQuasar()
+const isMobile = computed(() => $q.screen.lt.md)
 
 const route = useRoute()
 const rows = ref([])
@@ -1445,6 +1485,19 @@ useDataRefreshListener(() => queryClient.invalidateQueries({ queryKey: ['clients
 /* Vehicles Table */
 .cv-table-wrapper {
   overflow-x: auto;
+}
+
+.cv-veh-cards {
+  display: grid;
+  gap: 10px;
+  padding: 10px;
+}
+
+.cv-veh-card {
+  background: var(--bg-hover, #f8fafc);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
 }
 
 .cv-veh-table {
