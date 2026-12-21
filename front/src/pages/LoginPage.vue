@@ -68,7 +68,36 @@
     <!-- ================================================================= -->
     <!-- DROITE : Formulaire de connexion épuré, centré et professionnel  -->
     <!-- ================================================================= -->
-    <div class="login-right">
+    <div class="login-right" :class="{ 'has-bg': loginBgVisible }">
+      <img
+        v-if="loginBgVisible"
+        :src="loginBackgroundUrl"
+        alt=""
+        aria-hidden="true"
+        class="login-bg-image"
+        @error="loginBgVisible = false"
+      />
+      <div class="login-right-inner">
+      <!-- En-tête compact tablette / mobile (le volet gauche est masqué) -->
+      <div class="tablet-hero">
+        <div class="tablet-brand-row">
+          <div class="tablet-logo-box">
+            <img
+              :src="centreAssetUrl(CENTRE_ASSET_KEYS.appLogo)"
+              alt="AMH Contrôle"
+              class="tablet-logo"
+            />
+          </div>
+          <div class="tablet-status">
+            <span class="status-dot"></span>
+            <span>Système Opérationnel</span>
+            <span v-if="liveClock" class="tablet-clock">· {{ liveClock }}</span>
+          </div>
+        </div>
+        <h1 class="tablet-title">AMH Contrôle</h1>
+        <!-- <p class="tablet-sub">Technique & Métrologie — Plateforme de gestion et de conformité</p> -->
+      </div>
+
       <div class="login-card" :class="{ 'shake': formShake }">
         <!-- En-tête de carte avec logo officiel dans un conteneur blanc dédié -->
         <div class="card-header">
@@ -182,6 +211,7 @@
           <div class="version-badge">{{ appVersionLabel }} · AMH Contrôle · Session Sécurisée</div>
         </div>
       </div>
+      </div>
     </div>
 
     <!-- Notification Toast moderne -->
@@ -248,6 +278,8 @@ const passError = ref('')
 const formShake = ref(false)
 const capsLockActive = ref(false)
 const forgotPasswordOpen = ref(false)
+const loginBgVisible = ref(true)
+const loginBackgroundUrl = centreAssetUrl(CENTRE_ASSET_KEYS.loginBackground)
 
 const liveClock = ref('')
 let clockTimer = null
@@ -1084,6 +1116,22 @@ const handleLogin = async () => {
   color: #9a3412;
 }
 
+/* En-tête tablette / mobile : masqué sur ordinateur */
+.tablet-hero {
+  display: none;
+}
+
+.login-bg-image {
+  display: none;
+}
+
+.login-right-inner {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
 /* ==========================================================================
    RESPONSIVITÉ
    ========================================================================== */
@@ -1094,7 +1142,264 @@ const handleLogin = async () => {
 
   .login-right {
     flex: 1;
-    padding: 24px;
+    padding: clamp(20px, 5vw, 48px);
+    background:
+      radial-gradient(circle at 10% 12%, rgba(249, 115, 22, 0.09), transparent 42%),
+      radial-gradient(circle at 90% 88%, rgba(249, 115, 22, 0.06), transparent 44%),
+      var(--bg-main, #f9fafb);
+    align-items: center;
+    justify-content: center;
+  }
+
+  .login-bg-image {
+    display: block;
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    object-fit: cover;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  .login-right.has-bg::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: linear-gradient(160deg, rgba(15, 23, 42, 0.5), rgba(15, 23, 42, 0.3));
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  .login-right-inner {
+    position: relative;
+    z-index: 2;
+    max-width: 480px;
+    margin: auto;
+    gap: clamp(18px, 3vh, 26px);
+  }
+
+  .tablet-hero {
+    display: block;
+    text-align: center;
+    width: 100%;
+  }
+
+  .tablet-brand-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+
+  .tablet-logo-box {
+    background: #ffffff;
+    padding: 8px 18px;
+    border-radius: 14px;
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.1);
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .tablet-logo {
+    max-height: 40px;
+    max-width: 160px;
+    object-fit: contain;
+    display: block;
+  }
+
+  .tablet-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 14px;
+    border-radius: 50px;
+    background: #ffffff;
+    border: 1px solid #fed7aa;
+    color: #9a3412;
+    font-size: 12px;
+    font-weight: 600;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
+  }
+
+  .tablet-clock {
+    font-family: monospace;
+    color: #c2410c;
+  }
+
+  .tablet-title {
+    margin: 0;
+    color: var(--text-primary, #1f2937);
+    font-size: clamp(24px, 3vw, 30px);
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    line-height: 1.15;
+  }
+
+  .tablet-sub {
+    margin: 6px 0 0;
+    color: var(--text-secondary, #4b5563);
+    font-size: 14px;
+    line-height: 1.4;
+  }
+
+  .login-right.has-bg .tablet-title {
+    color: #ffffff;
+    text-shadow: 0 2px 14px rgba(0, 0, 0, 0.35);
+  }
+
+  .login-right.has-bg .tablet-sub {
+    color: rgba(255, 255, 255, 0.9);
+    text-shadow: 0 1px 10px rgba(0, 0, 0, 0.35);
+  }
+
+  .login-card {
+    width: 100%;
+    max-width: 480px;
+    background: var(--bg-secondary, #ffffff);
+    border-radius: 24px;
+    padding: clamp(22px, 3.4vw, 34px);
+    border: 1px solid var(--border, #e5e7eb);
+    box-shadow:
+      0 24px 60px rgba(15, 23, 42, 0.12),
+      0 2px 6px rgba(15, 23, 42, 0.04);
+    margin: 0 auto;
+  }
+
+  .card-header {
+    text-align: left;
+    margin-bottom: 20px;
+  }
+
+  .card-header-logo {
+    display: none;
+  }
+
+  .card-title {
+    color: var(--text-primary, #1f2937);
+    font-size: 22px;
+    margin-bottom: 4px;
+  }
+
+  .card-subtitle {
+    color: var(--text-secondary, #4b5563);
+    font-size: 13.5px;
+  }
+
+  .login-form {
+    gap: 16px;
+  }
+
+  .input-group label {
+    color: var(--text-secondary, #4b5563);
+  }
+
+  .input-wrapper input {
+    background: var(--bg-main, #f9fafb);
+    border: 1.5px solid var(--border, #e5e7eb);
+    border-radius: 14px;
+    padding: 14px 44px;
+    font-size: 15px;
+    color: var(--text-primary, #1f2937);
+  }
+
+  .input-wrapper input::placeholder {
+    color: #94a3b8;
+  }
+
+  .input-icon {
+    left: 16px;
+    color: var(--text-secondary, #94a3b8);
+    font-size: 19px;
+  }
+
+  .input-group.focused .input-wrapper input {
+    border-color: var(--accent, #f97316);
+    background: var(--bg-secondary, #ffffff);
+    box-shadow: 0 0 0 4px rgba(249, 115, 22, 0.14);
+  }
+
+  .input-group.focused .input-icon {
+    color: var(--accent, #f97316);
+  }
+
+  .input-group.error .input-wrapper input {
+    border-color: var(--status-error, #ef4444);
+    box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.12);
+  }
+
+  .toggle-pass {
+    right: 16px;
+    color: var(--text-secondary, #94a3b8);
+  }
+
+  .toggle-pass:hover {
+    color: var(--text-primary, #475569);
+  }
+
+  .remember-me {
+    color: var(--text-secondary, #4b5563);
+  }
+
+  .checkmark {
+    background: var(--bg-secondary, #ffffff);
+    border-color: var(--border, #e5e7eb);
+  }
+
+  .remember-me:hover .checkmark {
+    border-color: #94a3b8;
+  }
+
+  .remember-me input:checked ~ .checkmark {
+    background: var(--accent, #f97316);
+    border-color: var(--accent, #f97316);
+  }
+
+  .help-link {
+    color: var(--accent, #ea580c);
+  }
+
+  .help-link:hover {
+    color: var(--accent-hover, #c2410c);
+  }
+
+  .login-btn {
+    border-radius: 14px;
+    padding: 15px;
+    min-height: 52px;
+    font-size: 15.5px;
+    box-shadow: 0 12px 28px rgba(249, 115, 22, 0.28);
+  }
+
+  .version-badge {
+    color: var(--text-secondary, #94a3b8);
+  }
+
+  .app-toast {
+    top: 16px;
+    right: 16px;
+    left: 16px;
+  }
+}
+
+@media (max-width: 480px) {
+  .login-right {
+    padding: 18px 14px;
+  }
+
+  .login-right-inner {
+    gap: 16px;
+  }
+
+  .tablet-brand-row {
+    gap: 8px;
+  }
+
+  .login-card {
+    border-radius: 20px;
+    padding: 20px 16px;
   }
 }
 </style>

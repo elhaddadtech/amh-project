@@ -5,6 +5,7 @@ export const CENTRE_ASSET_KEYS = Object.freeze({
   certificateInstallationLogo: 'certificate_installation_logo',
   certificateVpLogo: 'certificate_vp_logo',
   semacLogo: 'semac_logo',
+  loginBackground: 'login_background',
 })
 
 export function centreAssetUrl(assetKey) {

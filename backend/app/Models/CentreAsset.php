@@ -11,6 +11,7 @@ class CentreAsset extends Model
     public const KEY_CERTIFICATE_INSTALLATION_LOGO = 'certificate_installation_logo';
     public const KEY_CERTIFICATE_VP_LOGO = 'certificate_vp_logo';
     public const KEY_SEMAC_LOGO = 'semac_logo';
+    public const KEY_LOGIN_BACKGROUND = 'login_background';
 
     protected $fillable = [
         'asset_key',
@@ -57,6 +58,13 @@ class CentreAsset extends Model
                 'display_context' => 'Rapport de vérification, aperçu, PDF et impression.',
                 'fallback_backend' => 'images/semac-logo.png',
                 'fallback_frontend' => '/semac-logo.png',
+            ],
+            self::KEY_LOGIN_BACKGROUND => [
+                'title' => 'Image de fond page connexion',
+                'description' => 'Image affichée en arrière-plan de la page de connexion sur tablette et mobile.',
+                'display_context' => 'Page /connexion (tablette et mobile).',
+                'fallback_backend' => null,
+                'fallback_frontend' => null,
             ],
         ];
     }

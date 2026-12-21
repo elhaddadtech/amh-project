@@ -45,11 +45,12 @@ class CentreAssetController extends Controller
         $this->authorizeOwner($request);
 
         $asset = CentreAsset::currentForKey($assetKey);
+        $maxFileKb = $assetKey === CentreAsset::KEY_LOGIN_BACKGROUND ? 10240 : 5120;
         $data = $request->validate([
             'title' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:2000'],
             'display_context' => ['nullable', 'string', 'max:2000'],
-            'file' => ['nullable', 'file', 'mimes:png,jpg,jpeg,webp,svg', 'max:5120'],
+            'file' => ['nullable', 'file', 'mimes:png,jpg,jpeg,webp,svg', 'max:'.$maxFileKb],
         ]);
 
         $asset->title = trim((string) $data['title']);

@@ -283,7 +283,16 @@
                 <div class="q-pa-md column q-gutter-y-sm col">
                   <!-- Visual Preview Box -->
                   <div class="asset-preview-container" @click="openViewer(assetPreviewUrl(asset), asset.title)">
-                    <img :src="assetPreviewUrl(asset)" :alt="asset.title || asset.asset_key" class="asset-img" />
+                    <img
+                      v-if="asset.has_custom_file || asset.asset_key !== CENTRE_ASSET_KEYS.loginBackground"
+                      :src="assetPreviewUrl(asset)"
+                      :alt="asset.title || asset.asset_key"
+                      class="asset-img"
+                    />
+                    <div v-else class="text-caption text-grey-6 column items-center justify-center full-height">
+                      <q-icon name="wallpaper" size="34px" color="grey-4" class="q-mb-xs" />
+                      Aucune image de fond définie
+                    </div>
                     <div class="asset-preview-overlay">
                       <q-icon name="zoom_in" size="28px" color="white" />
                       <span class="text-caption text-white q-mt-xs">Agrandir</span>
@@ -308,7 +317,9 @@
                   <div class="file-drop-zone q-mt-xs">
                     <q-file
                       v-model="assetFiles[asset.asset_key]"
-                      label="Choisir un nouveau logo (PNG, JPG, SVG, WebP)"
+                      :label="asset.asset_key === CENTRE_ASSET_KEYS.loginBackground
+                        ? 'Choisir une image de fond (JPG, PNG, WebP — 10 Mo max)'
+                        : 'Choisir un nouveau logo (PNG, JPG, SVG, WebP)'"
                       accept=".png,.jpg,.jpeg,.webp,.svg,image/png,image/jpeg,image/webp,image/svg+xml"
                       outlined
                       dense
