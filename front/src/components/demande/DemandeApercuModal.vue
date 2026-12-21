@@ -276,7 +276,7 @@
               bordered
               class="demande-apercu-modify-card q-mb-md"
             >
-              <q-card-section class="row items-center no-wrap q-gutter-md">
+              <q-card-section class="row items-center no-wrap q-gutter-md q-pb-sm">
                 <q-avatar color="primary" text-color="white" size="40px">
                   <q-icon name="edit" size="20px" />
                 </q-avatar>
@@ -288,16 +288,20 @@
                     Vous pouvez modifier les informations de cette demande à tout moment.
                   </div>
                 </div>
+              </q-card-section>
+              <q-separator />
+              <q-card-actions align="stretch" class="q-pa-md">
                 <q-btn
                   unelevated
                   color="primary"
                   icon="edit"
                   label="Modifier la demande"
                   no-caps
-                  class="demande-apercu-modify-btn"
+                  dense
+                  class="full-width demande-apercu-modify-btn"
                   @click="correctionsOpen = true"
                 />
-              </q-card-section>
+              </q-card-actions>
             </q-card>
           </template>
 
