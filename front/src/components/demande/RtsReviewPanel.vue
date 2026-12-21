@@ -682,13 +682,15 @@
         </q-card-section>
 
         <q-separator />
-        <q-card-actions align="between" class="q-pa-md rts-audit-modal__footer row wrap q-gutter-md">
-          <div class="row q-gutter-sm">
+        <q-card-actions align="between" class="q-pa-md rts-audit-modal__footer row wrap q-gutter-y-sm">
+          <div class="row q-gutter-sm rts-audit-modal__nav">
             <q-btn
               flat
               color="primary"
               icon="chevron_left"
               label="Précédent"
+              no-caps
+              class="rts-audit-modal__nav-btn"
               :disable="detailsStep <= 1"
               @click="detailsStep -= 1"
             />
@@ -697,6 +699,8 @@
               color="primary"
               icon-right="chevron_right"
               label="Suivant"
+              no-caps
+              class="rts-audit-modal__nav-btn"
               :disable="!canMoveNext"
               @click="detailsStep += 1"
             >
@@ -705,12 +709,14 @@
               </q-tooltip>
             </q-btn>
           </div>
-          <div class="row q-gutter-sm flex-wrap">
+          <div class="row q-gutter-sm rts-audit-modal__review-actions">
             <q-btn
               v-if="canShowReviewActions"
               color="negative"
               outline
               icon="cancel"
+              no-caps
+              class="rts-audit-modal__review-btn"
               :loading="currentStep ? stepLoading[currentStep.id] === 'nok' : false"
               label="Refuser l’étape"
               @click="reviewCurrentStep('nok')"
@@ -720,11 +726,21 @@
               color="positive"
               unelevated
               icon="check_circle"
+              no-caps
+              class="rts-audit-modal__review-btn"
               :loading="currentStep ? stepLoading[currentStep.id] === 'ok' : false"
               label="Valider l’étape"
               @click="reviewCurrentStep('ok')"
             />
-            <q-btn outline color="grey-7" icon="done_all" label="Clôturer l’audit" @click="finishReview" />
+            <q-btn
+              outline
+              color="grey-7"
+              icon="done_all"
+              label="Clôturer l’audit"
+              no-caps
+              class="rts-audit-modal__close-btn"
+              @click="finishReview"
+            />
           </div>
         </q-card-actions>
       </q-card>
@@ -2275,6 +2291,47 @@ async function reviewCurrentStep(decision) {
 .rts-audit-modal__footer {
   background: var(--bg-hover);
   border-top: 1px solid var(--border);
+}
+
+@media (max-width: 1023px) {
+  .rts-audit-modal__footer {
+    padding: 10px 12px;
+    flex-wrap: wrap;
+  }
+
+  .rts-audit-modal__nav,
+  .rts-audit-modal__review-actions {
+    width: 100%;
+    margin: 0 !important;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .rts-audit-modal__nav > *,
+  .rts-audit-modal__review-actions > * {
+    margin: 0 !important;
+  }
+
+  .rts-audit-modal__nav > .q-btn,
+  .rts-audit-modal__review-btn {
+    flex: 1 1 calc(50% - 4px);
+    min-width: 0;
+    min-height: 40px;
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+
+  .rts-audit-modal__close-btn {
+    flex: 1 1 100%;
+    min-height: 40px;
+  }
+
+  .rts-audit-modal__nav > .q-btn + .q-btn,
+  .rts-audit-modal__review-btn + .rts-audit-modal__review-btn,
+  .rts-audit-modal__review-btn + .rts-audit-modal__close-btn {
+    margin-left: 0 !important;
+  }
 }
 
 .rts-audit-step-header {

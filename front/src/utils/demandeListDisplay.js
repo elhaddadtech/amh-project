@@ -190,11 +190,10 @@ export function test1000mEstConforme(row) {
   return ecartDistance >= -2 && ecartDistance <= 2
 }
 
-/** Fiche VP utilisable : VP seule et (validée RTC ou non-conformité terrain). */
+/** Fiche VP utilisable : VP seule et (validée RTC ou rejetée : refus / non-conformité). */
 export function demandeFicheInterventionVpAccessible(row) {
   if (!demandeSupportsFicheInterventionVp(row)) return false
-  if (row?.statut === 'validee') return true
-  return isDemandeNonConforme(row)
+  return row?.statut === 'validee' || row?.statut === 'rejetee'
 }
 
 /** Fiche d'intervention VAI (EN-VER-03) : installation + VAI. */
@@ -202,11 +201,10 @@ export function demandeSupportsFicheInterventionVai(row) {
   return isInstallationPlusVai(row)
 }
 
-/** Fiche VAI utilisable : installation + VAI et (validée RTC ou non-conformité terrain). */
+/** Fiche VAI utilisable : installation + VAI et (validée RTC ou rejetée : refus / non-conformité). */
 export function demandeFicheInterventionVaiAccessible(row) {
   if (!demandeSupportsFicheInterventionVai(row)) return false
-  if (row?.statut === 'validee') return true
-  return isDemandeNonConforme(row)
+  return row?.statut === 'validee' || row?.statut === 'rejetee'
 }
 
 /** Prestation « installation » seule (wizard : un seul code, `installation`). */

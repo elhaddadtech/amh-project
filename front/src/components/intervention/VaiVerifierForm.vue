@@ -792,13 +792,13 @@
         :loading="stepping"
         @click="goNext"
       />
-      <q-btn outline color="grey-8" :label="adminCorrectionMode ? 'Enregistrer les modifications' : 'Enregistrer brouillon'" :loading="saving" @click="handleSaveDraft" />
+      <q-btn outline color="grey-8" :label="saveDraftButtonLabel" :loading="saving" @click="handleSaveDraft" />
       <q-btn
         v-if="currentStep === 6 && !adminCorrectionMode"
         :color="nonConformRejetUiActive ? 'negative' : 'positive'"
         :label="finishButtonLabel"
         :loading="finishing"
-        :disable="!currentStepValid || stepping || (!props.adminCorrectionMode && allMissingFields.length > 0)"
+        :disable="finishDisabled"
         @click="finish"
       />
       <q-btn v-if="showCloseButton" flat color="grey-8" label="Fermer" @click="$emit('close')" />
@@ -1569,6 +1569,11 @@ const nonConformRejetUiActive = computed(() => {
 const finishButtonLabel = computed(() =>
   nonConformRejetUiActive.value ? 'Rejeter pour non-conformité' : 'Enregistrer',
 )
+const saveDraftButtonLabel = computed(() =>
+  props.adminCorrectionMode
+    ? 'Enregistrer les modifications'
+    : (nonConformRejetUiActive.value ? 'Enregistrer' : 'Enregistrer brouillon'),
+)
 const allInterventionPhotos = computed(() =>
   Array.isArray(iv.value?.photos_vehicule) ? iv.value.photos_vehicule : [],
 )
@@ -2148,6 +2153,20 @@ const currentStepValid = computed(() => {
   }
 })
 
+/**
+ * En rejet pour non-conformité, seuls les photos de rejet et le motif comptent :
+ * les onglets 1 à 5 ne doivent pas bloquer l'enregistrement.
+ */
+const finishDisabled = computed(() => {
+  if (stepping.value) return true
+  if (props.adminCorrectionMode) return !currentStepValid.value
+  if (nonConformRejetUiActive.value) {
+    return !nonConformRejetPhotosComplete(allInterventionPhotos.value)
+      || !String(rejetMotifTerrain.value || '').trim()
+  }
+  return !currentStepValid.value || allMissingFields.value.length > 0
+})
+
 /** Champs manquants pour un onglet logique donné (retour utilisateur). */
 function missingFieldsForLogicalStep(ls) {
   const list = []
@@ -2356,7 +2375,19 @@ async function load() {
 
 const missingFieldsDialogOpen = ref(false)
 
-function handleSaveDraft() {
+async function handleSaveDraft() {
+  if (!props.adminCorrectionMode && nonConformRejetUiActive.value) {
+    if (!ensureNonConformRejetReadyOrWarn()) return
+    saving.value = true
+    try {
+      await handleNonConformiteRejet()
+    } catch (error) {
+      toast.error(error?.response?.data?.message || 'Erreur lors du rejet')
+    } finally {
+      saving.value = false
+    }
+    return
+  }
   if (allMissingFields.value.length > 0) {
     missingFieldsDialogOpen.value = true
     return

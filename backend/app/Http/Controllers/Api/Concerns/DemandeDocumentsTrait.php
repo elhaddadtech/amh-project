@@ -319,7 +319,7 @@ trait DemandeDocumentsTrait {
   }
 
   /**
-   * Fiche intervention VP/VAI : validée RTC ou rejet non-conformité terrain (données partielles affichées).
+   * Fiche intervention VP/VAI : validée RTC ou rejetée (refus / non-conformité, données partielles affichées).
    */
   private function assertFicheInterventionDocumentAccessible(Demande $demande, string $kind): void {
     if ($kind === 'vp') {
@@ -332,8 +332,8 @@ trait DemandeDocumentsTrait {
       }
     }
 
-    if ($demande->statut !== 'validee' && !$demande->isRejetNonConforme()) {
-      abort(403, 'La fiche d’intervention n’est disponible qu’après validation RTC ou en cas de non-conformité terrain.');
+    if (! in_array($demande->statut, ['validee', 'rejetee'], true)) {
+      abort(403, 'La fiche d’intervention n’est disponible qu’après validation RTC ou en cas de refus / non-conformité.');
     }
   }
 

@@ -558,7 +558,7 @@
                   <q-item-section>
                     <q-item-label>Fiche d'intervention VAI</q-item-label>
                     <q-item-label v-if="!demandeFicheInterventionVaiAccessible(props.row)" caption>
-                      Installation + VAI — après validation RTC ou en cas de non-conformité terrain
+                      Installation + VAI — après validation RTC ou en cas de refus / non-conformité
                     </q-item-label>
                   </q-item-section>
                 </q-item>
@@ -573,7 +573,7 @@
                   <q-item-section>
                     <q-item-label>Fiche d'intervention VP</q-item-label>
                     <q-item-label v-if="!demandeFicheInterventionVpAccessible(props.row)" caption>
-                      VP seule — après validation RTC ou en cas de non-conformité terrain
+                      VP seule — après validation RTC ou en cas de refus / non-conformité
                     </q-item-label>
                   </q-item-section>
                 </q-item>

@@ -5,13 +5,6 @@ import { conditionsUsurePneusPtacNonConforme } from './usurePneusPtacConformite'
  * « terminer avec rejet » : NOK / Non conforme sur contrôle obligatoire.
  */
 
-function questionObligatoire(q) {
-  if (q == null) return true
-  const o = q.obligatoire
-  if (o === false || o === 0 || o === '0') return false
-  return true
-}
-
 const CONFORME_ECART_MIN = -4
 const CONFORME_ECART_MAX = 4
 
@@ -85,7 +78,6 @@ export function vaiHasMesuresBlockingNonConformite(params) {
 function questionsStepHasNok(questions, repMap) {
   if (!Array.isArray(questions)) return false
   for (const q of questions) {
-    if (!questionObligatoire(q)) continue
     const rep = repMap?.[q.id] ?? repMap?.[String(q.id)]
     if (rep && rep.reponse_ok_nok === false) return true
   }
@@ -120,7 +112,6 @@ export function vaiHasBlockingNonConformite({
   }
   const qList = Array.isArray(questions) ? questions : []
   for (const q of qList) {
-    if (!questionObligatoire(q)) continue
     const rep = repMap?.[q.id]
     if (rep && rep.reponse_ok_nok === false) return true
   }

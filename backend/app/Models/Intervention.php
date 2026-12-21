@@ -105,8 +105,8 @@ class Intervention extends Model
 
     /**
      * Catégorie de rejet terrain déduite des non-conformités bloquantes.
-     * - question obligatoire NOK de type "nok"   => "nok" (Non conforme)
-     * - question obligatoire NOK de type "refus" => "non_conforme" (Refus / bucket existant)
+     * - question NOK de type "nok"   => "nok" (Non conforme)
+     * - question NOK de type "refus" => "non_conforme" (Refus / bucket existant)
      * - autre non-conformité bloquante           => "non_conforme"
      * Retourne null si aucune non-conformité bloquante.
      */
@@ -127,8 +127,7 @@ class Intervention extends Model
             if ($q === null) {
                 continue;
             }
-            $oblig = (bool) ($q->obligatoire ?? true);
-            if ($oblig && $rep->reponse_ok_nok === false) {
+            if ($rep->reponse_ok_nok === false) {
                 $type = strtolower(trim((string) ($q->type ?? 'refus')));
                 // "refus" question type => Refus bucket (backend non_conforme). "nok" => Non conforme bucket.
                 if ($type === 'nok') {

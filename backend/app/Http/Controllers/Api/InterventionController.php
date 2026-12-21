@@ -997,7 +997,7 @@ class InterventionController extends Controller {
     $rejetCategorie = $intervention->blockingRejetCategory();
     if ($rejetCategorie === null) {
       return response()->json([
-        'message' => "Aucune non-conformité bloquante détectée. Indiquez NOK / Non conforme sur un contrôle obligatoire, ou terminez l'intervention normalement.",
+        'message' => "Aucune non-conformité bloquante détectée. Indiquez NOK / Non conforme sur une question ou un contrôle, ou terminez l'intervention normalement.",
       ], 422);
     }
 
