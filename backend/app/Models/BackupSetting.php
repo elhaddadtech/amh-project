@@ -17,6 +17,9 @@ class BackupSetting extends Model
         'retention_days',
         'filename_prefix',
         'local_path',
+        'auto_db_backup_path',
+        'auto_db_backup_retention_days',
+        'auto_db_backup_compress',
         'local_enabled',
         'drive_enabled',
         'google_client_id',
@@ -31,6 +34,8 @@ class BackupSetting extends Model
     protected $casts = [
         'enabled' => 'boolean',
         'retention_days' => 'integer',
+        'auto_db_backup_retention_days' => 'integer',
+        'auto_db_backup_compress' => 'boolean',
         'local_enabled' => 'boolean',
         'drive_enabled' => 'boolean',
         'google_client_id' => 'encrypted',
@@ -62,6 +67,9 @@ class BackupSetting extends Model
             'retention_days' => 30,
             'filename_prefix' => 'amh-backup',
             'local_path' => null,
+            'auto_db_backup_path' => null,
+            'auto_db_backup_retention_days' => 30,
+            'auto_db_backup_compress' => false,
             'local_enabled' => true,
             'drive_enabled' => false,
             'notification_email' => SuperAdminIdentity::localEmail(),
@@ -76,6 +84,16 @@ class BackupSetting extends Model
         $path = trim((string) ($this->local_path ?: config('backup.destination_path', '')));
         if ($path === '') {
             $path = storage_path('app/backups');
+        }
+
+        return rtrim(str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $path), DIRECTORY_SEPARATOR);
+    }
+
+    public function resolvedAutoDbBackupPath(): string
+    {
+        $path = trim((string) ($this->auto_db_backup_path ?: ''));
+        if ($path === '') {
+            $path = storage_path('app/backups/db-auto');
         }
 
         return rtrim(str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $path), DIRECTORY_SEPARATOR);
@@ -156,6 +174,10 @@ class BackupSetting extends Model
             'retention_days' => $this->retention_days,
             'filename_prefix' => $this->filename_prefix,
             'local_path' => $this->local_path,
+            'auto_db_backup_path' => $this->auto_db_backup_path,
+            'auto_db_backup_retention_days' => $this->auto_db_backup_retention_days ?? 30,
+            'auto_db_backup_compress' => (bool) $this->auto_db_backup_compress,
+            'resolved_auto_db_backup_path' => $this->resolvedAutoDbBackupPath(),
             'resolved_local_path' => $this->resolvedLocalPath(),
             'local_enabled' => $this->local_enabled,
             'drive_enabled' => $this->drive_enabled,

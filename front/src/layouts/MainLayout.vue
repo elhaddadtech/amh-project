@@ -213,6 +213,18 @@
           <q-btn v-if="!isTechMobileNav" flat round dense icon="refresh" class="action-btn" @click="manualRefresh">
             <q-tooltip>Actualiser les données</q-tooltip>
           </q-btn>
+          <q-btn
+            v-if="updateAvailable"
+            flat
+            round
+            dense
+            icon="system_update"
+            class="action-btn"
+            @click="openUpdateDialog"
+          >
+            <q-badge floating color="positive" rounded class="update-tag">MAJ</q-badge>
+            <q-tooltip>Mise à jour disponible : {{ latestVersion }}</q-tooltip>
+          </q-btn>
           <q-btn v-if="!isTechMobileNav" flat round dense icon="brightness_6" class="action-btn" @click="toggleTheme">
             <q-tooltip>{{ isDark ? 'Mode clair' : 'Mode sombre' }}</q-tooltip>
           </q-btn>
@@ -234,7 +246,10 @@
           <q-btn v-if="isMobile && !isSignatureOnlyLayout" flat round dense icon="logout" class="action-btn" @click="handleLogout">
             <q-tooltip>Déconnexion</q-tooltip>
           </q-btn>
-          <span v-if="!isTechMobileNav" class="version-badge">{{ appVersionLabel }}</span>
+          <span v-if="!isTechMobileNav" class="version-badge">
+            {{ appVersionLabel }}
+            <q-badge v-if="updateAvailable" color="positive" rounded class="update-tag">MAJ</q-badge>
+          </span>
           <q-btn
             v-if="isSignatureOnlyLayout"
             flat
@@ -284,24 +299,24 @@
     >
       <q-scroll-area class="sidebar-scroll">
         <q-list padding>
-          <q-item-label header class="nav-header">Menu</q-item-label>
-
-          <q-item
-            v-for="item in navItems"
-            :key="item.path"
-            clickable
-            v-ripple
-            :active="navActive(item.path)"
-            :to="item.path"
-            class="nav-item"
-          >
-            <q-item-section avatar>
-              <div class="relative-position nav-icon-wrap">
-                <q-icon :name="item.icon" />
-              </div>
-            </q-item-section>
-            <q-item-section>{{ item.label }}</q-item-section>
-          </q-item>
+          <template v-for="item in navItems" :key="item.path || item.header">
+            <q-item-label v-if="item.header" header class="nav-header">{{ item.header }}</q-item-label>
+            <q-item
+              v-else
+              clickable
+              v-ripple
+              :active="navActive(item.path)"
+              :to="item.path"
+              class="nav-item"
+            >
+              <q-item-section avatar>
+                <div class="relative-position nav-icon-wrap">
+                  <q-icon :name="item.icon" />
+                </div>
+              </q-item-section>
+              <q-item-section>{{ item.label }}</q-item-section>
+            </q-item>
+          </template>
         </q-list>
       </q-scroll-area>
 
@@ -319,6 +334,7 @@
                 color="positive"
                 rounded
                 class="update-badge"
+                label="MAJ"
               />
             </div>
           </q-item-section>
@@ -699,6 +715,7 @@ onMounted(() => {
       route.path !== '/configuration-centre' &&
       route.path !== '/backup-admin' &&
       route.path !== '/license/admin' &&
+      route.path !== '/parametres/application' &&
       route.path !== '/ip-whitelist' &&
       route.path !== '/demand_hystorique'
     ) {
@@ -924,11 +941,15 @@ const suspenseUserKey = computed(() => `u${authStore.user?.id ?? '0'}`)
 const navItems = computed(() => {
   if (isSuperAdminOnlyUser.value) {
     return [
+      { header: 'Paramètres système' },
       { path: '/configuration-centre', icon: 'settings', label: 'Configuration centre', roles: ['super_admin'] },
       { path: '/backup-admin', icon: 'backup', label: 'Sauvegardes système', roles: ['super_admin'] },
-      { path: '/demand_hystorique', icon: 'manage_search', label: 'Historique demandes', roles: null },
+      { path: '/parametres/application', icon: 'tune', label: 'Paramètres application', roles: ['super_admin'] },
+      { header: 'Sécurité' },
       { path: '/license/admin', icon: 'vpn_key', label: 'Licence MAC', roles: ['super_admin'] },
       { path: '/ip-whitelist', icon: 'shield', label: 'IP autorisées', roles: ['super_admin'] },
+      { header: 'Données et audit' },
+      { path: '/demand_hystorique', icon: 'manage_search', label: 'Historique demandes', roles: null },
       { path: '/journal-audit', icon: 'history_edu', label: "Journal d'audit", roles: null },
     ]
   }
@@ -972,13 +993,14 @@ const navItems = computed(() => {
     { path: '/license/admin', icon: 'vpn_key', label: 'Licence MAC', roles: ['super_admin'] },
     { path: '/ip-whitelist', icon: 'shield', label: 'IP autorisées', roles: ['super_admin'] },
   ]
-  return all.filter((item) => {
+  const filtered = all.filter((item) => {
     if (item.forbiddenRoles?.length && authStore.hasRole(item.forbiddenRoles)) {
       return false
     }
     if (!item.roles) return true
     return authStore.hasRole(item.roles)
   })
+  return [{ header: 'Menu' }, ...filtered]
 })
 
 const handleLogout = async () => {
@@ -1283,6 +1305,16 @@ body {
   color: var(--text-secondary);
   opacity: 0.6;
   margin-right: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.update-tag {
+  font-size: 10px;
+  padding: 0 4px;
+  min-height: 16px;
+  line-height: 16px;
 }
 
 .nav-header {

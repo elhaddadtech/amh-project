@@ -40,6 +40,9 @@ class BackupAdminController extends Controller
             'retention_days' => ['required', 'integer', 'min:1', 'max:365'],
             'filename_prefix' => ['required', 'string', 'max:80', 'regex:/^[A-Za-z0-9._-]+$/'],
             'local_path' => ['nullable', 'string', 'max:500'],
+            'auto_db_backup_path' => ['nullable', 'string', 'max:500'],
+            'auto_db_backup_retention_days' => ['sometimes', 'integer', 'min:1', 'max:3650'],
+            'auto_db_backup_compress' => ['sometimes', 'boolean'],
             'local_enabled' => ['sometimes', 'boolean'],
             'drive_enabled' => ['sometimes', 'boolean'],
             'google_client_id' => ['nullable', 'string', 'max:2000'],
@@ -60,6 +63,9 @@ class BackupAdminController extends Controller
             'retention_days' => (int) $validated['retention_days'],
             'filename_prefix' => trim((string) $validated['filename_prefix']),
             'local_path' => $this->emptyToNull($validated['local_path'] ?? null),
+            'auto_db_backup_path' => $this->emptyToNull($validated['auto_db_backup_path'] ?? null),
+            'auto_db_backup_retention_days' => (int) ($validated['auto_db_backup_retention_days'] ?? $setting->auto_db_backup_retention_days ?? 30),
+            'auto_db_backup_compress' => $request->boolean('auto_db_backup_compress'),
             'local_enabled' => $request->boolean('local_enabled'),
             'drive_enabled' => $request->boolean('drive_enabled'),
             'notification_email' => $this->emptyToNull($validated['notification_email'] ?? null),
@@ -76,6 +82,20 @@ class BackupAdminController extends Controller
             if (! is_dir($path) || ! is_writable($path)) {
                 return response()->json([
                     'message' => "Le chemin de sauvegarde local est invalide ou non accessible : {$payload['local_path']}",
+                    'data' => $this->settingPayload($request, $setting->fresh()),
+                    'runs' => $this->latestRuns(),
+                ], 422);
+            }
+        }
+
+        if (! empty($payload['auto_db_backup_path'])) {
+            $path = rtrim(str_replace(['/', '\\'], DIRECTORY_SEPARATOR, (string) $payload['auto_db_backup_path']), DIRECTORY_SEPARATOR);
+            if (! is_dir($path)) {
+                @mkdir($path, 0775, true);
+            }
+            if (! is_dir($path) || ! is_writable($path)) {
+                return response()->json([
+                    'message' => "Le chemin de sauvegarde DB automatique est invalide ou non accessible : {$payload['auto_db_backup_path']}",
                     'data' => $this->settingPayload($request, $setting->fresh()),
                     'runs' => $this->latestRuns(),
                 ], 422);
@@ -143,10 +163,13 @@ class BackupAdminController extends Controller
             return response()->json(['message' => 'Fichier backup introuvable sur le disque.'], 404);
         }
 
+        $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $contentType = $ext === 'sql' ? 'application/sql' : ($ext === 'gz' ? 'application/gzip' : 'application/zip');
+
         return response()->streamDownload(function () use ($path) {
             readfile($path);
         }, basename($path), [
-            'Content-Type' => 'application/zip',
+            'Content-Type' => $contentType,
             'Content-Length' => filesize($path),
         ]);
     }
@@ -254,6 +277,86 @@ class BackupAdminController extends Controller
             return response()->json([
                 'message' => $e->getMessage(),
                 'data' => $failedRun->fresh(['requester'])->toApiPayload(),
+                'runs' => $this->latestRuns(),
+            ], 422);
+        }
+    }
+
+    public function testAutoDbPath(Request $request): JsonResponse
+    {
+        $this->authorizeOwner($request);
+
+        $setting = BackupSetting::current();
+        $path = $setting->resolvedAutoDbBackupPath();
+        if (! is_dir($path)) {
+            @mkdir($path, 0775, true);
+        }
+        if (! is_dir($path)) {
+            return response()->json(['message' => "Impossible de créer le dossier : {$path}"], 422);
+        }
+        if (! is_writable($path)) {
+            return response()->json(['message' => "Le dossier n'est pas modifiable : {$path}"], 422);
+        }
+
+        return response()->json(['message' => "Dossier accessible et modifiable : {$path}"]);
+    }
+
+    public function runManualDb(Request $request, SystemBackupService $service): JsonResponse
+    {
+        $this->authorizeOwner($request);
+
+        $startedAt = now();
+        $setting = BackupSetting::current();
+        $run = BackupRun::query()->create([
+            'backup_setting_id' => $setting->id,
+            'requested_by' => $request->user()->id,
+            'trigger' => 'manual_db',
+            'status' => 'running',
+            'target_disks' => ['local_db'],
+            'started_at' => $startedAt,
+            'message' => 'Sauvegarde manuelle de la base en cours.',
+            'metadata' => ['engine' => 'db_only'],
+        ]);
+
+        try {
+            $result = $service->runDatabaseOnly();
+            $finishedAt = now();
+            $run->fill([
+                'status' => 'success',
+                'filename' => $result['filename'],
+                'size_bytes' => $result['size'],
+                'finished_at' => $finishedAt,
+                'duration_seconds' => max(0, $startedAt->diffInSeconds($finishedAt)),
+                'message' => 'Sauvegarde manuelle de la base terminée.',
+                'metadata' => array_merge($run->metadata ?? [], [
+                    'engine' => 'db_only',
+                    'local_path' => $result['path'],
+                ]),
+            ])->save();
+
+            return response()->json([
+                'message' => 'Sauvegarde de la base terminée.',
+                'data' => $run->fresh(['requester'])->toApiPayload(),
+                'runs' => $this->latestRuns(),
+            ]);
+        } catch (Throwable $e) {
+            $finishedAt = now();
+            $run->fill([
+                'status' => 'failed',
+                'finished_at' => $finishedAt,
+                'duration_seconds' => max(0, $startedAt->diffInSeconds($finishedAt)),
+                'message' => \Illuminate\Support\Str::limit($e->getMessage(), 500, '...'),
+                'metadata' => array_merge($run->metadata ?? [], [
+                    'engine' => 'db_only',
+                    'error' => \Illuminate\Support\Str::limit($e->getMessage(), 1500, '...'),
+                ]),
+            ])->save();
+
+            app(ConfiguredBackupService::class)->notifyFailure($setting, $run);
+
+            return response()->json([
+                'message' => $e->getMessage(),
+                'data' => $run->fresh(['requester'])->toApiPayload(),
                 'runs' => $this->latestRuns(),
             ], 422);
         }
@@ -440,6 +543,13 @@ class BackupAdminController extends Controller
             $payload['schedule_cron'] ?? null,
         );
         $payload['target_labels'] = $this->targetLabels($payload);
+        $lastAutoDb = BackupRun::query()
+            ->where('trigger', 'auto_db')
+            ->where('status', 'success')
+            ->latest('started_at')
+            ->latest('id')
+            ->first();
+        $payload['last_auto_db_backup'] = $lastAutoDb ? $lastAutoDb->toApiPayload() : null;
 
         return $payload;
     }

@@ -428,6 +428,83 @@
             </q-card-section>
           </q-card>
 
+          <!-- Sauvegarde automatique DB (à chaque demande) -->
+          <q-card flat bordered class="q-mb-md">
+            <q-card-section class="row items-center justify-between q-pb-none">
+              <div class="row items-center q-gutter-sm">
+                <div class="header-icon-wrap bg-blue-1 text-primary">
+                  <q-icon name="storage" size="20px" />
+                </div>
+                <div>
+                  <div class="text-subtitle1 text-weight-bold">Sauvegarde automatique de la base (DB uniquement)</div>
+                  <div class="text-caption text-grey-6">Fichier .sql créé à chaque nouvelle demande et à la validation/terminaison</div>
+                </div>
+              </div>
+            </q-card-section>
+            <q-separator />
+            <q-card-section class="q-pa-md">
+              <div class="row q-col-gutter-md">
+                <div class="col-12 col-md-7">
+                  <q-input
+                    v-model="form.auto_db_backup_path"
+                    label="Chemin de dossier personnalisé"
+                    hint="Laissez vide pour utiliser : backend/storage/app/backups/db-auto"
+                    outlined
+                    dense
+                  >
+                    <template #prepend><q-icon name="folder" color="primary" size="20px" /></template>
+                  </q-input>
+                </div>
+                <div class="col-12 col-md-5">
+                  <div class="resolved-path-box">
+                    <div class="text-caption text-weight-bold text-grey-7 q-mb-xs">Chemin effectif résolu par le serveur :</div>
+                    <code class="resolved-code ellipsis-2-lines">{{ form.resolved_auto_db_backup_path || 'backend/storage/app/backups/db-auto' }}</code>
+                    <q-btn
+                      flat
+                      dense
+                      no-caps
+                      icon="folder_open"
+                      label="Tester le chemin"
+                      color="primary"
+                      size="sm"
+                      class="q-mt-xs"
+                      :loading="testingDbPath"
+                      @click="testAutoDbPath"
+                    />
+                  </div>
+                </div>
+                <div class="col-12 col-md-4">
+                  <q-input
+                    v-model.number="form.auto_db_backup_retention_days"
+                    type="number"
+                    label="Conserver les sauvegardes (jours)"
+                    hint="Sauvegardes plus anciennes supprimées automatiquement"
+                    outlined
+                    dense
+                    :min="1"
+                    :max="3650"
+                  >
+                    <template #prepend><q-icon name="history" size="20px" /></template>
+                  </q-input>
+                </div>
+                <div class="col-12 col-md-4 flex items-center">
+                  <q-toggle
+                    v-model="form.auto_db_backup_compress"
+                    color="primary"
+                    dense
+                    label="Compresser le fichier (.sql.gz)"
+                  />
+                </div>
+                <div class="col-12" v-if="form.last_auto_db_backup">
+                  <div class="row items-center q-gutter-xs text-caption text-grey-7">
+                    <q-icon name="check_circle" color="positive" size="16px" />
+                    <span>Dernière sauvegarde DB auto : <strong>{{ formatDate(form.last_auto_db_backup.started_at) }}</strong> — {{ form.last_auto_db_backup.filename || '-' }} ({{ formatBytes(form.last_auto_db_backup.size_bytes) }})</span>
+                  </div>
+                </div>
+              </div>
+            </q-card-section>
+          </q-card>
+
           <!-- Bouton Enregistrer Section -->
           <div class="row justify-end q-mt-sm">
             <q-btn
@@ -671,6 +748,42 @@
               </q-card-actions>
             </q-card>
           </div>
+
+          <!-- Action Carte 3 : Sauvegarde Base de Données uniquement -->
+          <div class="col-12">
+            <q-card flat bordered class="action-card full-height column justify-between">
+              <q-card-section class="q-pa-lg">
+                <div class="row items-center q-gutter-x-md q-mb-md">
+                  <div class="action-icon-circle bg-indigo-1 text-indigo">
+                    <q-icon name="storage" size="32px" />
+                  </div>
+                  <div>
+                    <div class="text-h6 text-weight-bold">Sauvegarde Base de Données uniquement (.sql)</div>
+                    <div class="text-caption text-grey-6">Rapide, sans médias ni archive ZIP</div>
+                  </div>
+                </div>
+                <p class="text-body2 text-grey-8">
+                  Génère uniquement un dump de la base de données dans le dossier configuré ci-dessus. Utile avant une opération risquée, sans attendre la sauvegarde complète.
+                </p>
+                <div class="row items-center q-gutter-xs text-caption text-grey-6">
+                  <q-icon name="folder" size="16px" color="indigo" />
+                  <span class="ellipsis">Destination : {{ form.resolved_auto_db_backup_path || 'backend/storage/app/backups/db-auto' }}</span>
+                </div>
+              </q-card-section>
+              <q-card-actions class="q-pa-lg pt-none">
+                <q-btn
+                  unelevated
+                  color="indigo"
+                  icon="save"
+                  label="Lancer la sauvegarde DB uniquement"
+                  class="full-width text-weight-bold trigger-btn"
+                  size="md"
+                  :loading="runningDb"
+                  @click="runManualDb"
+                />
+              </q-card-actions>
+            </q-card>
+          </div>
         </div>
       </q-tab-panel>
 
@@ -771,11 +884,11 @@
               <q-td :props="props">
                 <q-badge
                   outline
-                  :color="props.row.trigger === 'auto' ? 'primary' : 'teal'"
+                  :color="props.row.trigger === 'auto' ? 'primary' : (props.row.trigger === 'auto_db' ? 'indigo' : 'teal')"
                   class="q-px-xs text-weight-medium"
                 >
-                  <q-icon :name="props.row.trigger === 'auto' ? 'alarm' : 'person'" size="12px" class="q-mr-xs" />
-                  {{ props.row.trigger === 'auto' ? 'Automatique' : 'Manuel' }}
+                  <q-icon :name="props.row.trigger === 'auto' ? 'alarm' : (props.row.trigger === 'auto_db' ? 'storage' : 'person')" size="12px" class="q-mr-xs" />
+                  {{ props.row.trigger === 'auto' ? 'Automatique' : (props.row.trigger === 'auto_db' ? 'Auto DB' : (props.row.trigger === 'manual_db' ? 'Manuel DB' : 'Manuel')) }}
                 </q-badge>
               </q-td>
             </template>
@@ -830,10 +943,10 @@
                   color="primary"
                   @click="downloadRun(props.row)"
                 >
-                  <q-tooltip>Télécharger l'archive ZIP</q-tooltip>
+                  <q-tooltip>Télécharger le fichier</q-tooltip>
                 </q-btn>
                 <q-btn
-                  v-if="props.row.status === 'success' && props.row.filename"
+                  v-if="props.row.status === 'success' && props.row.filename && /\.zip$/i.test(props.row.filename)"
                   flat
                   dense
                   round
@@ -1016,6 +1129,8 @@ const saving = ref(false)
 const loadingRuns = ref(false)
 const runningManual = ref(false)
 const runningLocal = ref(false)
+const runningDb = ref(false)
+const testingDbPath = ref(false)
 const testingDrive = ref(false)
 const testingMail = ref(false)
 
@@ -1055,6 +1170,11 @@ const defaults = {
   retention_days: 30,
   filename_prefix: 'amh-backup',
   local_path: '',
+  auto_db_backup_path: '',
+  auto_db_backup_retention_days: 30,
+  auto_db_backup_compress: false,
+  resolved_auto_db_backup_path: '',
+  last_auto_db_backup: null,
   resolved_local_path: '',
   local_enabled: true,
   drive_enabled: false,
@@ -1195,6 +1315,8 @@ function buildPayload() {
     'retention_days',
     'filename_prefix',
     'local_path',
+    'auto_db_backup_path',
+    'auto_db_backup_retention_days',
     'google_client_id',
     'google_client_secret',
     'google_refresh_token',
@@ -1204,6 +1326,7 @@ function buildPayload() {
   }
   for (const key of [
     'enabled',
+    'auto_db_backup_compress',
     'local_enabled',
     'drive_enabled',
     'include_public_storage',
@@ -1268,12 +1391,42 @@ async function runManualLocal() {
   }
 }
 
+async function testAutoDbPath() {
+  testingDbPath.value = true
+  try {
+    const { data } = await http.post('/super-admin/backup-settings/test-db-path')
+    $q.notify({ type: 'positive', icon: 'folder_open', message: data?.message || 'Dossier accessible.' })
+  } catch (error) {
+    $q.notify({ type: 'negative', message: getApiErrorMessage(error, 'Test du chemin impossible.') })
+  } finally {
+    testingDbPath.value = false
+  }
+}
+
+async function runManualDb() {
+  runningDb.value = true
+  try {
+    const { data } = await http.post('/super-admin/backup-runs/manual-db')
+    if (data?.data) {
+      selectedRun.value = data.data
+    }
+    runs.value = Array.isArray(data?.runs) ? data.runs : runs.value
+    $q.notify({ type: 'positive', icon: 'check_circle', message: data?.message || 'Sauvegarde de la base terminée.' })
+  } catch (error) {
+    const responseData = error?.response?.data
+    if (Array.isArray(responseData?.runs)) runs.value = responseData.runs
+    $q.notify({ type: 'negative', message: getApiErrorMessage(error, 'Échec de la sauvegarde de la base.') })
+  } finally {
+    runningDb.value = false
+  }
+}
+
 async function downloadRun(row) {
   try {
     const response = await http.get(`/super-admin/backup-runs/${row.id}/download`, {
       responseType: 'blob',
     })
-    const url = URL.createObjectURL(new Blob([response.data], { type: 'application/zip' }))
+    const url = URL.createObjectURL(new Blob([response.data], { type: 'application/octet-stream' }))
     const link = document.createElement('a')
     link.href = url
     link.download = row.filename || 'backup.zip'

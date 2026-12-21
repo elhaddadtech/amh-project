@@ -152,10 +152,22 @@ const routes = [
         path: 'license/admin',
         name: 'license-admin',
         component: () => import('../pages/LicenseAdminPage.vue'),
+        props: { showTabs: ['mac'] },
         meta: {
           keepAlive: true,
           roles: ['super_admin'],
           breadcrumb: [{ label: 'Licence MAC' }],
+        },
+      },
+      {
+        path: 'parametres/application',
+        name: 'parametres-application',
+        component: () => import('../pages/LicenseAdminPage.vue'),
+        props: { showTabs: ['terrain', 'audio', 'questions'] },
+        meta: {
+          keepAlive: true,
+          roles: ['super_admin'],
+          breadcrumb: [{ label: 'Paramètres application' }],
         },
       },
       {
@@ -265,7 +277,7 @@ router.beforeEach(async (to) => {
       }
     }
     if (isSuperAdminOnlyUser(auth.user)) {
-      const allowed = ['/configuration-centre', '/backup-admin', '/license/admin', '/ip-whitelist', '/demand_hystorique', '/journal-audit']
+      const allowed = ['/configuration-centre', '/backup-admin', '/license/admin', '/parametres/application', '/ip-whitelist', '/demand_hystorique', '/journal-audit']
       if (!allowed.some((p) => to.path === p || to.path.startsWith(`${p}/`))) {
         return { path: '/configuration-centre' }
       }

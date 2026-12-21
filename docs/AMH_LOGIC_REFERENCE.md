@@ -171,6 +171,16 @@ Ce document enregistre les décisions métier et techniques validées pour **év
 - Onglet Historique : bande de `q-chip` par mois-année au-dessus du tableau (compteur par mois, badge « mois clôturé » / « rotation active ») — `runsParMois` / `resumeRotation` dans `BackupAdminPage.vue`.
 - Test de référence : `backend/tests/Feature/BackupMonthlyRetentionTest.php` (rotation intra-mois, intangibilité d'octobre en novembre, frontières années, échecs/running).
 
+### Sauvegarde automatique de la base seule (.sql)
+- **Déclencheur** : `DemandeObserver` dispatche `App\Jobs\BackupDatabaseJob` (file d'attente, `afterCommit()`) à la création d'une demande et lors d'un changement de statut vers `terminee_technicien`, `validee` ou `rejetee`.
+- **Contenu** : dump de la base uniquement (`SystemBackupService::runDatabaseOnly()`), sans médias ni ZIP. Nom : `amh-db-<YYYY-MM-DD_His>-<N° ODS>.sql` (le N° ODS, `numero_ordre_service`, est assaini pour le nom de fichier ; repli sans ODS si absent).
+- **Chemin personnalisable** : `backup_settings.auto_db_backup_path` (super admin), défaut `storage/app/backups/db-auto`. Bouton « Tester le chemin » → `POST /super-admin/backup-settings/test-db-path`.
+- **Rotation** : `auto_db_backup_retention_days` (défaut 30 jours) supprime les fichiers `amh-db-*` plus anciens.
+- **Compression optionnelle** : `auto_db_backup_compress` produit `amh-db-…sql.gz` (défaut désactivé).
+- **Journal** : chaque sauvegarde auto crée une ligne `backup_runs` (`trigger = auto_db`, `metadata.engine = db_only`), visible dans l'historique ; un échec déclenche l'email de notification (`ConfiguredBackupService::notifyFailure()`).
+- **Manuel** : bouton « Lancer la sauvegarde DB uniquement » → `POST /super-admin/backup-runs/manual-db` (`trigger = manual_db`).
+- **Dernière sauvegarde** : `last_auto_db_backup` exposé par `GET /super-admin/backup-settings` et affiché sur la carte.
+
 ---
 
 ## Identité du super administrateur (email réel hors base)
@@ -213,7 +223,7 @@ Ce document enregistre les décisions métier et techniques validées pour **év
 
 - **Colonne de référence** : `demandes.rejet_categorie` (string(32), nullable) avec trois valeurs métier : `refus_client`, `non_conforme` (bucket « Refus »), `nok` (bucket « Non conforme »).
 - **Source du classement** : `Intervention::blockingRejetCategory()` (parité avec `InterventionController::rejeterNonConforme`). Une question **obligatoire** répondue NOK déclenche un rejet ; son `questions_controle.type` décide du bucket : `nok` → `nok`, sinon (`refus`, défaut) → `non_conforme`. En cas de mélange, `nok` gagne.
-- **Type de question** : `questions_controle.type` ∈ `refus` | `nok`, défaut `refus`. Modifiable uniquement par le superadmin (`/license/admin`, onglet Questions, groupées par catégorie avec l'ordre) — endpoints `GET/PUT /api/super-admin/questions`.
+- **Type de question** : `questions_controle.type` ∈ `refus` | `nok`, défaut `refus`. Modifiable uniquement par le superadmin (`/parametres/application`, onglet Questions, groupées par catégorie avec l'ordre) — endpoints `GET/PUT /api/super-admin/questions`.
 - **Dashboard / liste** : cartes « Refus client » = `refus_client`, « Refus » = `non_conforme`, « Non conforme » = `nok` (`StatistiquesController` → `rejets.refus_client` / `rejets.refus` / `rejets.nok` ; `rejets.non_conforme` reste un alias de `refus`). Onglet Demandes : « Refus client » → `tab=rejetees`, « Refus » → `tab=non_conformes`, « Non conforme » → `tab=nok`.
 - **Documents** : `isDemandeNonConforme()` (front) considère `non_conforme` **et** `nok` comme bloquants pour le rapport de vérification et la plaquette ; les fiches d'intervention VP/VAI restent accessibles. Pour une demande avec VAI, la plaquette d'installation est aussi conditionnée par `test1000mEstConforme()` : `interventions[].test_1000m.conforme === true` (vitesse) **et** `ecart_distance_pct` à ±2 %. Elle s'ouvre dès que le vérificateur a enregistré l'onglet 5 puis « Suivant » ; installation seule = pas de test 1000 m exigé.
 - **Liste Demandes (UI)** : `DemandeResource` expose `rejet_categorie` avec la valeur réelle (`refus_client`, `non_conforme`, `nok`). Pour une demande rejetée, les pastilles Type / Installation / Vérification / Décision RTC (ex. « VP » + « N/A ») passent en rouge (`demandes-table__pill--error`), et le survol de la ligne affiche « Demande refusée par le client », « Demande refusée » ou « Demande non conforme » après le n° de demande. La modale d'aperçu (`DemandeApercuModal`) affiche immédiatement les données déjà disponibles (cache mémoire, store Pinia ou ligne de liste) sans attendre l'API, puis rafraîchit en arrière-plan. Les composants de documents (OrdreService, certificats, fiches, rapports, plaquettes) affichent aussi immédiatement les données déjà en cache (rapport ou HTML) sans spinner lorsque disponibles.

@@ -211,11 +211,13 @@ Route::middleware(['auth:sanctum', 'active.user', 'device.guard', 'session.fresh
         Route::get('backup-settings', [BackupAdminController::class, 'show']);
         Route::post('backup-settings', [BackupAdminController::class, 'update']);
         Route::post('backup-settings/test-drive', [BackupAdminController::class, 'testDrive']);
+        Route::post('backup-settings/test-db-path', [BackupAdminController::class, 'testAutoDbPath']);
 Route::post('backup-settings/test-mail', [BackupAdminController::class, 'testMail']);
         Route::post('backup-settings/clear-key', [BackupAdminController::class, 'clearKey']);
         Route::get('backup-runs', [BackupAdminController::class, 'runs']);
         Route::post('backup-runs/manual', [BackupAdminController::class, 'runManual']);
         Route::post('backup-runs/manual-local', [BackupAdminController::class, 'runManualLocal']);
+        Route::post('backup-runs/manual-db', [BackupAdminController::class, 'runManualDb']);
         Route::get('backup-runs/{backupRun}/download', [BackupAdminController::class, 'downloadRun']);
         Route::post('backup-runs/{backupRun}/test-restore', [BackupAdminController::class, 'testRestore']);
         Route::delete('backup-runs/{backupRun}', [BackupAdminController::class, 'destroyRun']);

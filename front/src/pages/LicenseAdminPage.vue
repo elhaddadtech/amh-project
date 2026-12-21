@@ -14,9 +14,13 @@
               {{ activated ? 'SYSTÈME DÉVERROUILLÉ' : 'SYSTÈME VERROUILLÉ' }}
             </q-badge>
           </div>
-          <h1 class="license-hero-title q-my-none">Licence MAC & Paramètres Opérationnels</h1>
+          <h1 class="license-hero-title q-my-none">{{ showTab('mac') && !showTab('terrain') ? 'Licence MAC' : (showTab('terrain') && !showTab('mac') ? 'Paramètres application' : 'Licence MAC & Paramètres') }}</h1>
           <p class="license-hero-sub text-grey-4 q-my-xs">
-            Contrôle du verrouillage matériel par adresse MAC physique, génération du sérial d'activation, et configuration du comportement terrain de l'application.
+            {{ showTab('mac') && !showTab('terrain')
+              ? "Contrôle du verrouillage matériel par adresse MAC physique et génération du sérial d'activation."
+              : (showTab('terrain') && !showTab('mac')
+                ? "Configuration du comportement terrain de l'application : re-vérification, routage, rappels et alertes sonores."
+                : "Contrôle du verrouillage matériel et configuration du comportement terrain de l'application.") }}
           </p>
 
           <div class="row items-center q-gutter-x-md q-mt-sm flex-wrap text-caption text-grey-4">
@@ -77,7 +81,7 @@
     </div>
 
     <!-- KPI / Overview Cards Grid -->
-    <div class="row q-col-gutter-md q-mb-md">
+    <div v-if="showTab('mac')" class="row q-col-gutter-md q-mb-md">
       <!-- KPI 1 : Statut Licence -->
       <div class="col-12 col-sm-6 col-lg-3">
         <q-card flat bordered class="kpi-card">
@@ -160,7 +164,7 @@
     </div>
 
     <!-- Navigation Tabs -->
-    <div class="license-tabs-wrapper q-mb-md">
+    <div v-if="props.showTabs.length > 1" class="license-tabs-wrapper q-mb-md">
       <q-tabs
         v-model="activeTab"
         dense
@@ -170,14 +174,14 @@
         indicator-color="primary"
         class="license-nav-tabs"
       >
-        <q-tab name="mac" icon="vpn_key" label="Licence MAC & Sérial" class="license-tab">
+        <q-tab v-if="showTab('mac')" name="mac" icon="vpn_key" label="Licence MAC & Sérial" class="license-tab">
           <q-badge :color="machineMacMatches ? 'positive' : 'negative'" floating rounded>
             {{ machineMacMatches ? 'OK' : 'Mismatch' }}
           </q-badge>
         </q-tab>
-        <q-tab name="terrain" icon="tune" label="Paramètres Opérationnels & Terrain" class="license-tab" />
-        <q-tab name="audio" icon="audiotrack" label="Alertes Sonores" class="license-tab" />
-        <q-tab v-if="isSuperAdminQuestions" name="questions" icon="quiz" label="Questions" class="license-tab" />
+        <q-tab v-if="showTab('terrain')" name="terrain" icon="tune" label="Paramètres Opérationnels & Terrain" class="license-tab" />
+        <q-tab v-if="showTab('audio')" name="audio" icon="audiotrack" label="Alertes Sonores" class="license-tab" />
+        <q-tab v-if="showTab('questions') && isSuperAdminQuestions" name="questions" icon="quiz" label="Questions" class="license-tab" />
       </q-tabs>
     </div>
 
@@ -186,7 +190,7 @@
       <!-- ========================================== -->
       <!-- ONGLET 1 : LICENCE MAC & SÉRIAL           -->
       <!-- ========================================== -->
-      <q-tab-panel name="mac" class="q-pa-none">
+      <q-tab-panel v-if="showTab('mac')" name="mac" class="q-pa-none">
         <div class="column q-gutter-y-md">
           <!-- Alerte d'état matériel -->
           <div
@@ -415,7 +419,7 @@
       <!-- ========================================== -->
       <!-- ONGLET 2 : PARAMÈTRES TERRAIN & ROUTAGE   -->
       <!-- ========================================== -->
-      <q-tab-panel name="terrain" class="q-pa-none">
+      <q-tab-panel v-if="showTab('terrain')" name="terrain" class="q-pa-none">
         <div class="column q-gutter-y-md">
           <q-card flat bordered class="config-card">
             <q-card-section class="config-card-header row items-center justify-between">
@@ -533,7 +537,7 @@
       <!-- ========================================== -->
       <!-- ONGLET 3 : ALERTES SONORES                -->
       <!-- ========================================== -->
-      <q-tab-panel name="audio" class="q-pa-none">
+      <q-tab-panel v-if="showTab('audio')" name="audio" class="q-pa-none">
         <div class="column q-gutter-y-md">
           <q-card flat bordered class="config-card">
             <q-card-section class="config-card-header row items-center justify-between">
@@ -629,7 +633,7 @@
       <!-- ========================================== -->
       <!-- ONGLET 4 : QUESTIONS (superadmin)          -->
       <!-- ========================================== -->
-      <q-tab-panel v-if="isSuperAdminQuestions" name="questions" class="q-pa-none">
+      <q-tab-panel v-if="showTab('questions') && isSuperAdminQuestions" name="questions" class="q-pa-none">
         <div class="column q-gutter-y-md">
           <q-card flat bordered class="config-card">
             <q-card-section class="config-card-header row items-center justify-between">
@@ -718,7 +722,11 @@ import { useAuthStore } from '../stores/auth'
 
 const $q = useQuasar()
 const authStore = useAuthStore()
-const activeTab = ref('mac')
+const props = defineProps({
+  showTabs: { type: Array, default: () => ['mac', 'terrain', 'audio', 'questions'] },
+})
+const showTab = (name) => Array.isArray(props.showTabs) && props.showTabs.includes(name)
+const activeTab = ref((props.showTabs && props.showTabs[0]) || 'mac')
 
 const isSuperAdminQuestions = computed(() => {
   const email = String(authStore.user?.email || '').trim().toLowerCase()

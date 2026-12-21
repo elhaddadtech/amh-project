@@ -66,6 +66,101 @@ class SystemBackupService
     }
 
     /**
+     * Sauvegarde de la base de données uniquement (fichier .sql), rapide,
+     * sans copie des médias ni archive zip. Utilisé pour la sauvegarde
+     * automatique à la création/validation d'une demande.
+     *
+     * @return array{path: string, filename: string, size: int}
+     */
+    public function runDatabaseOnly(?string $destinationOverride = null, ?string $numeroOds = null, ?bool $compress = null): array
+    {
+        try {
+            $setting = \App\Models\BackupSetting::current();
+        } catch (\Throwable $e) {
+            $setting = null;
+        }
+
+        if ($destinationOverride === null) {
+            $destinationOverride = $setting?->resolvedAutoDbBackupPath()
+                ?: storage_path('app/backups/db-auto');
+        }
+        if ($compress === null) {
+            $compress = $setting ? (bool) $setting->auto_db_backup_compress : false;
+        }
+        $retentionDays = $setting ? (int) ($setting->auto_db_backup_retention_days ?: 30) : 30;
+
+        $destination = $this->resolveDestination($destinationOverride);
+        \Illuminate\Support\Facades\File::ensureDirectoryExists($destination);
+
+        $timestamp = now()->format('Y-m-d_His');
+        $suffix = '';
+        if ($numeroOds !== null && trim($numeroOds) !== '') {
+            $safeOds = preg_replace('/[^A-Za-z0-9._-]+/', '-', trim($numeroOds));
+            $safeOds = trim((string) $safeOds, '-');
+            if ($safeOds !== '') {
+                $suffix = '-'.$safeOds;
+            }
+        }
+
+        $workRoot = storage_path('app/backup-temp/db-only-'.$timestamp.'-'.uniqid());
+        \Illuminate\Support\Facades\File::ensureDirectoryExists($workRoot);
+
+        try {
+            $dbFile = $this->dumpDatabase($workRoot);
+            $ext = pathinfo($dbFile, PATHINFO_EXTENSION) ?: 'sql';
+            if ($compress) {
+                $gzTarget = $destination.DIRECTORY_SEPARATOR.'amh-db-'.$timestamp.$suffix.'.'.$ext.'.gz';
+                $in = fopen($dbFile, 'rb');
+                $out = gzopen($gzTarget, 'wb9');
+                if ($in === false || $out === false) {
+                    throw new \RuntimeException('Impossible de compresser le dump SQL.');
+                }
+                while (! feof($in)) {
+                    gzwrite($out, (string) fread($in, 1048576));
+                }
+                fclose($in);
+                gzclose($out);
+                $target = $gzTarget;
+                $fileName = basename($gzTarget);
+            } else {
+                $fileName = 'amh-db-'.$timestamp.$suffix.'.'.$ext;
+                $target = $destination.DIRECTORY_SEPARATOR.$fileName;
+                \Illuminate\Support\Facades\File::move($dbFile, $target);
+            }
+        } finally {
+            \Illuminate\Support\Facades\File::deleteDirectory($workRoot);
+        }
+
+        try {
+            $this->pruneAutoDbBackups($destination, $retentionDays, $timestamp);
+        } catch (\Throwable) {
+            // La rotation ne doit jamais faire échouer la sauvegarde.
+        }
+
+        return [
+            'path' => $target,
+            'filename' => $fileName,
+            'size' => (int) (@filesize($target) ?: 0),
+        ];
+    }
+
+    private function pruneAutoDbBackups(string $destination, int $retentionDays, string $currentTimestamp): void
+    {
+        $cutoff = now()->subDays(max(1, $retentionDays))->getTimestamp();
+        foreach (glob($destination.DIRECTORY_SEPARATOR.'amh-db-*') ?: [] as $path) {
+            if (! is_file($path)) {
+                continue;
+            }
+            if (str_contains(basename($path), $currentTimestamp)) {
+                continue;
+            }
+            if ((int) filemtime($path) < $cutoff) {
+                @unlink($path);
+            }
+        }
+    }
+
+    /**
      * @return list<array{path: string, size: int, modified_at: string}>
      */
     public function listBackups(?string $destinationOverride = null): array
