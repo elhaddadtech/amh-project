@@ -186,12 +186,12 @@
     </div>
   </div>
 
-  <div v-if="isTechRole && isMobile" class="tech-mobile-list q-mb-md">
+  <div v-if="(isTechRole || isRtsRole) && isMobile" class="tech-mobile-list q-mb-md">
     <div
       v-for="d in rows"
       :key="d.id"
       class="tech-mobile-card"
-      @click="openTraitement(d.id)"
+      @click="isRtsRole ? openPrimaryAction(d.id) : openTraitement(d.id)"
     >
       <div class="row items-center justify-between q-mb-xs">
         <span class="text-weight-bold">{{ demandeNumeroOrdreServiceAffiche(d) }}</span>
@@ -213,7 +213,7 @@
           color="primary"
           :icon="authStore.hasRole('installateur') ? 'build' : 'fact_check'"
           :label="authStore.hasRole('installateur') ? 'Installer' : 'Vérifier'"
-          @click.stop="openTraitement(d.id)"
+          @click.stop="isRtsRole ? openPrimaryAction(d.id) : openTraitement(d.id)"
         />
       </div>
     </div>
@@ -226,7 +226,7 @@
       flat
       bordered
       dense
-      :class="['demandes-table', { 'demandes-table--full': !isTechRole && rows?.length > 0, 'demandes-table--empty': !rows?.length }]"
+      :class="['demandes-table', { 'demandes-table--full': !isTechRole && !isRtsRole && rows?.length > 0, 'demandes-table--empty': !rows?.length }]"
       table-header-class="demandes-table__head"
       :rows="rows"
       :columns="columns"

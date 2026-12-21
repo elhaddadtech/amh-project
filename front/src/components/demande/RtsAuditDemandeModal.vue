@@ -22,27 +22,60 @@
       </div>
 
       <q-card-section v-else-if="demande" class="col scroll q-pa-md">
-        <div v-if="canReleaseAssignment" class="row items-center q-gutter-sm q-mb-md">
-          <q-btn
-            unelevated
-            color="primary"
-            icon="rule"
-            label="Traiter la demande"
-            no-caps
-            class="q-px-md"
-            @click="panelRef?.openAuditAtStep?.(1)"
-          />
-          <q-btn
-            outline
-            color="negative"
-            icon="assignment_return"
-            label="Libérer la demande"
-            no-caps
-            @click="releaseDialogOpen = true"
-          >
-            <q-tooltip>Annuler mon affectation pour qu'un ADV réaffecte un autre RTC / S-RTC</q-tooltip>
-          </q-btn>
-        </div>
+        <template v-if="canReleaseAssignment">
+          <div class="text-caption rts-audit-demande-modal__muted q-mb-sm text-weight-medium">Actions</div>
+
+          <q-card flat bordered class="rts-audit-demande-modal__action-card q-mb-md">
+            <q-card-section class="q-pb-sm">
+              <div class="text-subtitle2 row items-center no-wrap q-gutter-sm">
+                <q-icon name="rule" color="primary" />
+                Traiter la demande
+              </div>
+              <p class="text-body2 rts-audit-demande-modal__muted q-mb-none q-mt-xs">
+                Ouvrez le parcours d’audit en 6 étapes pour valider ou refuser la demande.
+              </p>
+            </q-card-section>
+            <q-separator />
+            <q-card-actions align="stretch" class="q-pa-md">
+              <q-btn
+                unelevated
+                color="primary"
+                icon="rule"
+                label="Traiter la demande"
+                no-caps
+                dense
+                class="full-width rts-audit-demande-modal__action-btn"
+                @click="panelRef?.openAuditAtStep?.(1)"
+              />
+            </q-card-actions>
+          </q-card>
+
+          <q-card flat bordered class="rts-audit-demande-modal__action-card rts-audit-demande-modal__action-card--release q-mb-md">
+            <q-card-section class="q-pb-sm">
+              <div class="text-subtitle2 row items-center no-wrap q-gutter-sm">
+                <q-icon name="assignment_return" color="warning" />
+                Renoncer à cette demande
+              </div>
+              <p class="text-body2 rts-audit-demande-modal__muted q-mb-none q-mt-xs">
+                La demande reste en attente de validation RTC. L’ADV / l’administrateur est informé pour la
+                réaffecter à un autre RTC / S-RTC.
+              </p>
+            </q-card-section>
+            <q-separator />
+            <q-card-actions align="stretch" class="q-pa-md">
+              <q-btn
+                outline
+                color="negative"
+                icon="assignment_return"
+                label="Libérer la demande"
+                no-caps
+                dense
+                class="full-width rts-audit-demande-modal__action-btn"
+                @click="releaseDialogOpen = true"
+              />
+            </q-card-actions>
+          </q-card>
+        </template>
         <q-banner
           v-if="showRevalidationHint"
           rounded
@@ -304,5 +337,25 @@ defineExpose({ reload: loadDetail })
   background: rgba(245, 158, 11, 0.12);
   border: 1px solid rgba(245, 158, 11, 0.35);
   color: var(--text-primary);
+}
+
+.rts-audit-demande-modal__muted {
+  opacity: 0.7;
+}
+
+.rts-audit-demande-modal__action-card {
+  border: 1px solid rgba(25, 118, 210, 0.25) !important;
+  border-radius: 10px;
+  background: rgba(25, 118, 210, 0.04);
+}
+
+.rts-audit-demande-modal__action-card--release {
+  border-color: rgba(245, 158, 11, 0.35) !important;
+  background: rgba(245, 158, 11, 0.05);
+}
+
+.rts-audit-demande-modal__action-btn {
+  border-radius: 8px;
+  font-weight: 500;
 }
 </style>

@@ -268,7 +268,7 @@
       </q-toolbar>
     </q-header>
 
-    <!-- Navigation mobile pour installateur / vérificateur -->
+    <!-- Navigation mobile pour installateur / vérificateur / RTC / S-RTC -->
     <q-footer
       v-if="isTechMobileNav"
       elevated
@@ -285,6 +285,7 @@
         <q-route-tab icon="dashboard" label="Tableau" to="/tableau-de-bord" />
         <q-route-tab icon="assignment" label="Demandes" to="/demandes" />
         <q-route-tab icon="history" label="Traités" to="/demandes-traitees" />
+        <q-route-tab v-if="isRtsRole" icon="groups" label="Clients" to="/clients" />
       </q-tabs>
     </q-footer>
 
@@ -535,7 +536,8 @@ const notifUnreadCount = computed(() => notifPollStore.unreadCount)
 /** Compte tablette dédié signature@amh.ma : pas de menu latéral ni messagerie. */
 const isSignatureOnlyLayout = computed(() => authStore.hasRole(['signature_client']))
 
-const isTechRole = computed(() => authStore.hasRole(['installateur', 'verificateur']))
+const isTechRole = computed(() => authStore.hasRole(['installateur', 'verificateur', 'rts', 'sous_rts']))
+const isRtsRole = computed(() => authStore.hasRole(['rts', 'sous_rts']))
 const isMobile = computed(() => $q.screen.lt.md)
 const isTechMobileNav = computed(() => isTechRole.value && isMobile.value && !isSignatureOnlyLayout.value)
 const canSeeTreatedDemands = computed(() => authStore.hasRole(['installateur', 'verificateur', 'rts', 'sous_rts']))
@@ -1397,7 +1399,7 @@ body {
   padding-left: 8px;
 }
 
-/* Navigation mobile installateur / vérificateur */
+/* Navigation mobile installateur / vérificateur / RTC / S-RTC */
 .tech-mobile-footer {
   background: var(--bg-secondary) !important;
   border-top: 1px solid var(--border) !important;
