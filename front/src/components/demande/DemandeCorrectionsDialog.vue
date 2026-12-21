@@ -234,6 +234,7 @@
                   <div class="col-12 col-md-6">
                     <AppDateField
                       v-model="form.vehicule.date_mec"
+                      manual
                       label="Date de MEC *"
                     />
                   </div>

@@ -3,15 +3,21 @@
     class="app-date-field"
     outlined
     dense
-    readonly
+    :readonly="!manual"
+    :maxlength="manual ? 10 : undefined"
+    :placeholder="manual ? 'JJ/MM/AAAA' : undefined"
+    :inputmode="manual ? 'numeric' : undefined"
+    :autocomplete="manual ? 'off' : undefined"
     hide-bottom-space
     :disable="disable"
     :label="label"
     :hint="hint || undefined"
-    :model-value="displayValue"
+    :model-value="manual ? manualText : displayValue"
     :error="error"
     :error-message="errorMessage || undefined"
-    @click="openPicker"
+    @click="onFieldClick"
+    @update:model-value="onManualInput"
+    @blur="onManualBlur"
   >
     <template #append>
       <q-icon
@@ -53,8 +59,14 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
+import {
+  formatManualDateFrInput,
+  isoDateToFrDisplay,
+  manualDateFieldDisplay,
+  parseManualDateFrToIso,
+} from '../../utils/manualDateFr'
 
 const FR_DATE_LOCALE = {
   days: 'Dimanche_Lundi_Mardi_Mercredi_Jeudi_Vendredi_Samedi'.split('_'),
@@ -76,6 +88,8 @@ const props = defineProps({
   disable: { type: Boolean, default: false },
   /** Mode plage de dates : le QDate accepte une sélection from/to */
   range: { type: Boolean, default: false },
+  /** Saisie clavier rapide JJ/MM/AAAA (chiffres seuls : 12122010 → 12/12/2010) + calendrier */
+  manual: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['update:modelValue'])
@@ -148,6 +162,44 @@ const yearMonth = computed(() => {
   return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}`
 })
 
+const manualText = ref('')
+
+function syncManualTextFromModel() {
+  if (!props.manual) return
+  if (isRangeObj(props.modelValue)) return
+  manualText.value = manualDateFieldDisplay(props.modelValue)
+}
+
+watch(() => props.modelValue, syncManualTextFromModel, { immediate: true })
+watch(() => props.manual, syncManualTextFromModel)
+
+function onFieldClick() {
+  if (props.manual) return
+  openPicker()
+}
+
+function onManualInput(val) {
+  if (!props.manual) return
+  manualText.value = formatManualDateFrInput(val)
+  const iso = parseManualDateFrToIso(manualText.value)
+  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+    emit('update:modelValue', iso)
+  } else if (!manualText.value) {
+    emit('update:modelValue', '')
+  }
+}
+
+function onManualBlur() {
+  if (!props.manual) return
+  const iso = parseManualDateFrToIso(manualText.value)
+  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+    emit('update:modelValue', iso)
+    manualText.value = isoDateToFrDisplay(iso)
+  } else if (!String(manualText.value ?? '').trim()) {
+    emit('update:modelValue', '')
+  }
+}
+
 function openPicker() {
   if (props.disable) return
   popupRef.value?.show()
@@ -164,12 +216,14 @@ function onPick(val) {
   } else {
     const s = String(val).slice(0, 10)
     emit('update:modelValue', s)
+    if (props.manual) manualText.value = isoDateToFrDisplay(s)
   }
   popupRef.value?.hide()
 }
 
 function clearAndClose() {
   emit('update:modelValue', '')
+  if (props.manual) manualText.value = ''
   popupRef.value?.hide()
 }
 
@@ -180,6 +234,7 @@ function setTodayAndClose() {
   const day = String(d.getDate()).padStart(2, '0')
   const iso = `${y}-${m}-${day}`
   emit('update:modelValue', props.range ? { from: iso, to: iso } : iso)
+  if (props.manual && !props.range) manualText.value = isoDateToFrDisplay(iso)
   popupRef.value?.hide()
 }
 </script>

@@ -82,6 +82,8 @@ Ce document enregistre les décisions métier et techniques validées pour **év
 
 ### Re-vérification terrain (installateur / vérificateur)
 
+- Champ « Date de MEC » (`AppDateField` avec `manual`) : saisie clavier rapide JJ/MM/AAAA — les chiffres seuls s’insèrent automatiquement (ex. `12122010` → `12/12/2010`) — et calendrier toujours accessible par l’icône.
+
 - Quand `reverification_fiche_terrain` est actif, l’installateur/vérificateur doit **re-saisir et confirmer l’ensemble des données** véhicule (marque, propriétaire, immatriculation, N° de châssis, date de MEC, type) et chronotachygraphe (marque, type, N° de série, année, V max, N° d’homologation) dans l’onglet « Modifier la demande » ; les valeurs saisies sont comparées à celles de la création (contradiction signalée) et doivent correspondre pour pouvoir enregistrer.
 - En mode allégé (option désactivée), seul le kilométrage parcouru est modifiable.
 - Lors de l’enregistrement par un installateur/vérificateur en mode re-vérification, si une donnée ressaisie diffère de la création, une boîte de dialogue liste les écarts et propose « Corriger » (enregistre les nouvelles valeurs) ou « Marqué NOK » (la demande est immédiatement rejetée et classée non conforme).
