@@ -1,6 +1,17 @@
 import { defineStore } from 'pinia'
 import http from '../api/http'
 
+let vehiculesPoolPromise = null
+
+function normalizePoolText(input) {
+  return String(input ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
 export const useClientStore = defineStore('client', {
   state: () => ({
     items: [],
@@ -14,6 +25,9 @@ export const useClientStore = defineStore('client', {
     /** Liste légère des noms de propriétaires (véhicules + clients). */
     proprietaires: [],
     proprietairesLoaded: false,
+    /** Pool léger des véhicules pour l'étape 2 du wizard (immatriculations instantanées). */
+    vehiculesPool: [],
+    vehiculesPoolLoaded: false,
     _searchSeq: 0,
   }),
   actions: {
@@ -84,9 +98,35 @@ export const useClientStore = defineStore('client', {
         return this.proprietaires
       }
     },
+    async loadVehiculesPool(force = false) {
+      if (!force && this.vehiculesPoolLoaded) return this.vehiculesPool
+      if (!force && vehiculesPoolPromise) return vehiculesPoolPromise
+      vehiculesPoolPromise = http
+        .get('/vehicules/wizard-pool', { skipLoadingBar: true, skipErrorNotify: true })
+        .then(({ data }) => {
+          this.vehiculesPool = Array.isArray(data?.data) ? data.data : []
+          this.vehiculesPoolLoaded = true
+          return this.vehiculesPool
+        })
+        .catch(() => this.vehiculesPool)
+        .finally(() => {
+          vehiculesPoolPromise = null
+        })
+      return vehiculesPoolPromise
+    },
     async fetchVehiculesByProprietaire(name) {
       const q = String(name ?? '').trim()
       if (!q) return []
+      if (!this.vehiculesPoolLoaded) {
+        await this.loadVehiculesPool()
+      }
+      if (this.vehiculesPoolLoaded) {
+        const needle = normalizePoolText(q)
+        return this.vehiculesPool.filter((v) => {
+          const proprio = normalizePoolText(v?.proprietaire)
+          return proprio !== '' && proprio.includes(needle)
+        })
+      }
       try {
         const { data } = await http.get('/vehicules', {
           params: { proprietaire: q, per_page: 100 },

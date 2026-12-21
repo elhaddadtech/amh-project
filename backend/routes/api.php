@@ -70,6 +70,7 @@ Route::middleware(['auth:sanctum', 'active.user', 'device.guard', 'session.fresh
     Route::post('clients/{client}/photos-documents', [PhotoDocumentController::class, 'storeForClient']);
     Route::apiResource('clients', ClientController::class);
     Route::get('vehicules/proprietaires', [VehiculeController::class, 'proprietaires']);
+    Route::get('vehicules/wizard-pool', [VehiculeController::class, 'wizardPool']);
     Route::apiResource('vehicules', VehiculeController::class);
     Route::get('search', [SearchController::class, 'index']);
     Route::get('dashboard/alerts', [DashboardAlertsController::class, 'index']);

@@ -380,22 +380,25 @@ function normalizeDateMecInput(raw) {
   return m ? m[1] : ''
 }
 
-/** Véhicules du client sélectionné / résultats de recherche déjà en mémoire. */
+/** Véhicules déjà en mémoire : pool véhicules du wizard + résultats de recherche clients. */
 function findExistingVehiculesForProprietaire(name) {
   const needle = normalizePropText(sentenceCase(String(name ?? '').trim())).replace(/\s+/g, ' ')
   if (!needle) return []
-  const pool = Array.isArray(clientStore.wizardPool) ? clientStore.wizardPool : []
   const matches = []
   const seen = new Set()
+  const addVehicule = (v, fallbackClientId) => {
+    if (v?.id == null || seen.has(Number(v.id))) return
+    const proprio = normalizePropText(String(v?.proprietaire ?? '').trim()).replace(/\s+/g, ' ')
+    if (proprio !== needle) return
+    seen.add(Number(v.id))
+    matches.push({ ...v, client_id: v?.client_id ?? fallbackClientId })
+  }
+  const vehiculesPool = Array.isArray(clientStore.vehiculesPool) ? clientStore.vehiculesPool : []
+  for (const v of vehiculesPool) addVehicule(v, null)
+  const pool = Array.isArray(clientStore.wizardPool) ? clientStore.wizardPool : []
   for (const c of pool) {
     const vehs = Array.isArray(c?.vehicules) ? c.vehicules : []
-    for (const v of vehs) {
-      const proprio = normalizePropText(String(v?.proprietaire ?? '').trim()).replace(/\s+/g, ' ')
-      if (proprio === needle && v?.id != null && !seen.has(Number(v.id))) {
-        seen.add(Number(v.id))
-        matches.push({ ...v, client_id: v?.client_id ?? c?.id })
-      }
-    }
+    for (const v of vehs) addVehicule(v, c?.id)
   }
   return sortVehiculesForProprietaire(matches)
 }
@@ -579,7 +582,7 @@ function onNewImmatriculationValue(val, done, handleChange) {
 }
 
 watch(
-  () => [clientStore.wizardPool, clientStore.proprietaires],
+  () => [clientStore.wizardPool, clientStore.proprietaires, clientStore.vehiculesPool],
   () => {
     refreshProprietaireOptions()
     refreshProprietaireVehicules(values.vehicule?.proprietaire ?? '')
@@ -588,6 +591,7 @@ watch(
 
 onMounted(() => {
   clientStore.loadProprietaires().then(() => refreshProprietaireOptions()).catch(() => {})
+  clientStore.loadVehiculesPool().catch(() => {})
   refreshProprietaireOptions()
   refreshProprietaireVehicules(values.vehicule?.proprietaire ?? '')
 })

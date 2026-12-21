@@ -82,6 +82,7 @@ watch(
     if (open) {
       ensureTypes()
       clientStore.ensureWizardPoolLoaded().catch(() => {})
+      clientStore.loadVehiculesPool().catch(() => {})
       useChronoReferencesStore().fetchWizardReferences().catch(() => {})
       window.addEventListener('keydown', onEscapeKey)
     } else {

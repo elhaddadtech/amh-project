@@ -350,6 +350,7 @@ onMounted(() => {
       validateCurrentStepOnly()
     })
   loadAutoRoutingSetting()
+  clientStore.loadVehiculesPool().catch(() => {})
 
   /* Restauration asynchrone des photos sauvegardées depuis IndexedDB */
   loadWizardFiles(props.storageKey).then((savedFiles) => {

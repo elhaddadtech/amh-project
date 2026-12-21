@@ -75,6 +75,44 @@ class VehiculeController extends Controller
         return response()->json(['data' => $all]);
     }
 
+    /**
+     * Pool léger des véhicules pour l'étape 2 du wizard (sélection du propriétaire).
+     * Chargé une fois côté client pour remplir les immatriculations sans appel réseau à la sélection.
+     */
+    public function wizardPool(): \Illuminate\Http\JsonResponse
+    {
+        $this->authorize('viewAny', Vehicule::class);
+
+        $rows = Vehicule::query()
+            ->with(['client:id,nom,cin,adresse,contact_personne,telephone,email'])
+            ->orderBy('proprietaire')
+            ->orderBy('immatriculation')
+            ->get()
+            ->map(static fn (Vehicule $v) => [
+                'id' => $v->id,
+                'client_id' => $v->client_id,
+                'immatriculation' => $v->immatriculation,
+                'proprietaire' => $v->proprietaire,
+                'marque' => $v->marque,
+                'numero_chassis' => $v->numero_chassis,
+                'date_mec' => $v->date_mec?->format('Y-m-d'),
+                'type_vehicule' => $v->type_vehicule,
+                'client' => $v->client ? [
+                    'id' => $v->client->id,
+                    'nom' => $v->client->nom,
+                    'cin' => $v->client->cin,
+                    'adresse' => $v->client->adresse,
+                    'contact_personne' => $v->client->contact_personne,
+                    'telephone' => $v->client->telephone,
+                    'email' => $v->client->email,
+                ] : null,
+            ])
+            ->values()
+            ->all();
+
+        return response()->json(['data' => $rows]);
+    }
+
     public function store(Request $request): VehiculeResource
     {
         $this->authorize('create', Vehicule::class);
