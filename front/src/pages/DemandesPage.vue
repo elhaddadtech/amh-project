@@ -190,7 +190,7 @@
     <div
       v-for="d in rows"
       :key="d.id"
-      class="tech-mobile-card"
+      :class="['tech-mobile-card', mobileCardClass(d)]"
       @click="isRtsRole ? openPrimaryAction(d.id) : openTraitement(d.id)"
     >
       <div class="row items-center justify-between q-mb-xs">
@@ -1417,6 +1417,12 @@ function isPendingRtsValidation(row) {
   return String(row.statut || '') === 'en_attente_validation_rts'
 }
 
+/** RTC / S-RTC : demande en attente et assignée au compte connecté (vert) / non affectée (orange). */
+function mobileCardClass(row) {
+  if (!isPendingRtsValidation(row)) return ''
+  return rowAssignedToMe(row) ? 'tech-mobile-card--rtc-mine' : 'tech-mobile-card--rtc-free'
+}
+
 function onRowClick(_evt, row) {
   if (!row?.id) return
   if (isTechRole.value) {
@@ -2132,5 +2138,15 @@ useDataRefreshListener(refresh)
   border-radius: 12px;
   padding: 14px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+.tech-mobile-card--rtc-mine {
+  background: rgba(34, 197, 94, 0.10);
+  border-color: rgba(34, 197, 94, 0.55);
+  border-left: 4px solid rgba(22, 163, 74, 0.9);
+}
+.tech-mobile-card--rtc-free {
+  background: rgba(249, 115, 22, 0.08);
+  border-color: rgba(249, 115, 22, 0.45);
+  border-left: 4px solid rgba(234, 88, 12, 0.8);
 }
 </style>
