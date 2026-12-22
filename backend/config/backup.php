@@ -25,6 +25,7 @@ return [
 
     'destination_path' => env('BACKUP_PATH', storage_path('app/backups')),
     'prefix' => env('BACKUP_PREFIX', 'amh-backup'),
+    'archive_password' => env('BACKUP_ARCHIVE_PASSWORD'),
     'retention_days' => (int) env('BACKUP_RETENTION_DAYS', 30),
     'auto_enabled' => (bool) env('BACKUP_AUTO_ENABLED', false),
     'auto_time' => env('BACKUP_AUTO_TIME', '02:00'),
@@ -79,7 +80,7 @@ return [
 
         'temporary_directory' => storage_path('app/backup-temp'),
         'password' => env('BACKUP_ARCHIVE_PASSWORD'),
-        'encryption' => env('BACKUP_ARCHIVE_ENCRYPTION', 'none'),
+        'encryption' => env('BACKUP_ARCHIVE_ENCRYPTION', 'aes256'),
         'verify_backup' => true,
         'tries' => 1,
         'retry_delay' => 0,

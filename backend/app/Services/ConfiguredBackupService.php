@@ -26,6 +26,7 @@ class ConfiguredBackupService
     public function run(BackupSetting $setting, ?User $user = null, string $trigger = 'manual'): array
     {
         $this->applySettings($setting);
+        $this->fallbackBackup->resolveArchivePassword($setting);
 
         $targetDisks = $setting->targetDisks();
         $driveWarning = null;
@@ -146,9 +147,14 @@ class ConfiguredBackupService
             $includeMap['public_symlink'] = public_path('storage');
         }
 
+        $archivePassword = trim((string) ($setting->archive_password ?: config('backup.archive_password', '')));
+
         config([
             'filesystems.disks.backup_local.root' => $setting->resolvedLocalPath(),
             'backup.destination_path' => $setting->resolvedLocalPath(),
+            'backup.archive_password' => $archivePassword,
+            'backup.backup.password' => $archivePassword !== '' ? $archivePassword : null,
+            'backup.backup.encryption' => $archivePassword !== '' ? 'aes256' : 'none',
             'backup.prefix' => $this->cleanPrefix($setting),
             'backup.retention_days' => $setting->retention_days,
             'backup.auto_enabled' => $setting->enabled,

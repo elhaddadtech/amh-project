@@ -3,9 +3,11 @@
 namespace App\Services;
 
 use App\Models\BackupRun;
+use App\Models\BackupSetting;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
+use Symfony\Component\Process\Process;
 use ZipArchive;
 
 class SystemBackupService
@@ -26,6 +28,7 @@ class SystemBackupService
         $prefix = (string) config('backup.prefix', 'amh-backup');
         $zipName = $prefix.'-'.$timestamp.'.zip';
         $zipPath = $destination.DIRECTORY_SEPARATOR.$zipName;
+        $password = $this->resolveArchivePassword();
 
         $workRoot = storage_path('app/backup-temp/'.$timestamp);
         File::ensureDirectoryExists($workRoot);
@@ -42,6 +45,8 @@ class SystemBackupService
                 'database_file' => basename($dbFile),
                 'included_directories' => $copiedDirs,
                 'zip_name' => $zipName,
+                'encrypted' => true,
+                'encryption' => 'AES-256',
             ];
 
             File::put(
@@ -49,7 +54,7 @@ class SystemBackupService
                 json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)."\n",
             );
 
-            $this->createZipFromDirectory($workRoot, $zipPath);
+            self::createEncryptedZip($workRoot, $zipPath, $password);
         } finally {
             File::deleteDirectory($workRoot);
         }
@@ -102,16 +107,20 @@ class SystemBackupService
             }
         }
 
+        $password = $this->resolveArchivePassword();
+
         $workRoot = storage_path('app/backup-temp/db-only-'.$timestamp.'-'.uniqid());
-        \Illuminate\Support\Facades\File::ensureDirectoryExists($workRoot);
+        File::ensureDirectoryExists($workRoot);
 
         try {
             $dbFile = $this->dumpDatabase($workRoot);
             $ext = pathinfo($dbFile, PATHINFO_EXTENSION) ?: 'sql';
+            $plainName = 'amh-db-'.$timestamp.$suffix.'.'.$ext.($compress ? '.gz' : '');
+            $plainPath = $workRoot.DIRECTORY_SEPARATOR.$plainName;
+
             if ($compress) {
-                $gzTarget = $destination.DIRECTORY_SEPARATOR.'amh-db-'.$timestamp.$suffix.'.'.$ext.'.gz';
                 $in = fopen($dbFile, 'rb');
-                $out = gzopen($gzTarget, 'wb9');
+                $out = gzopen($plainPath, 'wb9');
                 if ($in === false || $out === false) {
                     throw new \RuntimeException('Impossible de compresser le dump SQL.');
                 }
@@ -120,15 +129,16 @@ class SystemBackupService
                 }
                 fclose($in);
                 gzclose($out);
-                $target = $gzTarget;
-                $fileName = basename($gzTarget);
+                @unlink($dbFile);
             } else {
-                $fileName = 'amh-db-'.$timestamp.$suffix.'.'.$ext;
-                $target = $destination.DIRECTORY_SEPARATOR.$fileName;
-                \Illuminate\Support\Facades\File::move($dbFile, $target);
+                File::move($dbFile, $plainPath);
             }
+
+            $fileName = $plainName.'.zip';
+            $target = $destination.DIRECTORY_SEPARATOR.$fileName;
+            self::createEncryptedZipFile($plainPath, $target, $password, $plainName);
         } finally {
-            \Illuminate\Support\Facades\File::deleteDirectory($workRoot);
+            File::deleteDirectory($workRoot);
         }
 
         try {
@@ -429,8 +439,112 @@ class SystemBackupService
         return $copied;
     }
 
-    private function createZipFromDirectory(string $sourceDir, string $zipPath): void
+    /**
+     * Mot de passe de chiffrement des archives : champ super admin (chiffré
+     * en base) puis repli sur BACKUP_ARCHIVE_PASSWORD (.env / config).
+     */
+    public function resolveArchivePassword(?BackupSetting $setting = null): string
     {
+        try {
+            $setting ??= BackupSetting::current();
+            $fromSetting = trim((string) ($setting->archive_password ?? ''));
+        } catch (\Throwable) {
+            $fromSetting = '';
+        }
+        if ($fromSetting !== '') {
+            return $fromSetting;
+        }
+
+        $fromConfig = trim((string) config('backup.archive_password', ''));
+        if ($fromConfig !== '') {
+            return $fromConfig;
+        }
+
+        throw new \RuntimeException(
+            'Mot de passe de chiffrement des sauvegardes non configuré. Renseignez « Mot de passe des archives » dans Backup Admin ou BACKUP_ARCHIVE_PASSWORD dans .env.',
+        );
+    }
+
+    private static bool $sevenZipResolved = false;
+
+    private static ?string $sevenZipBinary = null;
+
+    public static function sevenZipBinary(): ?string
+    {
+        if (self::$sevenZipResolved) {
+            return self::$sevenZipBinary;
+        }
+        self::$sevenZipResolved = true;
+
+        if (DIRECTORY_SEPARATOR === '\\') {
+            foreach ([
+                'C:\\Program Files\\7-Zip\\7z.exe',
+                'C:\\Program Files (x86)\\7-Zip\\7z.exe',
+                'C:\\7-Zip\\7z.exe',
+            ] as $bin) {
+                if (is_file($bin)) {
+                    return self::$sevenZipBinary = $bin;
+                }
+            }
+            foreach (['where 7z', 'where 7za'] as $cmd) {
+                $out = [];
+                $code = 1;
+                exec($cmd.' 2>NUL', $out, $code);
+                if ($code === 0 && isset($out[0]) && is_file(trim($out[0]))) {
+                    return self::$sevenZipBinary = trim($out[0]);
+                }
+            }
+        } else {
+            foreach (['7z', '7za', '7zz'] as $cmd) {
+                $out = [];
+                $code = 1;
+                exec('which '.$cmd.' 2>/dev/null', $out, $code);
+                if ($code === 0 && isset($out[0]) && is_file(trim($out[0]))) {
+                    return self::$sevenZipBinary = trim($out[0]);
+                }
+            }
+        }
+
+        return self::$sevenZipBinary = null;
+    }
+
+    private static function runSevenZip(array $args, ?string $cwd = null, int $timeout = 1800): Process
+    {
+        $bin = self::sevenZipBinary();
+        if ($bin === null) {
+            throw new \RuntimeException('7-Zip (7z.exe) introuvable. Installez 7-Zip sur le serveur.');
+        }
+
+        $process = new Process(array_merge([$bin], $args), $cwd);
+        $process->setTimeout($timeout);
+        $process->run();
+
+        return $process;
+    }
+
+    /** Archive un dossier complet en ZIP chiffré AES-256. */
+    public static function createEncryptedZip(string $sourceDir, string $zipPath, string $password): void
+    {
+        if (is_file($zipPath)) {
+            @unlink($zipPath);
+        }
+
+        if (self::sevenZipBinary() !== null) {
+            $process = self::runSevenZip([
+                'a', '-tzip', '-mem=AES256', '-p'.$password, '-y', $zipPath, '*',
+            ], rtrim($sourceDir, DIRECTORY_SEPARATOR));
+
+            if (! $process->isSuccessful() || ! is_file($zipPath)) {
+                throw new \RuntimeException('Échec chiffrement 7-Zip (AES-256) : '.trim($process->getErrorOutput().' '.$process->getOutput()));
+            }
+
+            return;
+        }
+
+        if (! class_exists(ZipArchive::class)) {
+            throw new \RuntimeException('7-Zip ou l\'extension PHP zip (ZipArchive) est requis pour la sauvegarde.');
+        }
+
         $zip = new ZipArchive();
         if ($zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
             throw new \RuntimeException("Impossible de créer l'archive : {$zipPath}");
@@ -445,15 +559,107 @@ class SystemBackupService
         foreach ($iterator as $item) {
             /** @var \SplFileInfo $item */
             $fullPath = $item->getPathname();
-            $relative = Str::after($fullPath, $sourceDir.DIRECTORY_SEPARATOR);
+            $relative = str_replace('\\', '/', Str::after($fullPath, $sourceDir.DIRECTORY_SEPARATOR));
             if ($item->isDir()) {
-                $zip->addEmptyDir(str_replace('\\', '/', $relative));
-            } else {
-                $zip->addFile($fullPath, str_replace('\\', '/', $relative));
+                $zip->addEmptyDir($relative);
+            } elseif ($zip->addFile($fullPath, $relative) && $zip->setEncryptionName($relative, ZipArchive::EM_AES_256, $password) !== true) {
+                $zip->close();
+                @unlink($zipPath);
+                throw new \RuntimeException("Impossible de chiffrer l'entrée : {$relative}");
             }
         }
 
         $zip->close();
+    }
+
+    /** Archive un fichier unique en ZIP chiffré AES-256. */
+    public static function createEncryptedZipFile(string $sourceFile, string $zipPath, string $password, ?string $entryName = null): void
+    {
+        $entryName = $entryName ?: basename($sourceFile);
+        if (is_file($zipPath)) {
+            @unlink($zipPath);
+        }
+
+        if (self::sevenZipBinary() !== null) {
+            $process = self::runSevenZip([
+                'a', '-tzip', '-mem=AES256', '-p'.$password, '-y', $zipPath, $entryName,
+            ], dirname($sourceFile));
+
+            if (! $process->isSuccessful() || ! is_file($zipPath)) {
+                throw new \RuntimeException('Échec chiffrement 7-Zip (AES-256) : '.trim($process->getErrorOutput().' '.$process->getOutput()));
+            }
+
+            return;
+        }
+
+        $zip = new ZipArchive();
+        if ($zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+            throw new \RuntimeException("Impossible de créer l'archive : {$zipPath}");
+        }
+        $entry = str_replace('\\', '/', $entryName);
+        $zip->addFile($sourceFile, $entry);
+        if ($zip->setEncryptionName($entry, ZipArchive::EM_AES_256, $password) !== true) {
+            $zip->close();
+            @unlink($zipPath);
+            throw new \RuntimeException("Impossible de chiffrer l'entrée : {$entry}");
+        }
+        $zip->close();
+    }
+
+    /**
+     * Teste et liste une archive (chiffrée ou non) avec 7-Zip.
+     *
+     * @return array{ok: bool, error: string, entries: list<array{name: string, size: int, is_dir: bool}>}
+     */
+    public static function testArchiveWith7Zip(string $zipPath, string $password): array
+    {
+        $test = self::runSevenZip(['t', '-p'.$password, $zipPath], null, 600);
+        if (! $test->isSuccessful()) {
+            return [
+                'ok' => false,
+                'error' => trim($test->getErrorOutput().' '.$test->getOutput()),
+                'entries' => [],
+            ];
+        }
+
+        $list = self::runSevenZip(['l', '-slt', '-p'.$password, $zipPath], null, 600);
+        $output = str_replace(["\r\n", "\r"], "\n", $list->getOutput());
+        $parts = explode("\n----------\n", $output, 2);
+        $entryPart = $parts[1] ?? '';
+        $entries = [];
+
+        foreach (preg_split("/\n\s*\n/", trim($entryPart)) ?: [] as $block) {
+            $data = [];
+            foreach (explode("\n", $block) as $line) {
+                $pos = strpos($line, ' = ');
+                if ($pos !== false) {
+                    $data[substr($line, 0, $pos)] = trim(substr($line, $pos + 3));
+                }
+            }
+            $name = isset($data['Path']) ? str_replace('\\', '/', $data['Path']) : '';
+            if ($name === '') {
+                continue;
+            }
+            $entries[] = [
+                'name' => $name,
+                'size' => (int) ($data['Size'] ?? 0),
+                'is_dir' => ($data['Folder'] ?? '-') === '+',
+            ];
+        }
+
+        return ['ok' => true, 'error' => '', 'entries' => $entries];
+    }
+
+    /** Extrait un fichier d'une archive et retourne son contenu brut (ou null). */
+    public static function extractFileWith7Zip(string $zipPath, string $password, string $entryName): ?string
+    {
+        $process = self::runSevenZip(['e', '-so', '-p'.$password, $zipPath, $entryName], null, 300);
+        if (! $process->isSuccessful()) {
+            return null;
+        }
+        $output = $process->getOutput();
+
+        return $output === '' ? null : $output;
     }
 
     /**

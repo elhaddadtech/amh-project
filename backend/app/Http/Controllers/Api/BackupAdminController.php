@@ -39,6 +39,7 @@ class BackupAdminController extends Controller
             'schedule_cron' => ['nullable', 'string', 'max:100'],
             'retention_days' => ['required', 'integer', 'min:1', 'max:365'],
             'filename_prefix' => ['required', 'string', 'max:80', 'regex:/^[A-Za-z0-9._-]+$/'],
+            'archive_password' => ['nullable', 'string', 'min:8', 'max:200'],
             'local_path' => ['nullable', 'string', 'max:500'],
             'auto_db_backup_path' => ['nullable', 'string', 'max:500'],
             'auto_db_backup_retention_days' => ['sometimes', 'integer', 'min:1', 'max:3650'],
@@ -102,7 +103,7 @@ class BackupAdminController extends Controller
             }
         }
 
-        foreach (['google_client_id', 'google_client_secret', 'google_refresh_token'] as $key) {
+        foreach (['archive_password', 'google_client_id', 'google_client_secret', 'google_refresh_token'] as $key) {
             if ($request->filled($key)) {
                 $payload[$key] = (string) $validated[$key];
             }
@@ -455,45 +456,81 @@ class BackupAdminController extends Controller
         $checks = [];
         $checks[] = ['label' => 'Fichier present', 'ok' => true, 'detail' => basename($path).' ('.filesize($path).' octets)'];
 
-        if (! class_exists(\ZipArchive::class)) {
-            return response()->json([
-                'ok' => false,
-                'message' => 'Extension PHP zip indisponible sur le serveur.',
-                'checks' => $checks,
-            ], 422);
+        $password = '';
+        try {
+            $password = app(SystemBackupService::class)->resolveArchivePassword();
+        } catch (Throwable) {
+            $password = '';
         }
 
-        $zip = new \ZipArchive();
-        $opened = $zip->open($path, \ZipArchive::CHECKCONS);
-        if ($opened !== true) {
-            $checks[] = ['label' => 'Archive ZIP lisible', 'ok' => false, 'detail' => 'Ouverture impossible (code '.$opened.').'];
+        $entries = [];
+        $manifestRaw = null;
+        $encryptedLabel = 'ZIP';
 
-            return response()->json(['ok' => false, 'message' => 'Archive ZIP corrompue ou illisible.', 'checks' => $checks]);
+        if (SystemBackupService::sevenZipBinary() !== null) {
+            $archiveTest = SystemBackupService::testArchiveWith7Zip($path, $password);
+            if (! $archiveTest['ok']) {
+                $detail = $archiveTest['error'] !== ''
+                    ? \Illuminate\Support\Str::limit($archiveTest['error'], 300, '...')
+                    : 'Archive chiffrée illisible ou mot de passe incorrect.';
+                $checks[] = ['label' => 'Archive ZIP lisible', 'ok' => false, 'detail' => $detail];
+
+                return response()->json(['ok' => false, 'message' => 'Archive ZIP corrompue ou mot de passe incorrect.', 'checks' => $checks]);
+            }
+            $entries = $archiveTest['entries'];
+            $encryptedLabel = 'ZIP chiffré AES-256';
+            $manifestRaw = SystemBackupService::extractFileWith7Zip($path, $password, 'manifest.json');
+        } else {
+            if (! class_exists(\ZipArchive::class)) {
+                return response()->json([
+                    'ok' => false,
+                    'message' => 'Extension PHP zip indisponible sur le serveur.',
+                    'checks' => $checks,
+                ], 422);
+            }
+
+            $zip = new \ZipArchive();
+            $opened = $zip->open($path, \ZipArchive::CHECKCONS);
+            if ($opened !== true) {
+                $checks[] = ['label' => 'Archive ZIP lisible', 'ok' => false, 'detail' => 'Ouverture impossible (code '.$opened.').'];
+
+                return response()->json(['ok' => false, 'message' => 'Archive ZIP corrompue ou illisible.', 'checks' => $checks]);
+            }
+            if ($password !== '') {
+                $zip->setPassword($password);
+            }
+            for ($i = 0; $i < $zip->numFiles; $i++) {
+                $name = (string) $zip->getNameIndex($i);
+                $stat = $zip->statIndex($i);
+                $entries[] = [
+                    'name' => $name,
+                    'size' => (int) ($stat['size'] ?? 0),
+                    'is_dir' => str_ends_with($name, '/'),
+                ];
+                if ($name === 'manifest.json') {
+                    $raw = $zip->getFromIndex($i);
+                    $manifestRaw = is_string($raw) ? $raw : null;
+                }
+            }
+            $zip->close();
         }
-        $checks[] = ['label' => 'Archive ZIP lisible', 'ok' => true, 'detail' => $zip->numFiles.' entree(s)']; 
+
+        $checks[] = ['label' => 'Archive ZIP lisible', 'ok' => true, 'detail' => count($entries).' entree(s) — '.$encryptedLabel];
 
         $traversal = false;
-        $manifestData = null;
-        $hasManifest = false;
+        $manifestData = is_string($manifestRaw) ? json_decode($manifestRaw, true) : null;
+        $hasManifest = is_string($manifestRaw);
         $storageFiles = 0;
         $dbEntries = [];
-        for ($i = 0; $i < $zip->numFiles; $i++) {
-            $name = (string) $zip->getNameIndex($i);
+        foreach ($entries as $entry) {
+            $name = (string) $entry['name'];
             if (str_contains($name, '../') || str_starts_with($name, '/') || preg_match('/^[A-Za-z]:/', $name)) {
                 $traversal = true;
             }
-            if ($name === 'manifest.json') {
-                $hasManifest = true;
-                $raw = $zip->getFromIndex($i);
-                $manifestData = is_string($raw) ? json_decode($raw, true) : null;
+            if (str_starts_with($name, 'database/') && ! $entry['is_dir'] && (int) $entry['size'] > 0) {
+                $dbEntries[] = $name;
             }
-            if (str_starts_with($name, 'database/')) {
-                $stat = $zip->statIndex($i);
-                if ($stat && $stat['size'] > 0) {
-                    $dbEntries[] = $name;
-                }
-            }
-            if (str_starts_with($name, 'storage/') && ! str_ends_with($name, '/')) {
+            if (str_starts_with($name, 'storage/') && ! $entry['is_dir'] && ! str_ends_with($name, '/')) {
                 $storageFiles++;
             }
         }
@@ -502,8 +539,6 @@ class BackupAdminController extends Controller
         $checks[] = ['label' => 'Manifeste valide', 'ok' => $hasManifest && is_array($manifestData), 'detail' => is_array($manifestData) ? ('Cree le '.($manifestData['created_at'] ?? '?').' — '.($manifestData['db_connection'] ?? '?')) : 'manifest.json absent ou invalide.'];
         $checks[] = ['label' => 'Dump base de donnees', 'ok' => count($dbEntries) > 0, 'detail' => count($dbEntries) > 0 ? implode(', ', $dbEntries) : 'Aucun fichier de dump non vide.'];
         $checks[] = ['label' => 'Fichiers stockes', 'ok' => $storageFiles > 0, 'detail' => $storageFiles.' fichier(s) dans storage/'];
-
-        $zip->close();
 
         $ok = ! in_array(false, array_column($checks, 'ok'), true);
 

@@ -373,6 +373,46 @@
             </q-card-section>
           </q-card>
 
+          <!-- Section 2bis : Chiffrement des archives -->
+          <q-card flat bordered class="config-card">
+            <q-card-section class="config-card-header row items-center justify-between">
+              <div class="row items-center q-gutter-x-sm">
+                <div class="header-icon-wrap bg-red-1 text-negative">
+                  <q-icon name="enhanced_encryption" size="20px" />
+                </div>
+                <div>
+                  <div class="text-subtitle1 text-weight-bold">Sécurité & Chiffrement des Archives</div>
+                  <div class="text-caption text-grey-6">Toutes les sauvegardes (ZIP complet et base seule) sont chiffrées avec AES-256</div>
+                </div>
+              </div>
+              <q-badge :color="form.archive_password_configured ? 'positive' : 'warning'" text-color="white" class="q-px-sm q-py-xs text-weight-bold">
+                <q-icon :name="form.archive_password_configured ? 'lock' : 'lock_open'" size="13px" class="q-mr-xs" />
+                {{ form.archive_password_configured ? (form.archive_encryption || 'AES-256') + ' actif' : 'Mot de passe manquant' }}
+              </q-badge>
+            </q-card-section>
+            <q-separator />
+            <q-card-section class="q-pa-md column q-gutter-y-md">
+              <q-banner rounded class="bg-blue-1 text-blue-10">
+                <template #avatar><q-icon name="info" color="primary" size="22px" /></template>
+                Chaque archive est créée avec le chiffrement <strong>AES-256</strong> (7-Zip). Le mot de passe est demandé à l'ouverture ou à la restauration : <strong>ne le perdez pas</strong>.
+              </q-banner>
+              <q-input
+                v-model="form.archive_password"
+                label="Mot de passe des archives"
+                :type="showArchivePassword ? 'text' : 'password'"
+                autocomplete="new-password"
+                outlined
+                dense
+                hint="Laisser vide pour conserver le mot de passe déjà enregistré. Défaut serveur : BACKUP_ARCHIVE_PASSWORD (.env)."
+              >
+                <template #prepend><q-icon name="key" color="primary" size="20px" /></template>
+                <template #append>
+                  <q-btn flat dense round :icon="showArchivePassword ? 'visibility_off' : 'visibility'" size="sm" @click="showArchivePassword = !showArchivePassword" />
+                </template>
+              </q-input>
+            </q-card-section>
+          </q-card>
+
           <!-- Section 3 : Emplacement Disque Local -->
           <q-card flat bordered class="config-card">
             <q-card-section class="config-card-header row items-center justify-between">
@@ -946,7 +986,7 @@
                   <q-tooltip>Télécharger le fichier</q-tooltip>
                 </q-btn>
                 <q-btn
-                  v-if="props.row.status === 'success' && props.row.filename && /\.zip$/i.test(props.row.filename)"
+                  v-if="props.row.status === 'success' && props.row.filename && /\.zip$/i.test(props.row.filename) && props.row.metadata?.engine !== 'db_only'"
                   flat
                   dense
                   round
@@ -1134,6 +1174,7 @@ const testingDbPath = ref(false)
 const testingDrive = ref(false)
 const testingMail = ref(false)
 
+const showArchivePassword = ref(false)
 const showClientId = ref(false)
 const showClientSecret = ref(false)
 const showRefreshToken = ref(false)
@@ -1169,6 +1210,9 @@ const defaults = {
   schedule_cron: '',
   retention_days: 30,
   filename_prefix: 'amh-backup',
+  archive_password: '',
+  archive_password_configured: false,
+  archive_encryption: 'AES-256',
   local_path: '',
   auto_db_backup_path: '',
   auto_db_backup_retention_days: 30,
@@ -1314,6 +1358,7 @@ function buildPayload() {
     'schedule_cron',
     'retention_days',
     'filename_prefix',
+    'archive_password',
     'local_path',
     'auto_db_backup_path',
     'auto_db_backup_retention_days',
